@@ -19,6 +19,12 @@
   /* speed */
   #speed{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));
     display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;}
+  @media (orientation: landscape){
+    #speed b{font-size:36px;}
+    #stick{width:76px;height:76px;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));}
+    #actions{right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
+  }
   #speed b{font-size:44px;line-height:1;font-weight:800;letter-spacing:-1px;
     text-shadow:0 2px 12px rgba(0,0,0,.55);}
   #speed span{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;}
@@ -35,27 +41,33 @@
     font-family:inherit;}
   .btn:active{background:rgba(255,255,255,.16);}
 
-  /* steering pad */
-  #steer{position:fixed;z-index:6;left:calc(10px + env(safe-area-inset-left));
-    bottom:calc(18px + env(safe-area-inset-bottom));width:min(46vw,240px);height:96px;
-    border-radius:20px;background:rgba(10,12,15,.42);border:1px solid rgba(255,255,255,.18);
-    backdrop-filter:blur(5px);touch-action:none;}
-  #steer .lbl{position:absolute;left:12px;top:8px;font-size:10px;letter-spacing:.16em;
-    text-transform:uppercase;color:rgba(244,241,232,.45);}
-  #knob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;
-    border-radius:50%;background:rgba(242,196,0,.9);box-shadow:0 4px 18px rgba(0,0,0,.45);
-    transition:transform .06s linear;}
-  #steer .tick{position:absolute;bottom:10px;width:1px;height:10px;background:rgba(255,255,255,.22);}
+  /* thumb joystick: 76 pt ring, 34 pt knob, re-centres where the thumb lands */
+  #stick{position:fixed;z-index:6;width:76px;height:76px;border-radius:50%;
+    left:calc(22px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));
+    background:rgba(10,12,15,.34);border:1.5px solid rgba(255,255,255,.22);
+    touch-action:none;transition:left .12s ease, top .12s ease;}
+  #stick.active{transition:none;background:rgba(10,12,15,.5);border-color:rgba(242,196,0,.55);}
+  #stickKnob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border-radius:50%;background:rgba(242,196,0,.92);box-shadow:0 3px 12px rgba(0,0,0,.45);}
+  #stick .ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(255,255,255,.14);}
 
-  /* pedals */
-  #pedals{position:fixed;z-index:6;right:calc(12px + env(safe-area-inset-right));
-    bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;}
-  .pedal{width:88px;height:88px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    font-size:26px;color:#12140f;border:none;font-family:inherit;font-weight:700;
-    box-shadow:0 6px 20px rgba(0,0,0,.4);touch-action:none;}
-  #gas{background:linear-gradient(#ffd83d,#e8b400);}
-  #brake{background:linear-gradient(#f6f2e6,#cfc8b6);color:#1a1a1a;}
-  .pedal:active{filter:brightness(1.12);transform:translateY(1px);}
+  /* action arc around the right thumb: 72 filled, 56 and 48 outlined */
+  #actions{position:fixed;z-index:7;right:calc(10px + env(safe-area-inset-right));
+    bottom:calc(14px + env(safe-area-inset-bottom));width:190px;height:196px;}
+  .act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:inherit;font-weight:800;touch-action:none;color:#12140f;border:none;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);}
+  .act::before{content:"";position:absolute;inset:-11px;border-radius:50%;} /* invisible 44 pt halo */
+  #actGas{width:72px;height:72px;right:0;bottom:0;font-size:24px;
+    background:linear-gradient(#ffd83d,#e8b400);}
+  #actBrake{width:56px;height:56px;right:88px;bottom:10px;font-size:17px;
+    background:rgba(14,17,20,.55);border:2px solid rgba(246,242,230,.85);color:#f6f2e6;}
+  #actHorn{width:48px;height:48px;right:128px;bottom:92px;font-size:15px;
+    background:rgba(14,17,20,.5);border:1.5px solid rgba(246,242,230,.55);color:#f6f2e6;}
+  .act:active{filter:brightness(1.15);transform:translateY(1px);}
+
+  /* camera drag zone: right half, under the buttons */
+  #camzone{position:fixed;z-index:5;right:0;top:0;width:52%;height:100%;touch-action:none;}
 
   /* splash */
   #splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
@@ -75,6 +87,9 @@
   #loading{font-size:12px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;}
 
   /* toast */
+  #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:#0c0e11;color:#f4f1e8;font-size:15px;text-align:center;padding:24px;line-height:1.6;}
+  body.portrait #rotate{display:flex;}
   #hint{position:fixed;z-index:7;left:50%;transform:translateX(-50%);
     bottom:calc(190px + env(safe-area-inset-bottom));font-size:12.5px;color:#e9e4d6;
     background:rgba(12,14,17,.62);border:1px solid rgba(255,255,255,.1);
@@ -95,14 +110,20 @@
   </div>
 </div>
 
-<div id="steer"><div class="lbl">steer</div><div id="knob"></div></div>
+<div id="camzone"></div>
 
-<div id="pedals">
-  <button class="pedal" id="gas">▲</button>
-  <button class="pedal" id="brake">▼</button>
+<div id="stick"><div class="ring"></div><div id="stickKnob"></div></div>
+
+<div id="actions">
+  <button id="act" style="position:absolute;right:16px;bottom:150px;width:72px;height:72px;border-radius:50%;border:none;background:#f3c400;color:#1b1b1b;font-weight:700;font-size:13px;display:none;z-index:6">Get in</button>
+  <button class="act" id="actGas">▲</button>
+  <button class="act" id="actBrake">▼</button>
+  <button class="act" id="actHorn">horn</button>
 </div>
 
-<div id="hint" class="hide">drag the pad to steer · hold ▲ for gas</div>
+<div id="hint" class="hide">stick to steer · drag the right side to look · ▲ for gas</div>
+
+<div id="rotate">Turn the phone sideways.<br>This build is landscape only.</div>
 
 <div id="splash">
   <div id="card">
@@ -115,9 +136,15 @@
   </div>
 </div>
 
-<script src="world.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import { createWorld, loadWorldData, PHASE } from './world.mjs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mountOnFoot } from './mount-world.js';
+import { DoorZone } from './character.js';
 
 const canvas = document.getElementById('c');
 const perfEl = document.getElementById('perf');
@@ -125,316 +152,184 @@ const speedEl = document.querySelector('#speed b');
 const splash = document.getElementById('splash');
 const startBtn = document.getElementById('start');
 const loadingEl = document.getElementById('loading');
-const knob = document.getElementById('knob');
 const hintEl = document.getElementById('hint');
 
-function fail(msg){
-  loadingEl.textContent = msg;
-  loadingEl.style.color = '#ff8a80';
-}
+function fail(msg){ loadingEl.textContent = msg; loadingEl.style.color = '#ff8a80'; }
+if (!window.WORLD) fail('world data missing');
 
-// ---------- decode the baked world ----------
-function b64ToBytes(b64){
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-function srgbToLinear(c){
-  c /= 255;
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-}
-function decodeColor(b64){
-  const bytes = b64ToBytes(b64);
-  const out = new Float32Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) out[i] = srgbToLinear(bytes[i]);
-  return out;
-}
-function decodePos(b64){
-  const bytes = b64ToBytes(b64);
-  const i16 = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
-  const out = new Float32Array(i16.length);
-  for (let i = 0; i < i16.length; i++) out[i] = i16[i] * 0.1;   // decimetres -> metres
-  return out;
-}
+const DEVICE = (() => {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const phone = coarse && Math.min(screen.width, screen.height) < 900;
+  return {cls: phone ? 'phone' : 'laptop', pixelRatioCap: phone ? 1.5 : 2.0,
+          fogNear: phone ? 190 : 260, fogFar: phone ? 560 : 900};
+})();
 
-const W = window.WORLD;
-if (!W) fail('world data missing');
-
-// ---------- renderer ----------
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
-} catch (e) {
-  fail('WebGL is not available in this browser');
-  throw e;
-}
-let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+} catch (e) { fail('WebGL is not available in this browser'); throw e; }
+let pixelRatio = Math.min(window.devicePixelRatio || 1, DEVICE.pixelRatioCap);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 
-const scene = new THREE.Scene();
-const SKY = 0xc3ccd2;
-scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 190, 560);
+const input = {throttle:0, brake:0, steer:0, camYaw:0, camHeld:false, followCam:true, keys:new Set(), drive:true};
+let W;
+try { W = await loadWorldData('world.gz'); }
+catch (e) { fail('could not load the street data'); throw e; }
+const world = createWorld(THREE, {device: DEVICE, input, W, renderer});
+const {scene, camera, auto} = world;
+window.__renderer = renderer;
+window.__world = world;
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.35, 1400);
+world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
 
-scene.add(new THREE.HemisphereLight(0xdce8f4, 0x53554c, 0.85));
-const sun = new THREE.DirectionalLight(0xfff0d8, 0.95);
-sun.position.set(-0.35, 1, 0.42).multiplyScalar(260);
-scene.add(sun);
-
-// ---------- ground ----------
-const groundMat = new THREE.MeshLambertMaterial({
-  color:new THREE.Color().setRGB(W.ground[0]/255, W.ground[1]/255, W.ground[2]/255, THREE.SRGBColorSpace)
+// ---------- the person ----------
+const playerGltf = await new GLTFLoader().loadAsync('player.glb');
+const autoPos = world.auto.position;
+const kerb = world.nearestPavement(autoPos.x, autoPos.z, 12) || { x: autoPos.x, z: autoPos.z, h: 0 };
+const spawnPos = { x: kerb.x, z: kerb.z, heading: autoPos.heading };
+const door = new DoorZone({ x: kerb.x - Math.sin(autoPos.heading) * 6, z: kerb.z + Math.cos(autoPos.heading) * 6, facing: autoPos.heading + Math.PI, label: 'Enter' });
+const foot = await mountOnFoot({
+  THREE, world, playerGltf, spawn: spawnPos, doors: [door],
+  dom: { canvas, stick: null, knob: null, run: null, action: document.getElementById('act') },
 });
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), groundMat);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.06;
-scene.add(ground);
-
-// ---------- baked meshes ----------
-function meshFrom(baked, mat){
-  const pos = decodePos(baked.p);
-  const col = decodeColor(baked.c);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mat);
-  m.matrixAutoUpdate = false;
-  m.updateMatrix();
-  return m;
-}
-const litMat = new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide});
-scene.add(meshFrom(W.roads, litMat));
-scene.add(meshFrom(W.pave, litMat));
-scene.add(meshFrom(W.bld, litMat));
-const markMat = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide});
-scene.add(meshFrom(W.marks, markMat));
-
-// ---------- building collision boxes ----------
-const boxBytes = b64ToBytes(W.bldbox);
-const boxesI = new Int16Array(boxBytes.buffer, 0, boxBytes.length >> 1);
-const boxes = new Float32Array(boxesI.length);
-for (let i = 0; i < boxesI.length; i++) boxes[i] = boxesI[i] * 0.1;
-const CELL = 16;
-const grid = new Map();
-const boxCount = boxes.length / 4;
-for (let i = 0; i < boxCount; i++){
-  const x0 = boxes[i*4], z0 = boxes[i*4+1], x1 = boxes[i*4+2], z1 = boxes[i*4+3];
-  const cx0 = Math.floor(x0/CELL), cx1 = Math.floor(x1/CELL);
-  const cz0 = Math.floor(z0/CELL), cz1 = Math.floor(z1/CELL);
-  for (let cx = cx0; cx <= cx1; cx++)
-    for (let cz = cz0; cz <= cz1; cz++){
-      const k = cx + ',' + cz;
-      let a = grid.get(k); if (!a){ a = []; grid.set(k, a); }
-      a.push(i);
-    }
-}
-
-// ---------- moving traffic (a handful, just so the street is not empty) ----------
-const VEH = 12;
-const carGeo = new THREE.BoxGeometry(1, 1, 1);
-carGeo.translate(0, 0.5, 0);
-const carMat = new THREE.MeshLambertMaterial({vertexColors:false});
-const fleet = new THREE.InstancedMesh(carGeo, carMat, VEH);
-fleet.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-const fleetCols = [0x2f3438, 0xb9bdc0, 0x8a1f1f, 0x1e3a5f, 0xd8d3c6, 0x3f4a2a];
-const vehicles = [];
-function laneLen(pts){
-  let t = 0; const cum = [0];
-  for (let i = 1; i < pts.length; i++){
-    t += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
-    cum.push(t);
-  }
-  return {total:t, cum};
-}
-const lanes = (W.lanes || []).map(l => ({pts:l.pts, name:l.name || '', side:l.side, ...laneLen(l.pts)}));
-const usableLanes = lanes.filter(l => l.total > 120 && l.side === 1);
-for (let i = 0; i < VEH && usableLanes.length; i++){
-  const lane = usableLanes[(i * 7 + 3) % usableLanes.length];
-  vehicles.push({
-    lane, t: Math.random() * lane.total, dir: 1,
-    speed: 6 + Math.random() * 4,
-    w: 1.55 + Math.random() * 0.5, h: 1.15 + Math.random() * 0.75, d: 3.2 + Math.random() * 1.6
+window.__foot = foot;
+world.addSystem('onfoot-input', PHASE.player, () => {
+  if (world.input.drive !== false) return;
+  const yaw = foot.game.cam.yaw;
+  const kT = (keys.has('ArrowUp') || keys.has('w')) ? 1 : 0;
+  const kB = (keys.has('ArrowDown') || keys.has('s')) ? 1 : 0;
+  const kS = ((keys.has('ArrowRight') || keys.has('d')) ? 1 : 0) - ((keys.has('ArrowLeft') || keys.has('a')) ? 1 : 0);
+  const f = Math.max(input.throttle, kT) - Math.max(input.brake, kB);
+  const st = input.steer || kS;
+  const mag = Math.min(1, Math.hypot(f, st));
+  foot.game.update(1 / 60, {
+    mx: Math.sin(yaw) * f + Math.cos(yaw) * st,
+    my: -Math.cos(yaw) * f + Math.sin(yaw) * st,
+    run: mag > 0.85 || keys.has('Shift'),
+    steer: st, throttle: Math.max(0, f), brake: Math.max(0, -f),
+    actionEdge: window.__actionQueued === true,
   });
-  fleet.setColorAt(i, new THREE.Color(fleetCols[i % fleetCols.length]));
-}
-scene.add(fleet);
-
-function sampleLane(lane, t){
-  const cum = lane.cum, pts = lane.pts;
-  let i = 1;
-  while (i < cum.length - 1 && cum[i] < t) i++;
-  const seg = cum[i] - cum[i-1] || 1;
-  const f = (t - cum[i-1]) / seg;
-  const a = pts[i-1], b = pts[i];
-  return [a[0] + (b[0]-a[0])*f, a[1] + (b[1]-a[1])*f, Math.atan2(b[0]-a[0], -(b[1]-a[1]))];
-}
-
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-function updateFleet(dt){
-  for (let i = 0; i < vehicles.length; i++){
-    const v = vehicles[i];
-    v.t += v.speed * v.dir * dt;
-    if (v.t > v.lane.total){ v.t = v.lane.total; v.dir = -1; }
-    if (v.t < 0){ v.t = 0; v.dir = 1; }
-    const [x, z, ang] = sampleLane(v.lane, v.t);
-    _e.set(0, v.dir > 0 ? -ang : -ang + Math.PI, 0);
-    _q.setFromEuler(_e);
-    _m.compose(new THREE.Vector3(x, 0, z), _q, new THREE.Vector3(v.w, v.h, v.d));
-    fleet.setMatrixAt(i, _m);
-  }
-  fleet.instanceMatrix.needsUpdate = true;
-}
-
-// ---------- the auto-rickshaw ----------
-const rick = new THREE.Group();
-const paintBlack = new THREE.MeshLambertMaterial({color:0x1b1d20});
-const paintYellow = new THREE.MeshLambertMaterial({color:0xf3c400});
-const paintDark = new THREE.MeshLambertMaterial({color:0x2b2e33});
-const glassMat = new THREE.MeshLambertMaterial({color:0x9fb3c0, transparent:true, opacity:0.45});
-
-function part(geo, mat, x, y, z, rot){
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-  rick.add(m);
-  return m;
-}
-// one front wheel, two rear; black lower body, yellow canopy, driver inside
-part(new THREE.BoxGeometry(1.18, 0.30, 1.90), paintDark, 0, 0.50, 0.02);              // chassis
-part(new THREE.BoxGeometry(1.28, 0.50, 1.62), paintBlack, 0, 0.74, 0.12);             // lower body
-part(new THREE.BoxGeometry(1.32, 0.11, 1.66), paintYellow, 0, 1.01, 0.12);            // yellow belt
-part(new THREE.BoxGeometry(1.22, 0.46, 0.13), paintYellow, 0, 1.16, 0.83);            // seat back
-part(new THREE.BoxGeometry(1.30, 0.55, 0.40), paintBlack, 0, 1.22, -0.80);            // front cowl
-part(new THREE.BoxGeometry(1.34, 0.09, 1.58), paintYellow, 0, 1.80, 0.16);            // canopy roof
-// canopy pillars
-for (const px of [-0.62, 0.62]) for (const pz of [-0.52, 0.78])
-  part(new THREE.BoxGeometry(0.055, 0.74, 0.055), paintDark, px, 1.44, pz);
-part(new THREE.BoxGeometry(1.02, 0.44, 0.04), glassMat, 0, 1.60, -0.72, [-0.20, 0, 0]); // windscreen
-part(new THREE.BoxGeometry(0.09, 0.09, 0.40), paintDark, 0, 1.34, -0.62);              // handlebar
-part(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 8), paintDark, 0, 1.26, -0.68, [Math.PI/2, 0, 0]);
-// driver: torso + head, sitting where a driver sits
-const shirtMat = new THREE.MeshLambertMaterial({color:0x3a5f8a});
-const skinMat = new THREE.MeshLambertMaterial({color:0x8d5a3b});
-part(new THREE.BoxGeometry(0.36, 0.52, 0.24), shirtMat, 0, 1.20, -0.34);
-part(new THREE.SphereGeometry(0.125, 10, 8), skinMat, 0, 1.56, -0.36);
-part(new THREE.BoxGeometry(0.30, 0.10, 0.10), paintDark, 0, 1.12, -0.50);              // arms to bar
-// wheels
-const wheelGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.12, 12);
-wheelGeo.rotateZ(Math.PI / 2);
-const wheelMat = new THREE.MeshLambertMaterial({color:0x16181c});
-const wFront = part(wheelGeo, wheelMat, 0, 0.26, -0.92);
-const wRearL = part(wheelGeo, wheelMat, -0.57, 0.26, 0.70);
-const wRearR = part(wheelGeo, wheelMat, 0.57, 0.26, 0.70);
-// rear light + plate
-part(new THREE.BoxGeometry(0.09, 0.07, 0.03), new THREE.MeshBasicMaterial({color:0xd23b2a}), -0.42, 0.80, 0.94);
-part(new THREE.BoxGeometry(0.09, 0.07, 0.03), new THREE.MeshBasicMaterial({color:0xd23b2a}), 0.42, 0.80, 0.94);
-part(new THREE.BoxGeometry(0.34, 0.11, 0.02), paintDark, 0, 0.62, 0.95);
-// headlight
-part(new THREE.SphereGeometry(0.085, 8, 6), new THREE.MeshBasicMaterial({color:0xfff3c4}), 0, 1.12, -1.02);
-scene.add(rick);
-
-// contact shadow
-const shadowCanvas = document.createElement('canvas');
-shadowCanvas.width = shadowCanvas.height = 128;
-const sctx = shadowCanvas.getContext('2d');
-const grad = sctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-grad.addColorStop(0, 'rgba(0,0,0,0.55)');
-grad.addColorStop(1, 'rgba(0,0,0,0)');
-sctx.fillStyle = grad;
-sctx.fillRect(0, 0, 128, 128);
-const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-const shadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(3.4, 4.6),
-  new THREE.MeshBasicMaterial({map:shadowTex, transparent:true, depthWrite:false})
-);
-shadow.rotation.x = -Math.PI / 2;
-shadow.position.y = 0.02;
-scene.add(shadow);
-
-// ---------- car state ----------
-const CAR = {
-  x: 0, z: 0, heading: 0, speed: 0, steer: 0,
-  maxSpeed: 13.6,        // ~49 km/h
-  maxReverse: 3.2,
-  wheelBase: 2.05
-};
-const START = {x: 0, z: 0, heading: 0};
-(function placeOnLinkingRoad(){
-  // start on Linking Road itself: longest lane carrying that street name
-  const named = lanes.filter(l => l.total > 150 && l.side === 1);
-  const linking = named.filter(l => /linking road/i.test(l.name));
-  const pool = linking.length ? linking : named;
-  let best = pool[0];
-  for (const l of pool) if (l.total > best.total) best = l;
-  if (best){
-    const [x, z, ang] = sampleLane(best, Math.min(best.total * 0.12, 220));
-    START.x = x; START.z = z; START.heading = ang;
-  }
-  CAR.x = START.x; CAR.z = START.z; CAR.heading = START.heading;
-})();
-
-function resetCar(){
-  CAR.x = START.x; CAR.z = START.z; CAR.heading = START.heading;
-  CAR.speed = 0; CAR.steer = 0;
-  camera.position.set(CAR.x, 3.4, CAR.z + 8);
-}
-
-// ---------- input ----------
-const input = {throttle:0, brake:0, steer:0};
-const keys = new Set();
+  window.__actionQueued = false;
+});
+loadingEl.textContent = `${window.WORLD.stats.roads} streets · ${window.WORLD.stats.buildings} buildings · one square kilometre`;
+// ---------- touch input: joystick, action arc, camera drag, four-way multi-touch ----------
+const keys = input.keys;
 addEventListener('keydown', e => {
   keys.add(e.key);
-  if (e.key === 'r' || e.key === 'R') resetCar();
+  if (e.key === 'r' || e.key === 'R') world.reset();
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
 });
 addEventListener('keyup', e => keys.delete(e.key));
 addEventListener('blur', () => keys.clear());
 
-// steering pad
-const steerEl = document.getElementById('steer');
-let steerPointer = null, steerStartX = 0, steerVal = 0;
-const PAD_RANGE = 62;
-function padDown(e){
-  steerPointer = e.pointerId; steerStartX = e.clientX;
-  steerEl.setPointerCapture(e.pointerId);
-  e.preventDefault();
-}
-function padMove(e){
-  if (e.pointerId !== steerPointer) return;
-  const dx = e.clientX - steerStartX;
-  steerVal = Math.max(-1, Math.min(1, dx / PAD_RANGE));
-  knob.style.transform = `translateX(${steerVal * 52}px)`;
-  e.preventDefault();
-}
-function padUp(e){
-  if (e.pointerId !== steerPointer) return;
-  steerPointer = null; steerVal = 0;
-  knob.style.transform = 'translateX(0px)';
-}
-steerEl.addEventListener('pointerdown', padDown);
-steerEl.addEventListener('pointermove', padMove);
-steerEl.addEventListener('pointerup', padUp);
-steerEl.addEventListener('pointercancel', padUp);
-steerEl.addEventListener('pointerleave', padUp);
+// joystick: ring follows the thumb down, dead zone 8 per cent, re-centres on release
+const stickEl = document.getElementById('stick');
+const stickKnob = document.getElementById('stickKnob');
+const RING_R = 38, KNOB_R = 17, DEAD = 0.08;
+let stickId = null, stickHome = null, stickOrigin = {x:0, y:0};
 
-// pedals
-function holdButton(el, key){
-  const on = e => { input[key] = 1; el.setPointerCapture?.(e.pointerId); e.preventDefault(); };
-  const off = () => { input[key] = 0; };
-  el.addEventListener('pointerdown', on);
-  el.addEventListener('pointerup', off);
-  el.addEventListener('pointercancel', off);
-  el.addEventListener('pointerleave', off);
+function deadzone(v){
+  const a = Math.abs(v);
+  if (a <= DEAD) return 0;
+  const scaled = (a - DEAD) / (1 - DEAD);
+  return Math.sign(v) * Math.min(1, scaled);
 }
-holdButton(document.getElementById('gas'), 'throttle');
-holdButton(document.getElementById('brake'), 'brake');
-document.getElementById('reset').addEventListener('click', resetCar);
+function setKnob(dx, dy){
+  stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+stickEl.addEventListener('pointerdown', e => {
+  if (stickId !== null) return;
+  stickId = e.pointerId;
+  const r = stickEl.getBoundingClientRect();
+  if (!stickHome) stickHome = {left:r.left, top:r.top};
+  stickOrigin = {x:e.clientX, y:e.clientY};
+  stickEl.style.left = (e.clientX - r.width/2) + 'px';
+  stickEl.style.top = (e.clientY - r.height/2) + 'px';
+  stickEl.style.bottom = 'auto';
+  stickEl.classList.add('active');
+  try { stickEl.setPointerCapture(e.pointerId); } catch (_) {}
+  setKnob(0, 0);
+  e.preventDefault();
+});
+stickEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== stickId) return;
+  let dx = e.clientX - stickOrigin.x;
+  let dy = e.clientY - stickOrigin.y;
+  const d = Math.hypot(dx, dy);
+  const max = RING_R - KNOB_R * 0.35;
+  if (d > max){ dx = dx / d * max; dy = dy / d * max; }
+  setKnob(dx, dy);
+  input.steer = deadzone(dx / max);
+  e.preventDefault();
+});
+function stickEnd(e){
+  if (e.pointerId !== stickId) return;
+  stickId = null;
+  input.steer = 0;
+  setKnob(0, 0);
+  stickEl.classList.remove('active');
+  if (stickHome){
+    stickEl.style.left = stickHome.left + 'px';
+    stickEl.style.top = 'auto';
+    stickEl.style.bottom = `calc(96px + env(safe-area-inset-bottom))`;
+  }
+}
+stickEl.addEventListener('pointerup', stickEnd);
+stickEl.addEventListener('pointercancel', stickEnd);
+
+// action buttons: independent pointer per button, so four-way multi-touch works
+function holdButton(el, on, off){
+  let id = null;
+  el.addEventListener('pointerdown', e => {
+    if (id !== null) return;
+    id = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.style.transform = 'translateY(1px)';
+    on();
+    e.preventDefault();
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    el.style.transform = '';
+    off();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+holdButton(document.getElementById('actGas'), () => input.throttle = 1, () => input.throttle = 0);
+holdButton(document.getElementById('actBrake'), () => input.brake = 1, () => input.brake = 0);
+let hornUntil = 0;
+holdButton(document.getElementById('actHorn'), () => { hornUntil = performance.now() + 220; }, () => {});
+
+// camera drag on the right half: orbits the chase camera, eases back only while moving
+const camzone = document.getElementById('camzone');
+let camId = null, camLastX = 0, camHeld = false;
+camzone.addEventListener('pointerdown', e => {
+  if (camId !== null) return;
+  camId = e.pointerId; camLastX = e.clientX; camHeld = true; input.camHeld = true;
+  try { camzone.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+});
+camzone.addEventListener('pointermove', e => {
+  if (e.pointerId !== camId) return;
+  const dx = e.clientX - camLastX;
+  camLastX = e.clientX;
+  if (world.input.drive === false && window.__foot) window.__foot.game.cam.drag(dx, 0);
+  else input.camYaw = Math.max(-1.1, Math.min(1.1, input.camYaw + dx * 0.006));
+  e.preventDefault();
+});
+function camEnd(e){
+  if (e.pointerId !== camId) return;
+  camId = null; camHeld = false; input.camHeld = false;
+}
+camzone.addEventListener('pointerup', camEnd);
+camzone.addEventListener('pointercancel', camEnd);
+
+document.getElementById('act').addEventListener('pointerdown', (e) => { e.preventDefault(); window.__actionQueued = true; });
+document.getElementById('reset').addEventListener('click', () => world.reset());
 
 // ---------- sound (off until asked for) ----------
 let audio = null, audioOn = false;
@@ -462,145 +357,42 @@ sndBtn.addEventListener('click', () => {
   audio.gain.gain.setTargetAtTime(audioOn ? 0.05 : 0.0, audio.ctx.currentTime, 0.15);
 });
 
-// ---------- physics ----------
-function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
-
-function collide(){
-  const r = 1.05;
-  const cx = CAR.x, cz = CAR.z;
-  const gx = Math.floor(cx / CELL), gz = Math.floor(cz / CELL);
-  let hit = false;
-  for (let ix = gx - 1; ix <= gx + 1; ix++)
-    for (let iz = gz - 1; iz <= gz + 1; iz++){
-      const list = grid.get(ix + ',' + iz);
-      if (!list) continue;
-      for (const i of list){
-        const x0 = boxes[i*4], z0 = boxes[i*4+1], x1 = boxes[i*4+2], z1 = boxes[i*4+3];
-        const nx = clamp(cx, x0, x1), nz = clamp(cz, z0, z1);
-        let dx = cx - nx, dz = cz - nz;
-        let d2 = dx*dx + dz*dz;
-        if (d2 < r * r){
-          let d = Math.sqrt(d2);
-          if (d < 1e-4){ dx = cx - (x0 + x1) / 2; dz = cz - (z0 + z1) / 2; d = Math.hypot(dx, dz) || 1; }
-          const push = (r - d) + 0.02;
-          CAR.x += (dx / d) * push;
-          CAR.z += (dz / d) * push;
-          hit = true;
-        }
-      }
-    }
-  if (hit){ CAR.speed *= 0.35; window.__hits = (window.__hits || 0) + 1; }
-  CAR.x = clamp(CAR.x, -492, 492);
-  CAR.z = clamp(CAR.z, -492, 492);
-  return hit;
-}
-
-window.__car = CAR;
-function step(dt){
-  const kSteer = (keys.has('ArrowLeft') || keys.has('a') || keys.has('A') ? -1 : 0) +
-                 (keys.has('ArrowRight') || keys.has('d') || keys.has('D') ? 1 : 0);
-  const kThrottle = (keys.has('ArrowUp') || keys.has('w') || keys.has('W')) ? 1 : 0;
-  const kBrake = (keys.has('ArrowDown') || keys.has('s') || keys.has('S')) ? 1 : 0;
-  const steerIn = clamp(steerVal + kSteer, -1, 1);
-  const throttle = Math.max(input.throttle, kThrottle);
-  const brake = Math.max(input.brake, kBrake);
-
-  // steering: wide at walking pace, tightens as speed builds (auto-rickshaw twitch)
-  const v = CAR.speed;
-  const maxSteerAngle = 0.52 - 0.30 * clamp(Math.abs(v) / 13, 0, 1);
-  const target = steerIn * maxSteerAngle;
-  const rate = 5.0;
-  CAR.steer += clamp(target - CAR.steer, -rate * dt, rate * dt);
-
-  // longitudinal
-  let a = 0;
-  if (throttle > 0){
-    const head = clamp(1 - v / CAR.maxSpeed, 0, 1);
-    a += (2.2 + 3.4 * head) * throttle;
-  }
-  if (brake > 0){
-    if (v > 0.25) a -= 8.5 * brake;
-    else a -= 2.4 * brake;          // creep backwards
-  }
-  if (throttle === 0 && brake === 0) a -= Math.sign(v) * 1.35;  // engine braking
-  a -= 0.06 * v + 0.012 * v * Math.abs(v);                      // drag
-  CAR.speed += a * dt;
-  if (CAR.speed < -CAR.maxReverse) CAR.speed = -CAR.maxReverse;
-  if (Math.abs(CAR.speed) < 0.06 && throttle === 0) CAR.speed = 0;
-
-  // heading
-  const yawRate = (CAR.speed / CAR.wheelBase) * Math.tan(CAR.steer);
-  CAR.heading += yawRate * dt;
-
-  // move
-  const fx = Math.sin(CAR.heading), fz = -Math.cos(CAR.heading);
-  CAR.x += fx * CAR.speed * dt;
-  CAR.z += fz * CAR.speed * dt;
-  collide();
-
-  // pose
-  rick.position.set(CAR.x, 0, CAR.z);
-  rick.rotation.y = -CAR.heading;
-  const roll = clamp(yawRate * CAR.speed * 0.028, -0.10, 0.10);
-  const pitch = clamp(-a * 0.006, -0.03, 0.03);
-  const bounce = Math.min(1, Math.abs(CAR.speed) / 4) * Math.sin(performance.now() * 0.011) * 0.008;
-  rick.rotation.z = roll;
-  rick.rotation.x = pitch + bounce;
-
-  // wheels
-  const spin = (CAR.speed * dt) / 0.27;
-  wFront.rotation.x -= spin; wRearL.rotation.x -= spin; wRearR.rotation.x -= spin;
-  shadow.position.set(CAR.x, 0.02, CAR.z);
-  shadow.rotation.z = -CAR.heading;
-
-  if (TOPVIEW) return;
-  // camera
-  const back = 6.4 + Math.abs(CAR.speed) * 0.14;
-  const height = 2.55;
-  const lagX = CAR.x - fx * back + Math.cos(CAR.heading) * steerIn * 0.5;
-  const lagZ = CAR.z - fz * back - Math.sin(CAR.heading) * steerIn * 0.5;
-  const k = 1 - Math.exp(-7.5 * dt);
-  camera.position.x += (lagX - camera.position.x) * k;
-  camera.position.z += (lagZ - camera.position.z) * k;
-  camera.position.y += (height - camera.position.y) * k;
-  const lookX = CAR.x + fx * 6.0;
-  const lookZ = CAR.z + fz * 6.0;
-  camera.lookAt(lookX, 1.15, lookZ);
-  const targetFov = 60 + 9 * clamp(Math.abs(CAR.speed) / CAR.maxSpeed, 0, 1);
-  camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-3 * dt));
-  camera.updateProjectionMatrix();
-
-  // audio
-  if (audio && audioOn){
-    const f = 54 + Math.abs(CAR.speed) * 7.5;
-    audio.osc.frequency.setTargetAtTime(f, audio.ctx.currentTime, 0.08);
-    audio.osc2.frequency.setTargetAtTime(f * 0.5, audio.ctx.currentTime, 0.08);
-    audio.filt.frequency.setTargetAtTime(360 + Math.abs(CAR.speed) * 42, audio.ctx.currentTime, 0.1);
-  }
-}
-
 // ---------- loop ----------
 let last = performance.now();
-let frames = 0, fpsAccum = 0, fps = 0, slowSeconds = 0, tierDropped = false;
+let frames = 0, fpsAccum = 0, fps = 0, slowSeconds = 0, tierDropped = false, lastPerf = '';
+let perfFrames = 0, perfT0 = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const fps = perfFrames / Math.max(0.001, (now - perfT0) / 1000);
+  perfFrames = 0; perfT0 = now;
+  const info = renderer.info.render;
+  perfEl.innerHTML = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+}, 500);
 function frame(now){
   const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
   last = now;
-  step(dt);
-  updateFleet(dt);
-  renderer.render(scene, camera);
+  world.tick(dt);
+  if (window.__foot) {
+    const pr = window.__foot.game.prompt;
+    const btn = document.getElementById('act');
+    btn.style.display = pr ? 'block' : 'none';
+    if (pr) btn.textContent = pr;
+  }
 
-  frames++; fpsAccum += dt;
+  frames++; perfFrames++; fpsAccum += dt;
   if (fpsAccum >= 0.5){
     fps = frames / fpsAccum;
     frames = 0; fpsAccum = 0;
     const info = renderer.info.render;
-    perfEl.innerHTML = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+    lastPerf = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
     if (fps < 42 && !tierDropped){
       slowSeconds += 0.5;
       if (slowSeconds > 4){ tierDropped = true; pixelRatio = 1.0; renderer.setPixelRatio(1); }
     }
   }
-  speedEl.textContent = Math.round(Math.abs(CAR.speed) * 3.6);
+  const speedBox = document.getElementById('speed');
+  if (speedBox) speedBox.style.display = (world.input.drive === false) ? 'none' : '';
+  speedEl.textContent = Math.round(Math.abs(world.car.speed) * 3.6);
   requestAnimationFrame(frame);
 }
 
@@ -613,20 +405,28 @@ function resize(){
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 250));
 
-resetCar();
-camera.position.set(CAR.x - Math.sin(CAR.heading) * 8, 3.3, CAR.z + Math.cos(CAR.heading) * 8);
-
-// debug: ?cam=top looks straight down on the square (geometry check)
-const TOPVIEW = /[?&]cam=top/.test(location.search);
-if (TOPVIEW){
-  camera.position.set(CAR.x, 260, CAR.z + 0.001);
-  camera.lookAt(CAR.x, 0, CAR.z);
-  camera.fov = 70; camera.updateProjectionMatrix();
-}
-loadingEl.textContent = `${W.stats.roads} streets · ${W.stats.buildings} buildings · one square kilometre`;
+world.reset();
+camera.position.set(world.car.x - Math.sin(world.car.heading) * 8, 3.3, world.car.z + Math.cos(world.car.heading) * 8);
 requestAnimationFrame(frame);
 
+async function goLandscape(){
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen({navigationUI:'hide'});
+    }
+  } catch (_) {}
+  try {
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (_) {}
+  document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth);
+}
+addEventListener('orientationchange', () => {
+  document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth);
+  setTimeout(resize, 250);
+});
+
 startBtn.addEventListener('click', () => {
+  goLandscape();
   splash.classList.add('hide');
   setTimeout(() => splash.remove(), 700);
   hintEl.classList.remove('hide');
@@ -637,6 +437,8 @@ canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault();
   perfEl.innerHTML = 'graphics context lost<br>reload the page';
 });
+
 </script>
+
 </body>
 </html>
