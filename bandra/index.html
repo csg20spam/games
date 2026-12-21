@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101215">
+<title>Bandra Drive — feel test</title>
+<style>
+  :root{
+    --ink:#f4f1e8; --dim:#a8a49a; --accent:#f2c400; --bg:#101215;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;}
+  .hud{position:fixed;z-index:5;pointer-events:none;}
+
+  /* speed */
+  #speed{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));
+    display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;}
+  @media (orientation: landscape){
+    #speed b{font-size:36px;}
+    #stick{width:76px;height:76px;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));}
+    #actions{right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
+  }
+  #speed b{font-size:44px;line-height:1;font-weight:800;letter-spacing:-1px;
+    text-shadow:0 2px 12px rgba(0,0,0,.55);}
+  #speed span{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;}
+
+  /* perf + buttons */
+  #topright{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+    display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+  #perf{font-size:10.5px;line-height:1.35;color:#cfcabd;background:rgba(16,18,21,.5);
+    border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 8px;text-align:right;
+    font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);}
+  #perf i{color:var(--accent);font-style:normal;}
+  .btn{pointer-events:auto;border:1px solid rgba(255,255,255,.14);background:rgba(16,18,21,.55);
+    color:var(--ink);border-radius:11px;font-size:13px;padding:7px 10px;backdrop-filter:blur(6px);
+    font-family:inherit;}
+  .btn:active{background:rgba(255,255,255,.16);}
+
+  /* thumb joystick: 76 pt ring, 34 pt knob, re-centres where the thumb lands */
+  #stick{position:fixed;z-index:6;width:76px;height:76px;border-radius:50%;
+    left:calc(22px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));
+    background:rgba(10,12,15,.34);border:1.5px solid rgba(255,255,255,.22);
+    touch-action:none;transition:left .12s ease, top .12s ease;}
+  #stick.active{transition:none;background:rgba(10,12,15,.5);border-color:rgba(242,196,0,.55);}
+  #stickKnob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border-radius:50%;background:rgba(242,196,0,.92);box-shadow:0 3px 12px rgba(0,0,0,.45);}
+  #stick .ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(255,255,255,.14);}
+
+  /* action arc around the right thumb: 72 filled, 56 and 48 outlined */
+  #actions{position:fixed;z-index:7;right:calc(10px + env(safe-area-inset-right));
+    bottom:calc(14px + env(safe-area-inset-bottom));width:190px;height:196px;}
+  .act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:inherit;font-weight:800;touch-action:none;color:#12140f;border:none;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);}
+  .act::before{content:"";position:absolute;inset:-11px;border-radius:50%;} /* invisible 44 pt halo */
+  #actGas{width:72px;height:72px;right:0;bottom:0;font-size:24px;
+    background:linear-gradient(#ffd83d,#e8b400);}
+  #actBrake{width:56px;height:56px;right:88px;bottom:10px;font-size:17px;
+    background:rgba(14,17,20,.55);border:2px solid rgba(246,242,230,.85);color:#f6f2e6;}
+  #actHorn{width:48px;height:48px;right:128px;bottom:92px;font-size:15px;
+    background:rgba(14,17,20,.5);border:1.5px solid rgba(246,242,230,.55);color:#f6f2e6;}
+  .act:active{filter:brightness(1.15);transform:translateY(1px);}
+
+  /* camera drag zone: right half, under the buttons */
+  #camzone{position:fixed;z-index:5;right:0;top:0;width:52%;height:100%;touch-action:none;}
+
+  /* splash */
+  #splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    padding:22px;background:radial-gradient(120% 90% at 50% 0%,rgba(18,22,28,.82),rgba(8,9,11,.95));
+    backdrop-filter:blur(3px);}
+  #card{max-width:420px;width:100%;border:1px solid rgba(255,255,255,.12);border-radius:20px;
+    padding:26px 22px 20px;background:rgba(14,16,19,.72);text-align:left;}
+  #card h1{margin:0 0 6px;font-size:30px;letter-spacing:-.8px;font-weight:800;}
+  #card h1 em{font-style:normal;color:var(--accent);}
+  #card p{margin:0 0 6px;font-size:13.5px;line-height:1.5;color:#d9d4c8;}
+  #card p.small{font-size:11.5px;color:var(--dim);line-height:1.55;}
+  #start{margin:16px 0 12px;width:100%;padding:15px;border-radius:13px;border:none;
+    background:linear-gradient(#ffd83d,#e8b400);color:#12140f;font-size:16px;font-weight:800;
+    letter-spacing:.02em;font-family:inherit;}
+  #start:active{filter:brightness(1.08);}
+  #card a{color:#cfc9b8;}
+  #loading{font-size:12px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;}
+
+  /* toast */
+  #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:#0c0e11;color:#f4f1e8;font-size:15px;text-align:center;padding:24px;line-height:1.6;}
+  body.portrait #rotate{display:flex;}
+  #hint{position:fixed;z-index:7;left:50%;transform:translateX(-50%);
+    bottom:calc(190px + env(safe-area-inset-bottom));font-size:12.5px;color:#e9e4d6;
+    background:rgba(12,14,17,.62);border:1px solid rgba(255,255,255,.1);
+    padding:8px 14px;border-radius:999px;transition:opacity .6s;pointer-events:none;}
+  .hide{opacity:0 !important;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="speed" class="hud"><b>0</b><span>km/h</span></div>
+
+<div id="topright" class="hud">
+  <div id="perf">loading</div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="snd" title="engine sound">🔈</button>
+    <button class="btn" id="reset" title="reset">⟲</button>
+  </div>
+</div>
+
+<div id="camzone"></div>
+
+<div id="stick"><div class="ring"></div><div id="stickKnob"></div></div>
+
+<div id="actions">
+  <button id="act" style="position:absolute;right:16px;bottom:150px;width:72px;height:72px;border-radius:50%;border:none;background:#f3c400;color:#1b1b1b;font-weight:700;font-size:13px;display:none;z-index:6">Get in</button>
+  <button class="act" id="actGas">▲</button>
+  <button class="act" id="actBrake">▼</button>
+  <button class="act" id="actHorn">horn</button>
+</div>
+
+<div id="hint" class="hide">stick to steer · drag the right side to look · ▲ for gas</div>
+
+<div id="rotate">Turn the phone sideways.<br>This build is landscape only.</div>
+
+<div id="splash">
+  <div id="card">
+    <h1>Bandra <em>Drive</em></h1>
+    <p>One square kilometre of Bandra, built from real OpenStreetMap street geometry. One auto-rickshaw.</p>
+    <p class="small">This is a first look at Bandra: one square kilometre of it, built from real street geometry. Walk the footpath, get into the auto, drive. No missions and no score yet.</p>
+    <div id="start">START</div>
+    <div id="loading">building the street…</div>
+    <p class="small" style="margin-top:10px">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import { createWorld, loadWorldData, PHASE } from './world.mjs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mountOnFoot } from './mount-world.js';
+import { DoorZone } from './character.js';
+
+const canvas = document.getElementById('c');
+const perfEl = document.getElementById('perf');
+const speedEl = document.querySelector('#speed b');
+const splash = document.getElementById('splash');
+const startBtn = document.getElementById('start');
+const loadingEl = document.getElementById('loading');
+const hintEl = document.getElementById('hint');
+
+function fail(msg){ loadingEl.textContent = msg; loadingEl.style.color = '#ff8a80'; }
+if (!window.WORLD) fail('world data missing');
+
+const DEVICE = (() => {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const phone = coarse && Math.min(screen.width, screen.height) < 900;
+  return {cls: phone ? 'phone' : 'laptop', pixelRatioCap: phone ? 1.5 : 2.0,
+          fogNear: phone ? 190 : 260, fogFar: phone ? 560 : 900};
+})();
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+} catch (e) { fail('WebGL is not available in this browser'); throw e; }
+let pixelRatio = Math.min(window.devicePixelRatio || 1, DEVICE.pixelRatioCap);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const input = {throttle:0, brake:0, steer:0, camYaw:0, camHeld:false, followCam:true, keys:new Set(), drive:true};
+let W;
+try { W = await loadWorldData('world.gz'); }
+catch (e) { fail('could not load the street data'); throw e; }
+const world = createWorld(THREE, {device: DEVICE, input, W, renderer});
+const {scene, camera, auto} = world;
+window.__renderer = renderer;
+window.__world = world;
+
+world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
+
+// ---------- the person ----------
+const playerGltf = await new GLTFLoader().loadAsync('player.glb');
+
+// Choose where the person stands: the busiest stretch of street clutter, on the footpath
+// beside a building frontage, with the auto parked on the carriageway next to it.
+function chooseSpot() {
+  const pts = [];
+  world.scene.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    if (![1262, 1898, 647, 510].includes(o.count)) return; // handcarts, figures, crates, bins
+    const a = o.instanceMatrix.array;
+    for (let i = 0; i < Math.min(80, o.count); i++) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
+  });
+  if (!pts.length) return null;
+  // the densest 14 m cell of street clutter: that is the busy stretch
+  const CELL = 14;
+  const buckets = new Map();
+  for (const [x, z] of pts) {
+    const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    const b = buckets.get(k) || { n: 0, sx: 0, sz: 0 };
+    b.n++; b.sx += x; b.sz += z;
+    buckets.set(k, b);
+  }
+  const ranked = [...buckets.values()].sort((a, b) => b.n - a.n).slice(0, 4);
+  // walk the busiest cells in order until one has a footpath cell against a building
+  for (const hot of ranked) {
+    const sx = hot.sx / hot.n, sz = hot.sz / hot.n;
+    let best = null;
+    for (let dx = -30; dx <= 30; dx += 1.5) {
+      for (let dz = -30; dz <= 30; dz += 1.5) {
+        const x = sx + dx, z = sz + dz;
+        if (world.pavementAt(x, z) === null) continue;
+        if (world.solid(x, z, 0.45)) continue;          // must stand clear of the walls
+        let nearBuilding = false;
+        for (let r = 1.6; r <= 3.6; r += 0.5) { if (world.solid(x, z, r)) { nearBuilding = true; break; } }
+        if (!nearBuilding) continue;
+        // score by how much street life is within 15 m of this spot
+        let near = 0;
+        for (const [px, pz] of pts) if (Math.abs(px - x) < 15 && Math.abs(pz - z) < 15) near++;
+        const d = Math.hypot(dx, dz);
+        if (!best || near > best.near || (near === best.near && d < best.d)) best = { x, z, d, near };
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+const spot = chooseSpot();
+window.__spotDbg = spot;
+const autoPos0 = world.auto.position;
+const spawnPos = spot
+  ? { x: spot.x, z: spot.z, heading: autoPos0.heading }
+  : { x: world.nearestPavement(autoPos0.x, autoPos0.z, 12).x, z: world.nearestPavement(autoPos0.x, autoPos0.z, 12).z, heading: autoPos0.heading };
+// park the auto on the carriageway beside that footpath point
+function parkAuto() {
+  if (!spot) return;
+  let bestDir = null;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const x = spot.x + Math.cos(a) * 3.4, z = spot.z + Math.sin(a) * 3.4;
+    if (world.pavementAt(x, z) !== null) continue;      // want the carriageway, not more footpath
+    if (world.solid(x, z, 1.2)) continue;               // and clear of buildings
+    const d = Math.abs(Math.cos(a) * Math.cos(autoPos0.heading) + Math.sin(a) * Math.sin(autoPos0.heading));
+    if (!bestDir || d > bestDir.d) bestDir = { a, x, z, d };
+  }
+  if (!bestDir) return;
+  // face along the street, not into the wall: the camera then sits over the carriageway
+  const rx = Math.cos(bestDir.a), rz = Math.sin(bestDir.a);   // toward the road
+  // face the shopfront: the camera then sits behind him over the carriageway, not in a wall
+  const heading = Math.atan2(-rx, rz);
+  const f = foot.game;
+  f.player.heading = heading;
+  f.player.sync();
+  f.cam.snap({ x: spot.x, y: f.player.y, z: spot.z }, heading);
+  // park it beside him along the kerb, not directly behind (that is where the camera goes)
+  const along = { x: -rz, z: rx };
+  let px = bestDir.x + along.x * 2.6, pz = bestDir.z + along.z * 2.6;
+  if (world.solid(px, pz, 1.2) || world.pavementAt(px, pz) !== null) { px = bestDir.x - along.x * 2.6; pz = bestDir.z - along.z * 2.6; }
+  world.car.x = px; world.car.z = pz;
+  world.car.heading = heading;
+  world.car.speed = 0;
+  f.auto.group.position.set(px, 0, pz);
+  f.auto.group.rotation.y = -heading;
+}
+const door = new DoorZone({ x: spawnPos.x - Math.sin(autoPos0.heading) * 6, z: spawnPos.z + Math.cos(autoPos0.heading) * 6, facing: autoPos0.heading + Math.PI, label: 'Enter' });
+const foot = await mountOnFoot({
+  THREE, world, playerGltf, spawn: spawnPos, doors: [door],
+  dom: { canvas, stick: null, knob: null, run: null, action: document.getElementById('act') },
+});
+setTimeout(() => { parkAuto(); }, 0);
+window.__foot = foot;
+world.addSystem('onfoot-input', PHASE.player, () => {
+  if (world.input.drive !== false) return;
+  const yaw = foot.game.cam.yaw;
+  const kT = (keys.has('ArrowUp') || keys.has('w')) ? 1 : 0;
+  const kB = (keys.has('ArrowDown') || keys.has('s')) ? 1 : 0;
+  const kS = ((keys.has('ArrowRight') || keys.has('d')) ? 1 : 0) - ((keys.has('ArrowLeft') || keys.has('a')) ? 1 : 0);
+  const f = Math.max(input.throttle, kT) - Math.max(input.brake, kB);
+  const st = input.steer || kS;
+  const mag = Math.min(1, Math.hypot(f, st));
+  foot.game.update(1 / 60, {
+    mx: Math.sin(yaw) * f + Math.cos(yaw) * st,
+    my: -Math.cos(yaw) * f + Math.sin(yaw) * st,
+    run: mag > 0.85 || keys.has('Shift'),
+    steer: st, throttle: Math.max(0, f), brake: Math.max(0, -f),
+    actionEdge: window.__actionQueued === true,
+  });
+  window.__actionQueued = false;
+});
+loadingEl.textContent = `${window.WORLD.stats.roads} streets · ${window.WORLD.stats.buildings} buildings · one square kilometre`;
+// ---------- touch input: joystick, action arc, camera drag, four-way multi-touch ----------
+const keys = input.keys;
+addEventListener('keydown', e => {
+  keys.add(e.key);
+  if (e.key === 'r' || e.key === 'R') world.reset();
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('blur', () => keys.clear());
+
+// joystick: ring follows the thumb down, dead zone 8 per cent, re-centres on release
+const stickEl = document.getElementById('stick');
+const stickKnob = document.getElementById('stickKnob');
+const RING_R = 38, KNOB_R = 17, DEAD = 0.08;
+let stickId = null, stickHome = null, stickOrigin = {x:0, y:0};
+
+function deadzone(v){
+  const a = Math.abs(v);
+  if (a <= DEAD) return 0;
+  const scaled = (a - DEAD) / (1 - DEAD);
+  return Math.sign(v) * Math.min(1, scaled);
+}
+function setKnob(dx, dy){
+  stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+stickEl.addEventListener('pointerdown', e => {
+  if (stickId !== null) return;
+  stickId = e.pointerId;
+  const r = stickEl.getBoundingClientRect();
+  if (!stickHome) stickHome = {left:r.left, top:r.top};
+  stickOrigin = {x:e.clientX, y:e.clientY};
+  stickEl.style.left = (e.clientX - r.width/2) + 'px';
+  stickEl.style.top = (e.clientY - r.height/2) + 'px';
+  stickEl.style.bottom = 'auto';
+  stickEl.classList.add('active');
+  try { stickEl.setPointerCapture(e.pointerId); } catch (_) {}
+  setKnob(0, 0);
+  e.preventDefault();
+});
+stickEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== stickId) return;
+  let dx = e.clientX - stickOrigin.x;
+  let dy = e.clientY - stickOrigin.y;
+  const d = Math.hypot(dx, dy);
+  const max = RING_R - KNOB_R * 0.35;
+  if (d > max){ dx = dx / d * max; dy = dy / d * max; }
+  setKnob(dx, dy);
+  input.steer = deadzone(dx / max);
+  e.preventDefault();
+});
+function stickEnd(e){
+  if (e.pointerId !== stickId) return;
+  stickId = null;
+  input.steer = 0;
+  setKnob(0, 0);
+  stickEl.classList.remove('active');
+  if (stickHome){
+    stickEl.style.left = stickHome.left + 'px';
+    stickEl.style.top = 'auto';
+    stickEl.style.bottom = `calc(96px + env(safe-area-inset-bottom))`;
+  }
+}
+stickEl.addEventListener('pointerup', stickEnd);
+stickEl.addEventListener('pointercancel', stickEnd);
+
+// action buttons: independent pointer per button, so four-way multi-touch works
+function holdButton(el, on, off){
+  let id = null;
+  el.addEventListener('pointerdown', e => {
+    if (id !== null) return;
+    id = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.style.transform = 'translateY(1px)';
+    on();
+    e.preventDefault();
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    el.style.transform = '';
+    off();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+holdButton(document.getElementById('actGas'), () => input.throttle = 1, () => input.throttle = 0);
+holdButton(document.getElementById('actBrake'), () => input.brake = 1, () => input.brake = 0);
+let hornUntil = 0;
+holdButton(document.getElementById('actHorn'), () => { hornUntil = performance.now() + 220; }, () => {});
+
+// camera drag on the right half: orbits the chase camera, eases back only while moving
+const camzone = document.getElementById('camzone');
+let camId = null, camLastX = 0, camHeld = false;
+camzone.addEventListener('pointerdown', e => {
+  if (camId !== null) return;
+  camId = e.pointerId; camLastX = e.clientX; camHeld = true; input.camHeld = true;
+  try { camzone.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+});
+camzone.addEventListener('pointermove', e => {
+  if (e.pointerId !== camId) return;
+  const dx = e.clientX - camLastX;
+  camLastX = e.clientX;
+  if (world.input.drive === false && window.__foot) window.__foot.game.cam.drag(dx, 0);
+  else input.camYaw = Math.max(-1.1, Math.min(1.1, input.camYaw + dx * 0.006));
+  e.preventDefault();
+});
+function camEnd(e){
+  if (e.pointerId !== camId) return;
+  camId = null; camHeld = false; input.camHeld = false;
+}
+camzone.addEventListener('pointerup', camEnd);
+camzone.addEventListener('pointercancel', camEnd);
+
+document.getElementById('act').addEventListener('pointerdown', (e) => { e.preventDefault(); window.__actionQueued = true; });
+document.getElementById('reset').addEventListener('click', () => world.reset());
+
+// ---------- sound (off until asked for) ----------
+let audio = null, audioOn = false;
+const sndBtn = document.getElementById('snd');
+function initAudio(){
+  if (audio) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const filt = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth'; osc2.type = 'square';
+  osc.frequency.value = 62; osc2.frequency.value = 31;
+  filt.type = 'lowpass'; filt.frequency.value = 420; filt.Q.value = 3;
+  gain.gain.value = 0.0;
+  osc.connect(filt); osc2.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+  osc.start(); osc2.start();
+  audio = {ctx, osc, osc2, filt, gain};
+}
+sndBtn.addEventListener('click', () => {
+  initAudio();
+  audioOn = !audioOn;
+  sndBtn.textContent = audioOn ? '🔊' : '🔈';
+  if (audioOn) audio.ctx.resume();
+  audio.gain.gain.setTargetAtTime(audioOn ? 0.05 : 0.0, audio.ctx.currentTime, 0.15);
+});
+
+// ---------- loop ----------
+let last = performance.now();
+let frames = 0, fpsAccum = 0, fps = 0, slowSeconds = 0, tierDropped = false, lastPerf = '';
+let perfFrames = 0, perfT0 = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const fps = perfFrames / Math.max(0.001, (now - perfT0) / 1000);
+  perfFrames = 0; perfT0 = now;
+  const info = renderer.info.render;
+  perfEl.innerHTML = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+}, 500);
+function frame(now){
+  const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
+  last = now;
+  world.tick(dt);
+  if (window.__foot) {
+    const pr = window.__foot.game.prompt;
+    const btn = document.getElementById('act');
+    btn.style.display = pr ? 'block' : 'none';
+    if (pr) btn.textContent = pr;
+  }
+
+  frames++; perfFrames++; fpsAccum += dt;
+  if (fpsAccum >= 0.5){
+    fps = frames / fpsAccum;
+    frames = 0; fpsAccum = 0;
+    const info = renderer.info.render;
+    lastPerf = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+    if (fps < 42 && !tierDropped){
+      slowSeconds += 0.5;
+      if (slowSeconds > 4){ tierDropped = true; pixelRatio = 1.0; renderer.setPixelRatio(1); }
+    }
+  }
+  const speedBox = document.getElementById('speed');
+  if (speedBox) speedBox.style.display = (world.input.drive === false) ? 'none' : '';
+  speedEl.textContent = Math.round(Math.abs(world.car.speed) * 3.6);
+  requestAnimationFrame(frame);
+}
+
+// ---------- start ----------
+function resize(){
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+
+world.reset();
+camera.position.set(world.car.x - Math.sin(world.car.heading) * 8, 3.3, world.car.z + Math.cos(world.car.heading) * 8);
+requestAnimationFrame(frame);
+
+async function goLandscape(){
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen({navigationUI:'hide'});
+    }
+  } catch (_) {}
+  try {
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (_) {}
+  document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth);
+}
+addEventListener('orientationchange', () => {
+  document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth);
+  setTimeout(resize, 250);
+});
+
+startBtn.addEventListener('click', () => {
+  goLandscape();
+  splash.classList.add('hide');
+  setTimeout(() => splash.remove(), 700);
+  hintEl.classList.remove('hide');
+  setTimeout(() => hintEl.classList.add('hide'), 5200);
+});
+
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  perfEl.innerHTML = 'graphics context lost<br>reload the page';
+});
+
+</script>
+
+</body>
+</html>
