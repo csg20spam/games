@@ -229,13 +229,13 @@ function i16(b64){
 const tankMat = new THREE.MeshLambertMaterial({color:0x1c1f22});
 const tankGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.1, 8);
 if (W.tanks) instanced(tankGeo, tankMat, i16(W.tanks), 4, (d, o, p, e, s) => {
-  p.set(d[o], d[o+1], d[o+2]); e.set(0, 0, 0); s.set(d[o+3] / 10, d[o+3] / 10, d[o+3] / 10);
+  p.set(d[o], d[o+1], d[o+2]); e.set(0, 0, 0); s.set(d[o+3], d[o+3], d[o+3]);
 }, 'waterTanks');
 const stairMat = new THREE.MeshLambertMaterial({color:0xb9b2a2});
 const stairGeo = new THREE.BoxGeometry(1, 1, 2.4);
 if (W.stairs) instanced(stairGeo, stairMat, i16(W.stairs), 6, (d, o, p, e, s) => {
   p.set(d[o], d[o+1] + d[o+5] / 2, d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0);
-  s.set(d[o+4] / 10, d[o+5] / 10, 1);
+  s.set(d[o+4], d[o+5], 1);
 }, 'stairRooms');
 const balcMat = new THREE.MeshLambertMaterial({color:0xcfc8b6});
 const slabGeo = new THREE.BoxGeometry(1, 0.13, 0.95);
@@ -244,17 +244,17 @@ railGeo.translate(0, 0.48, 0.44);
 if (W.balc){
   const b = i16(W.balc);
   instanced(slabGeo, balcMat, b, 5, (d, o, p, e, s) => {
-    p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4] / 10, 1, 1);
+    p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4], 1, 1);
   }, 'balconySlabs');
   instanced(railGeo, balcMat, b, 5, (d, o, p, e, s) => {
-    p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4] / 10, 1, 1);
+    p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4], 1, 1);
   }, 'balconyRails');
 }
 const awnMat = new THREE.MeshLambertMaterial({color:0x8c3b2e});
 const awnGeo = new THREE.BoxGeometry(1, 0.08, 1.5);
 awnGeo.translate(0, -0.18, 0.72);
 if (W.awn) instanced(awnGeo, awnMat, i16(W.awn), 5, (d, o, p, e, s) => {
-  p.set(d[o], d[o+1], d[o+2]); e.set(-0.32, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4] / 10, 1, 1);
+  p.set(d[o], d[o+1], d[o+2]); e.set(-0.32, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4], 1, 1);
 }, 'awnings');
 
 // split AC units on the facades
@@ -280,16 +280,52 @@ if (W.ant) instanced(antGeo, antMat, i16(W.ant), 4, (d, o, p, e, s) => {
 }, 'antennas');
 
 // ---------- street level: parked two-wheelers, hawkers, clutter, trees ----------
-const BIKE_COL = [0x1f2327, 0x8d2f2a, 0x2c4a6b, 0x6b6f73, 0xd8d3c6];
-const CART_COL = [0xd4552a, 0xe0a72a, 0x2f7d52, 0xc23b6b, 0x2d6fa8];
-const FIG_COL  = [0xc8402f, 0x2f6fbf, 0xe0a020, 0x2f8f5f, 0xd06a9a, 0xe8e2d2];
-const BIN_COL  = [0x2f6b3f, 0x2a4a6b];
-const METER_COL = [0x8b8f92, 0x5f6367];
+// muted palettes: everything at or below 0.2 saturation, the saturated colour is
+// spent on the auto, the shopfronts and a few cart canopies
+// build one prop out of several boxes/spheres so a cart reads as a cart and a
+// figure as a person, while the batch stays a single instanced draw call
+function mergeParts(parts){
+  const geos = parts.map(pt => {
+    let g = pt.geo.clone();
+    if (pt.rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pt.rot[0] || 0, pt.rot[1] || 0, pt.rot[2] || 0)));
+    if (pt.scale) g.scale(pt.scale[0], pt.scale[1], pt.scale[2]);
+    if (pt.pos) g.translate(pt.pos[0], pt.pos[1], pt.pos[2]);
+    g = g.toNonIndexed();
+    const n = g.attributes.position.count;
+    const c = new Float32Array(n * 3);
+    const col = new THREE.Color(pt.color === undefined ? 0xffffff : pt.color);
+    for (let i = 0; i < n; i++){ c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  });
+  let vc = 0;
+  for (const g of geos) vc += g.attributes.position.count;
+  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3);
+  let o = 0;
+  for (const g of geos){
+    const n = g.attributes.position.count;
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    col.set(g.attributes.color.array, o * 3);
+    o += n;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
 
 function instancedColored(geo, data, stride, place, palette, name){
   const n = Math.floor(data.length / stride);
   if (!n) return;
-  const mat = new THREE.MeshLambertMaterial({vertexColors:false});
+  if (!geo.attributes.color){
+    const n0 = geo.attributes.position.count;
+    const c0 = new Float32Array(n0 * 3).fill(1);
+    geo.setAttribute('color', new THREE.BufferAttribute(c0, 3));
+  }
+  const mat = new THREE.MeshLambertMaterial({vertexColors:true});
   const mesh = new THREE.InstancedMesh(geo, mat, n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const col = new THREE.Color();
@@ -299,50 +335,99 @@ function instancedColored(geo, data, stride, place, palette, name){
     q.setFromEuler(e);
     m.compose(p, q, sc);
     mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, col.setHex(palette[Math.abs(data[o + stride - 1]) % palette.length]));
+    mesh.setColorAt(i, col.setHex(palette[Math.abs(Math.round(data[o + stride - 1])) % palette.length]));
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mat.needsUpdate = true;
   mesh.frustumCulled = false;
   mesh.name = name || 'props';
   mesh.userData.count = n;
   scene.add(mesh);
 }
 
-const bikeGeo = new THREE.BoxGeometry(0.55, 0.95, 1.85);
-bikeGeo.translate(0, 0.5, 0);
-if (W.bikes) instancedColored(bikeGeo, i16(W.bikes), 5, (d, o, p, e, sc) => {
-  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 10, d[o+3] / 10, d[o+3] / 10);
-}, BIKE_COL, 'parkedBikes');
+const BIKE_COL = [0x3a3d40, 0x6b6f73, 0x5a4a42, 0x4a5058, 0xb0a99a];
+const CART_COL = [0xb3aa96, 0xa2977f, 0x9aa39a, 0xc2b8a2, 0xa8a094, 0xb26a3c];
+const FIG_COL  = [0x8d8577, 0x7c8288, 0x9a8b7c, 0x6f7570, 0xa89b88, 0xbfb6a6];
+const BIN_COL  = [0x4a5a4c, 0x3f4a52];
+const METER_COL = [0x8b8f92, 0x6f7376];
 
-const cartGeo = new THREE.BoxGeometry(1.1, 0.95, 1.7);
-cartGeo.translate(0, 0.55, 0);
-if (W.carts) instancedColored(cartGeo, i16(W.carts), 5, (d, o, p, e, sc) => {
-  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 14, 1, 1);
-}, CART_COL, 'handcarts');
+const SKIN = 0x9a7355, TROUSER = 0x4a4c50, WHEEL = 0x24262a, WOOD = 0x8a7452;
 
-const figGeo = new THREE.BoxGeometry(0.36, 1.66, 0.26);
-figGeo.translate(0, 0.83, 0);
+// a person: legs, torso, shoulders, arms, head. Torso is white so the per-instance
+// colour shows through as clothing; trousers and head keep their own colour.
+const figGeo = mergeParts([
+  {geo:new THREE.BoxGeometry(0.15, 0.82, 0.20), color:TROUSER, pos:[-0.10, 0.41, 0]},
+  {geo:new THREE.BoxGeometry(0.15, 0.82, 0.20), color:TROUSER, pos:[0.10, 0.41, 0]},
+  {geo:new THREE.BoxGeometry(0.34, 0.60, 0.22), color:0xffffff, pos:[0, 1.10, 0]},
+  {geo:new THREE.BoxGeometry(0.40, 0.11, 0.23), color:0xffffff, pos:[0, 1.36, 0]},
+  {geo:new THREE.SphereGeometry(0.108, 7, 5), color:SKIN, pos:[0, 1.50, 0]}
+]);
 if (W.figs) instancedColored(figGeo, i16(W.figs), 5, (d, o, p, e, sc) => {
-  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(1, d[o+3] / 10, 1);
+  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0);
+  const k = d[o+3]; sc.set(k, k, k);
 }, FIG_COL, 'standingFigures');
 
-const binGeo = new THREE.CylinderGeometry(0.32, 0.28, 0.85, 8);
-binGeo.translate(0, 0.43, 0);
+// a handcart: bed, raised lip, four wheels, four uprights, canvas canopy
+const cartGeo = mergeParts([
+  {geo:new THREE.BoxGeometry(1.02, 0.09, 1.62), color:WOOD, pos:[0, 0.62, 0]},
+  {geo:new THREE.BoxGeometry(1.02, 0.16, 0.06), color:WOOD, pos:[0, 0.72, 0.78]},
+  {geo:new THREE.BoxGeometry(1.02, 0.16, 0.06), color:WOOD, pos:[0, 0.72, -0.78]},
+  {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[-0.52, 0.22, -0.56]},
+  {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[0.52, 0.22, -0.56]},
+  {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[-0.52, 0.22, 0.56]},
+  {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[0.52, 0.22, 0.56]},
+  {geo:new THREE.BoxGeometry(0.05, 0.74, 0.05), color:0x6b6255, pos:[-0.47, 1.03, -0.74]},
+  {geo:new THREE.BoxGeometry(0.05, 0.74, 0.05), color:0x6b6255, pos:[0.47, 1.03, -0.74]},
+  {geo:new THREE.BoxGeometry(1.10, 0.05, 1.70), color:0xffffff, pos:[0, 1.42, 0]},
+  {geo:new THREE.BoxGeometry(1.10, 0.14, 0.04), color:0xffffff, pos:[0, 1.34, 0.84]}
+]);
+if (W.carts) instancedColored(cartGeo, i16(W.carts), 5, (d, o, p, e, sc) => {
+  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 1.4, 1, 1);
+}, CART_COL, 'handcarts');
+
+// a crate: box with two proud slats
+const crateGeo = mergeParts([
+  {geo:new THREE.BoxGeometry(0.68, 0.48, 0.58), color:0xffffff, pos:[0, 0.24, 0]},
+  {geo:new THREE.BoxGeometry(0.70, 0.05, 0.60), color:0x8a7452, pos:[0, 0.13, 0]},
+  {geo:new THREE.BoxGeometry(0.70, 0.05, 0.60), color:0x8a7452, pos:[0, 0.36, 0]}
+]);
+if (W.crates) instancedColored(crateGeo, i16(W.crates), 5, (d, o, p, e, sc) => {
+  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3], 1, 1);
+}, [0xa08a68, 0x8a7550, 0xb5a382], 'crates');
+
+// a bin: drum, rim, lid
+const binGeo = mergeParts([
+  {geo:new THREE.CylinderGeometry(0.30, 0.26, 0.80, 10), color:0xffffff, pos:[0, 0.40, 0]},
+  {geo:new THREE.CylinderGeometry(0.32, 0.32, 0.06, 10), color:0x2f3436, pos:[0, 0.82, 0]},
+  {geo:new THREE.CylinderGeometry(0.29, 0.29, 0.04, 10), color:0x3a3f42, pos:[0, 0.86, 0]}
+]);
 if (W.bins) instancedColored(binGeo, i16(W.bins), 4, (d, o, p, e, sc) => {
   p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(1, 1, 1);
 }, BIN_COL, 'bins');
 
-const meterGeo = new THREE.BoxGeometry(0.42, 0.62, 0.24);
+// an electricity meter box: body plus a face plate
+const meterGeo = mergeParts([
+  {geo:new THREE.BoxGeometry(0.40, 0.58, 0.22), color:0xffffff, pos:[0, 0, 0]},
+  {geo:new THREE.BoxGeometry(0.28, 0.34, 0.03), color:0x3a3f42, pos:[0, 0.04, 0.12]}
+]);
 if (W.meters) instancedColored(meterGeo, i16(W.meters), 5, (d, o, p, e, sc) => {
   p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0); sc.set(1, 1, 1);
 }, METER_COL, 'meterBoxes');
 
-const crateGeo = new THREE.BoxGeometry(0.7, 0.5, 0.6);
-crateGeo.translate(0, 0.25, 0);
-if (W.crates) instancedColored(crateGeo, i16(W.crates), 5, (d, o, p, e, sc) => {
-  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 9, 1, 1);
-}, [0xb08a4a, 0x8a6a3a, 0xc9b183], 'crates');
+// a parked bike: two wheels, frame, bars, saddle
+const bikeGeo = mergeParts([
+  {geo:new THREE.CylinderGeometry(0.33, 0.33, 0.05, 12), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[0, 0.33, -0.60]},
+  {geo:new THREE.CylinderGeometry(0.33, 0.33, 0.05, 12), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[0, 0.33, 0.60]},
+  {geo:new THREE.BoxGeometry(0.07, 0.10, 1.15), color:0xffffff, pos:[0, 0.62, 0]},
+  {geo:new THREE.BoxGeometry(0.07, 0.42, 0.07), color:0xffffff, rot:[-0.35, 0, 0], pos:[0, 0.80, -0.42]},
+  {geo:new THREE.BoxGeometry(0.52, 0.05, 0.05), color:0x2a2c2e, pos:[0, 1.02, -0.52]},
+  {geo:new THREE.BoxGeometry(0.13, 0.06, 0.26), color:0x2a2c2e, pos:[0, 0.86, 0.34]}
+]);
+if (W.bikes) instancedColored(bikeGeo, i16(W.bikes), 5, (d, o, p, e, sc) => {
+  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0);
+  const k = d[o+3]; sc.set(k, k, k);
+}, BIKE_COL, 'parkedBikes');
 
 const trunkGeo = new THREE.CylinderGeometry(0.16, 0.22, 3.2, 6);
 trunkGeo.translate(0, 1.6, 0);
@@ -351,10 +436,10 @@ canopyGeo.translate(0, 4.2, 0);
 if (W.trees){
   const t = i16(W.trees);
   instancedColored(trunkGeo, t, 4, (d, o, p, e, sc) => {
-    p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(1, d[o+3] / 10, 1);
+    p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(1, d[o+3], 1);
   }, [0x5a4632]);
   instancedColored(canopyGeo, t, 4, (d, o, p, e, sc) => {
-    p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 10, d[o+3] / 10, d[o+3] / 10);
+    p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3], d[o+3], d[o+3]);
   }, [0x3f6b34, 0x4a7a3a, 0x365f2e]);
 }
 
@@ -437,10 +522,10 @@ part(new THREE.BoxGeometry(1.28, 0.50, 1.62), paintBlack, 0, 0.74, 0.12);       
 part(new THREE.BoxGeometry(1.32, 0.11, 1.66), paintYellow, 0, 1.01, 0.12);            // yellow belt
 part(new THREE.BoxGeometry(1.22, 0.46, 0.13), paintYellow, 0, 1.16, 0.83);            // seat back
 part(new THREE.BoxGeometry(1.30, 0.55, 0.40), paintBlack, 0, 1.22, -0.80);            // front cowl
-part(new THREE.BoxGeometry(1.34, 0.09, 1.58), paintYellow, 0, 1.80, 0.16);            // canopy roof
+part(new THREE.BoxGeometry(1.34, 0.09, 1.58), paintYellow, 0, 1.88, 0.16);            // canopy roof
 // canopy pillars
 for (const px of [-0.62, 0.62]) for (const pz of [-0.52, 0.78])
-  part(new THREE.BoxGeometry(0.055, 0.74, 0.055), paintDark, px, 1.44, pz);
+  part(new THREE.BoxGeometry(0.055, 0.82, 0.055), paintDark, px, 1.48, pz);
 part(new THREE.BoxGeometry(1.02, 0.44, 0.04), glassMat, 0, 1.60, -0.72, [-0.20, 0, 0]); // windscreen
 part(new THREE.BoxGeometry(0.09, 0.09, 0.40), paintDark, 0, 1.34, -0.62);              // handlebar
 part(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 8), paintDark, 0, 1.26, -0.68, [Math.PI/2, 0, 0]);
@@ -474,15 +559,21 @@ const CAR = {
 };
 const START = {x: 0, z: 0, heading: 0};
 (function placeOnLinkingRoad(){
-  // start on Linking Road itself: longest lane carrying that street name
-  const named = lanes.filter(l => l.total > 150 && l.side === 1);
-  const linking = named.filter(l => /linking road/i.test(l.name));
-  const pool = linking.length ? linking : named;
-  let best = pool[0];
-  for (const l of pool) if (l.total > best.total) best = l;
-  if (best){
-    const [x, z, ang] = sampleLane(best, Math.min(best.total * 0.12, 220));
-    START.x = x; START.z = z; START.heading = ang;
+  // spawn on the densest stretch of street life the builder found, so the first
+  // frame is a Bandra commercial frontage rather than an empty dual carriageway
+  const sp = (typeof W !== 'undefined' && W && W.spawn) || null;
+  if (sp && Number.isFinite(sp.x) && Number.isFinite(sp.z)){
+    START.x = sp.x; START.z = sp.z; START.heading = sp.heading || 0;
+  } else {
+    const named = lanes.filter(l => l.total > 150 && l.side === 1);
+    const linking = named.filter(l => /linking road/i.test(l.name));
+    const pool = linking.length ? linking : named;
+    let best = pool[0];
+    for (const l of pool) if (l.total > best.total) best = l;
+    if (best){
+      const [x, z, ang] = sampleLane(best, Math.min(best.total * 0.12, 220));
+      START.x = x; START.z = z; START.heading = ang;
+    }
   }
   CAR.x = START.x; CAR.z = START.z; CAR.heading = START.heading;
 })();
