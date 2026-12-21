@@ -146,7 +146,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 import { createWorld, loadWorldData, PHASE } from './world.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mountOnFoot } from './mount-world.js';
+import { mountOnFoot } from './mount-world-touch.js';
 import { DoorZone } from './character.js';
 
 const canvas = document.getElementById('c');
@@ -278,23 +278,11 @@ const foot = await mountOnFoot({
 });
 setTimeout(() => { parkAuto(); }, 0);
 window.__foot = foot;
-world.addSystem('onfoot-input', PHASE.player, () => {
-  if (world.input.drive !== false) return;
-  const yaw = foot.game.cam.yaw;
-  const kT = (keys.has('ArrowUp') || keys.has('w')) ? 1 : 0;
-  const kB = (keys.has('ArrowDown') || keys.has('s')) ? 1 : 0;
-  const kS = ((keys.has('ArrowRight') || keys.has('d')) ? 1 : 0) - ((keys.has('ArrowLeft') || keys.has('a')) ? 1 : 0);
-  const f = Math.max(input.throttle, kT) - Math.max(input.brake, kB);
-  const st = input.steer || kS;
-  const mag = Math.min(1, Math.hypot(f, st));
-  foot.game.update(1 / 60, {
-    mx: Math.sin(yaw) * f + Math.cos(yaw) * st,
-    my: -Math.cos(yaw) * f + Math.sin(yaw) * st,
-    run: mag > 0.85 || keys.has('Shift'),
-    steer: st, throttle: Math.max(0, f), brake: Math.max(0, -f),
-    actionEdge: window.__actionQueued === true,
-  });
-  window.__actionQueued = false;
+// the character loop lives in mount-world.js: one update per frame, driven by the
+// same controls the on-screen stick and buttons write to. Do not update it here as well.
+document.getElementById('act').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (foot && foot.queueAction) foot.queueAction();
 });
 loadingEl.textContent = `${window.WORLD.stats.roads} streets · ${window.WORLD.stats.buildings} buildings · one square kilometre`;
 // ---------- touch input: joystick, action arc, camera drag, four-way multi-touch ----------
@@ -412,7 +400,6 @@ function camEnd(e){
 camzone.addEventListener('pointerup', camEnd);
 camzone.addEventListener('pointercancel', camEnd);
 
-document.getElementById('act').addEventListener('pointerdown', (e) => { e.preventDefault(); window.__actionQueued = true; });
 document.getElementById('reset').addEventListener('click', () => world.reset());
 
 // ---------- sound (off until asked for) ----------
