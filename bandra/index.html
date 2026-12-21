@@ -129,7 +129,7 @@
   <div id="card">
     <h1>Bandra <em>Drive</em></h1>
     <p>One square kilometre of Bandra, built from real OpenStreetMap street geometry. One auto-rickshaw.</p>
-    <p class="small">This is a feel test, not a game: no missions, no score, a handful of other vehicles so the road is not empty. Drive Linking Road and see whether it feels right in your hand.</p>
+    <p class="small">This is a first look at Bandra: one square kilometre of it, built from real street geometry. Walk the footpath, get into the auto, drive. No missions and no score yet.</p>
     <div id="start">START</div>
     <div id="loading">building the street…</div>
     <p class="small" style="margin-top:10px">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
@@ -185,14 +185,83 @@ world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
 
 // ---------- the person ----------
 const playerGltf = await new GLTFLoader().loadAsync('player.glb');
-const autoPos = world.auto.position;
-const kerb = world.nearestPavement(autoPos.x, autoPos.z, 12) || { x: autoPos.x, z: autoPos.z, h: 0 };
-const spawnPos = { x: kerb.x, z: kerb.z, heading: autoPos.heading };
-const door = new DoorZone({ x: kerb.x - Math.sin(autoPos.heading) * 6, z: kerb.z + Math.cos(autoPos.heading) * 6, facing: autoPos.heading + Math.PI, label: 'Enter' });
+
+// Choose where the person stands: the busiest stretch of street clutter, on the footpath
+// beside a building frontage, with the auto parked on the carriageway next to it.
+function chooseSpot() {
+  const pts = [];
+  world.scene.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    if (![1262, 1898, 647, 510].includes(o.count)) return; // handcarts, figures, crates, bins
+    const a = o.instanceMatrix.array;
+    for (let i = 0; i < Math.min(80, o.count); i++) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
+  });
+  if (!pts.length) return null;
+  // the densest 14 m cell of street clutter: that is the busy stretch
+  const CELL = 14;
+  const buckets = new Map();
+  for (const [x, z] of pts) {
+    const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    const b = buckets.get(k) || { n: 0, sx: 0, sz: 0 };
+    b.n++; b.sx += x; b.sz += z;
+    buckets.set(k, b);
+  }
+  const ranked = [...buckets.values()].sort((a, b) => b.n - a.n).slice(0, 4);
+  // walk the busiest cells in order until one has a footpath cell against a building
+  for (const hot of ranked) {
+    const sx = hot.sx / hot.n, sz = hot.sz / hot.n;
+    let best = null;
+    for (let dx = -30; dx <= 30; dx += 1.5) {
+      for (let dz = -30; dz <= 30; dz += 1.5) {
+        const x = sx + dx, z = sz + dz;
+        if (world.pavementAt(x, z) === null) continue;
+        if (world.solid(x, z, 0.45)) continue;          // must stand clear of the walls
+        let nearBuilding = false;
+        for (let r = 1.6; r <= 3.6; r += 0.5) { if (world.solid(x, z, r)) { nearBuilding = true; break; } }
+        if (!nearBuilding) continue;
+        // score by how much street life is within 15 m of this spot
+        let near = 0;
+        for (const [px, pz] of pts) if (Math.abs(px - x) < 15 && Math.abs(pz - z) < 15) near++;
+        const d = Math.hypot(dx, dz);
+        if (!best || near > best.near || (near === best.near && d < best.d)) best = { x, z, d, near };
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+const spot = chooseSpot();
+window.__spotDbg = spot;
+const autoPos0 = world.auto.position;
+const spawnPos = spot
+  ? { x: spot.x, z: spot.z, heading: autoPos0.heading }
+  : { x: world.nearestPavement(autoPos0.x, autoPos0.z, 12).x, z: world.nearestPavement(autoPos0.x, autoPos0.z, 12).z, heading: autoPos0.heading };
+// park the auto on the carriageway beside that footpath point
+function parkAuto() {
+  if (!spot) return;
+  let bestDir = null;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const x = spot.x + Math.cos(a) * 3.4, z = spot.z + Math.sin(a) * 3.4;
+    if (world.pavementAt(x, z) !== null) continue;      // want the carriageway, not more footpath
+    if (world.solid(x, z, 1.2)) continue;               // and clear of buildings
+    const d = Math.abs(Math.cos(a) * Math.cos(autoPos0.heading) + Math.sin(a) * Math.sin(autoPos0.heading));
+    if (!bestDir || d > bestDir.d) bestDir = { a, x, z, d };
+  }
+  if (!bestDir) return;
+  world.car.x = bestDir.x; world.car.z = bestDir.z;
+  world.car.heading = autoPos0.heading;
+  world.car.speed = 0;
+  const f = foot.game;
+  f.auto.group.position.set(bestDir.x, 0, bestDir.z);
+  f.auto.group.rotation.y = -autoPos0.heading;
+}
+const door = new DoorZone({ x: spawnPos.x - Math.sin(autoPos0.heading) * 6, z: spawnPos.z + Math.cos(autoPos0.heading) * 6, facing: autoPos0.heading + Math.PI, label: 'Enter' });
 const foot = await mountOnFoot({
   THREE, world, playerGltf, spawn: spawnPos, doors: [door],
   dom: { canvas, stick: null, knob: null, run: null, action: document.getElementById('act') },
 });
+setTimeout(() => { parkAuto(); }, 0);
 window.__foot = foot;
 world.addSystem('onfoot-input', PHASE.player, () => {
   if (world.input.drive !== false) return;
