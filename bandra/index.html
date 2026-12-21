@@ -21,6 +21,7 @@
     display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;}
   @media (orientation: landscape){
     #speed b{font-size:36px;}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
     #stick{width:76px;height:76px;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));}
     #actions{right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));}
     #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
@@ -91,9 +92,11 @@
     background:#0c0e11;color:#f4f1e8;font-size:15px;text-align:center;padding:24px;line-height:1.6;}
   body.portrait #rotate{display:flex;}
   #hint{position:fixed;z-index:7;left:50%;transform:translateX(-50%);
-    bottom:calc(190px + env(safe-area-inset-bottom));font-size:12.5px;color:#e9e4d6;
+    font-size:12.5px;color:#e9e4d6;
     background:rgba(12,14,17,.62);border:1px solid rgba(255,255,255,.1);
-    padding:8px 14px;border-radius:999px;transition:opacity .6s;pointer-events:none;}
+    padding:8px 14px;border-radius:999px;transition:opacity .6s;pointer-events:none;
+    width:max-content;max-width:min(92vw,620px);white-space:nowrap;}
+  @media (orientation: portrait){#hint{bottom:calc(190px + env(safe-area-inset-bottom));top:auto;}}
   .hide{opacity:0 !important;}
 </style>
 </head>
@@ -174,96 +177,74 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 
 const input = {throttle:0, brake:0, steer:0, camYaw:0, camHeld:false, followCam:true, keys:new Set(), drive:true};
 let W;
-try { W = await loadWorldData('world.gz'); }
+try { W = await loadWorldData('bandra-world-v3.gz'); }
 catch (e) { fail('could not load the street data'); throw e; }
 const world = createWorld(THREE, {device: DEVICE, input, W, renderer});
 const {scene, camera, auto} = world;
 window.__renderer = renderer;
 window.__world = world;
+window.__THREE = THREE;
 
 world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
 
 // ---------- the person ----------
 const playerGltf = await new GLTFLoader().loadAsync('player.glb');
-
-// Choose where the person stands: the busiest stretch of street clutter, on the footpath
-// beside a building frontage, with the auto parked on the carriageway next to it.
+// the world now clears the median, so pavementAt can be trusted: stand on the footpath
+// nearest the densest street clutter, and park the auto beside him on the carriageway
 function chooseSpot() {
   const pts = [];
   world.scene.traverse((o) => {
     if (!o.isInstancedMesh) return;
-    if (![1262, 1898, 647, 510].includes(o.count)) return; // handcarts, figures, crates, bins
+    if ([2973, 8822, 1031, 838, 742].indexOf(o.count) < 0) return;   // carts, figures, crates, bins, meters
     const a = o.instanceMatrix.array;
-    for (let i = 0; i < Math.min(80, o.count); i++) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
+    for (let i = 0; i < Math.min(160, o.count); i++) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
   });
   if (!pts.length) return null;
-  // the densest 14 m cell of street clutter: that is the busy stretch
-  const CELL = 14;
-  const buckets = new Map();
-  for (const [x, z] of pts) {
-    const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
-    const b = buckets.get(k) || { n: 0, sx: 0, sz: 0 };
-    b.n++; b.sx += x; b.sz += z;
-    buckets.set(k, b);
-  }
-  const ranked = [...buckets.values()].sort((a, b) => b.n - a.n).slice(0, 4);
-  // walk the busiest cells in order until one has a footpath cell against a building
-  for (const hot of ranked) {
-    const sx = hot.sx / hot.n, sz = hot.sz / hot.n;
-    let best = null;
-    for (let dx = -30; dx <= 30; dx += 1.5) {
-      for (let dz = -30; dz <= 30; dz += 1.5) {
-        const x = sx + dx, z = sz + dz;
+  let best = null;
+  for (const [px, pz] of pts) {
+    for (let dx = -8; dx <= 8; dx += 2) {
+      for (let dz = -8; dz <= 8; dz += 2) {
+        const x = px + dx, z = pz + dz;
         if (world.pavementAt(x, z) === null) continue;
-        if (world.solid(x, z, 0.45)) continue;          // must stand clear of the walls
-        let nearBuilding = false;
-        for (let r = 1.6; r <= 3.6; r += 0.5) { if (world.solid(x, z, r)) { nearBuilding = true; break; } }
-        if (!nearBuilding) continue;
-        // score by how much street life is within 15 m of this spot
+        if (world.solid(x, z, 0.45)) continue;
         let near = 0;
-        for (const [px, pz] of pts) if (Math.abs(px - x) < 15 && Math.abs(pz - z) < 15) near++;
-        const d = Math.hypot(dx, dz);
-        if (!best || near > best.near || (near === best.near && d < best.d)) best = { x, z, d, near };
+        for (const [qx, qz] of pts) if (Math.abs(qx - x) < 20 && Math.abs(qz - z) < 20) near++;
+        if (!best || near > best.near) best = { x, z, near };
       }
     }
-    if (best) return best;
   }
-  return null;
+  return best;
 }
 const spot = chooseSpot();
-window.__spotDbg = spot;
 const autoPos0 = world.auto.position;
+const kerb0 = world.nearestPavement(autoPos0.x, autoPos0.z, 12);
 const spawnPos = spot
   ? { x: spot.x, z: spot.z, heading: autoPos0.heading }
-  : { x: world.nearestPavement(autoPos0.x, autoPos0.z, 12).x, z: world.nearestPavement(autoPos0.x, autoPos0.z, 12).z, heading: autoPos0.heading };
-// park the auto on the carriageway beside that footpath point
+  : { x: kerb0 ? kerb0.x : autoPos0.x, z: kerb0 ? kerb0.z : autoPos0.z, heading: autoPos0.heading };
 function parkAuto() {
   if (!spot) return;
   let bestDir = null;
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const x = spot.x + Math.cos(a) * 3.4, z = spot.z + Math.sin(a) * 3.4;
-    if (world.pavementAt(x, z) !== null) continue;      // want the carriageway, not more footpath
-    if (world.solid(x, z, 1.2)) continue;               // and clear of buildings
+    if (world.pavementAt(x, z) !== null) continue;
+    if (world.solid(x, z, 1.2)) continue;
     const d = Math.abs(Math.cos(a) * Math.cos(autoPos0.heading) + Math.sin(a) * Math.sin(autoPos0.heading));
     if (!bestDir || d > bestDir.d) bestDir = { a, x, z, d };
   }
   if (!bestDir) return;
-  // face along the street, not into the wall: the camera then sits over the carriageway
-  const rx = Math.cos(bestDir.a), rz = Math.sin(bestDir.a);   // toward the road
-  // face the shopfront: the camera then sits behind him over the carriageway, not in a wall
-  const heading = Math.atan2(-rx, rz);
+  const rx = Math.cos(bestDir.a), rz = Math.sin(bestDir.a);
+  const heading = Math.atan2(-rx, rz);           // face the shopfront: camera sits over the road
   const f = foot.game;
   f.player.heading = heading;
   f.player.sync();
+  f.cam.yaw = heading - 0.9;      // three-quarter view down the footpath, where the street life is
   f.cam.snap({ x: spot.x, y: f.player.y, z: spot.z }, heading);
-  // park it beside him along the kerb, not directly behind (that is where the camera goes)
+  f.cam.yaw = heading - 0.9;
   const along = { x: -rz, z: rx };
   let px = bestDir.x + along.x * 2.6, pz = bestDir.z + along.z * 2.6;
   if (world.solid(px, pz, 1.2) || world.pavementAt(px, pz) !== null) { px = bestDir.x - along.x * 2.6; pz = bestDir.z - along.z * 2.6; }
-  world.car.x = px; world.car.z = pz;
-  world.car.heading = heading;
-  world.car.speed = 0;
+  world.car.x = px; world.car.z = pz; world.car.heading = heading; world.car.speed = 0;
   f.auto.group.position.set(px, 0, pz);
   f.auto.group.rotation.y = -heading;
 }
@@ -510,7 +491,7 @@ startBtn.addEventListener('click', () => {
   splash.classList.add('hide');
   setTimeout(() => splash.remove(), 700);
   hintEl.classList.remove('hide');
-  setTimeout(() => hintEl.classList.add('hide'), 5200);
+  setTimeout(() => { hintEl.classList.add('hide'); setTimeout(() => hintEl.remove(), 800); }, 5200);
 });
 
 canvas.addEventListener('webglcontextlost', e => {
