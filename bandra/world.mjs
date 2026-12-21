@@ -54,16 +54,41 @@ export function createWorld(THREE, opts = {}){
   const getCamHeld = () => !!input.camHeld;
 
 const scene = new THREE.Scene();
-const SKY = 0xc3ccd2;
-scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, device.fogNear, device.fogFar);
+// Mumbai air: warm and thick at the horizon, cooler overhead, and the haze that
+// the far buildings sit back into is the same colour as the sky it meets
+const HORIZON = 0xd8d0c2, ZENITH = 0x8fa6bd;
+scene.fog = new THREE.Fog(HORIZON, device.fogNear, device.fogFar);
+// sky: a vertical gradient drawn once into a 2 x 256 canvas and used as the scene
+// background, so there is no geometry to get wrong and no fog interaction
+(function buildSky(){
+  const cv = document.createElement('canvas');
+  cv.width = 2; cv.height = 256;
+  const g = cv.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0.00, '#7e97b2');
+  grd.addColorStop(0.42, '#a8b8c6');
+  grd.addColorStop(0.72, '#cbc7bd');
+  grd.addColorStop(1.00, '#e2d8c6');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  scene.background = tex;
+})();
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.35, 1400);
 
-scene.add(new THREE.HemisphereLight(0xdce8f4, 0x53554c, 0.85));
-const sun = new THREE.DirectionalLight(0xfff0d8, 0.95);
+// Mumbai light is mostly sky. A dark ground term here is what turned every surface
+// facing away from the sun into a black silhouette, so the bounce is warm and strong.
+scene.add(new THREE.HemisphereLight(0xc6dcef, 0xa08c72, 1.15));
+const sun = new THREE.DirectionalLight(0xfff2de, 0.72);
 sun.position.set(-0.35, 1, 0.42).multiplyScalar(260);
 scene.add(sun);
+// a weak fill from the opposite side, so the shaded side still has a direction to it
+const fill = new THREE.DirectionalLight(0xb9d0e6, 0.18);
+fill.position.set(0.55, 0.40, -0.62).multiplyScalar(220);
+scene.add(fill);
 
 // ---------- ground ----------
 const groundMat = new THREE.MeshLambertMaterial({
@@ -92,73 +117,206 @@ const litMat = new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.Doub
 scene.add(meshFrom(W.roads, litMat));
 scene.add(meshFrom(W.pave, litMat));
 // ---------- facade textures (drawn in code: no image files, tiles per 3.2 m bay / 3.05 m floor) ----------
-function makeFacadeTex(kind){
-  const S = 256;
+// ---------- facade atlas, drawn in code: no downloads ----------
+// Each window wall is a 4 x 4 atlas of 256 px cells: four bays across, four floors
+// up, so a wall repeats every four bays instead of every one. A cell carries a
+// window with frame, sill and reveal, and then whatever that particular flat has:
+// a grille, an AC with its rust stain, patched paint, a cable run, a parapet stain.
+const SHOP_NAMES = [
+  ['AL-MADINA STORES', 'श्री गणेश किराना', 'BOMBAY TAILORS', 'साई मेडिकल'],
+  ['NEW STAR SALOON', 'हाजी होटल', 'CRYSTAL BAKERY', 'आनंद स्वीट्स'],
+  ['MODERN OPTICAL', 'न्यू स्टार टेलर्स', 'GOLDEN CUTLERY', 'रॉयल फैब्रिक्स'],
+  ['SUNRISE MOBILES', 'बॉम्बे टेलर्स', 'ROYAL FABRICS', 'गोल्डन स्टोर्स']
+];
+const SHOP_INK = ['#f4e9c8', '#ffe14d', '#e8f0ff', '#ffd9a0', '#d8ffe0'];
+const SHOP_BG = ['#b32a1e', '#1f5b3a', '#1b3f7a', '#7a1f5c', '#c2691a', '#22303a', '#8a1f1f'];
+
+function mottle(g, S, amount){
+  for (let i = 0; i < amount; i++){
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`;
+    g.fillRect(Math.random() * S, Math.random() * S, Math.random() * 26 + 4, Math.random() * 12 + 2);
+  }
+  for (let i = 0; i < amount / 3; i++){
+    g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`;
+    g.fillRect(Math.random() * S, Math.random() * S, Math.random() * 18 + 3, Math.random() * 9 + 2);
+  }
+}
+
+function makeFacadeAtlas(kind){
+  const S = 1024, C = 256;                       // 4 x 4 cells of 256 px
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d');
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, S, S);
-  // plaster mottling so flat walls are not flat
-  for (let i = 0; i < 220; i++){
-    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`;
-    g.fillRect(Math.random() * S, Math.random() * S, Math.random() * 26 + 4, Math.random() * 12 + 2);
-  }
-  const win = (x, y, w, h) => {
-    g.fillStyle = 'rgba(0,0,0,0.18)';            // reveal shadow
-    g.fillRect(x - 4, y - 4, w + 8, h + 8);
-    const grd = g.createLinearGradient(x, y, x + w, y + h);
-    grd.addColorStop(0, '#6d7f8b');
-    grd.addColorStop(0.45, '#39474f');
-    grd.addColorStop(1, '#242f36');
-    g.fillStyle = grd;
-    g.fillRect(x, y, w, h);
-    g.strokeStyle = 'rgba(240,240,235,0.85)';    // frame
-    g.lineWidth = 3;
-    g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-    g.beginPath();
-    g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h);
-    g.moveTo(x, y + h * 0.55); g.lineTo(x + w, y + h * 0.55);
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.5)';        // sill
-    g.fillRect(x - 6, y + h + 4, w + 12, 6);
-  };
-  if (kind === 0){          // one window a bay
-    win(84, 66, 88, 92);
-  } else if (kind === 1){   // two windows a bay
-    win(34, 68, 68, 88);
-    win(154, 68, 68, 88);
-  } else if (kind === 2){   // shopfront: shutter below, signboard band above
-    g.fillStyle = 'rgba(0,0,0,0.10)';
-    g.fillRect(0, 0, S, 74);
-    g.fillStyle = '#f2ede2';                    // signboard
-    g.fillRect(0, 10, S, 56);
-    g.fillStyle = 'rgba(0,0,0,0.30)';
-    g.fillRect(10, 24, 96, 26);
-    g.fillStyle = 'rgba(0,0,0,0.18)';
-    g.fillRect(118, 26, 60, 22);
-    const grd = g.createLinearGradient(0, 92, 0, S);
-    grd.addColorStop(0, '#2a333a');
-    grd.addColorStop(1, '#141b20');
-    g.fillStyle = grd;
-    g.fillRect(6, 92, S - 12, S - 98);
-    g.strokeStyle = 'rgba(255,255,255,0.20)';
-    g.lineWidth = 2;
-    for (let y = 100; y < S; y += 11){ g.beginPath(); g.moveTo(6, y); g.lineTo(S - 6, y); g.stroke(); }
-  } else {                  // plain plaster with a floor band
-    g.fillStyle = 'rgba(0,0,0,0.10)';
-    g.fillRect(0, S - 14, S, 14);
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.fillRect(0, 0, S, 6);
+
+  for (let cy = 0; cy < 4; cy++){
+    for (let cx = 0; cx < 4; cx++){
+      const x0 = cx * C, y0 = cy * C;
+      g.save();
+      g.beginPath(); g.rect(x0, y0, C, C); g.clip();
+      mottle(g, C, 90);
+      // floor line: a faint shadow where the slab above meets this floor
+      g.fillStyle = 'rgba(0,0,0,0.10)';
+      g.fillRect(x0, y0, C, 7);
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.fillRect(x0, y0 + 7, C, 2);
+
+      const one = kind === 1 ? false : (kind === 0 ? true : Math.random() < 0.5);
+      const win = (wx, wy, ww, wh) => {
+        g.fillStyle = 'rgba(0,0,0,0.26)';                 // reveal shadow
+        g.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
+        const grd = g.createLinearGradient(wx, wy, wx + ww * 0.6, wy + wh);
+        grd.addColorStop(0, '#7d909c');
+        grd.addColorStop(0.45, '#3d4b54');
+        grd.addColorStop(1, '#202a31');
+        g.fillStyle = grd;
+        g.fillRect(wx, wy, ww, wh);
+        g.strokeStyle = 'rgba(238,236,228,0.9)';          // frame
+        g.lineWidth = 3;
+        g.strokeRect(wx + 1.5, wy + 1.5, ww - 3, wh - 3);
+        g.beginPath();                                    // mullions
+        g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh);
+        g.moveTo(wx, wy + wh * 0.58); g.lineTo(wx + ww, wy + wh * 0.58);
+        g.stroke();
+        g.fillStyle = 'rgba(252,250,244,0.62)';           // sill
+        g.fillRect(wx - 7, wy + wh + 5, ww + 14, 7);
+        g.fillStyle = 'rgba(0,0,0,0.16)';                 // sill shadow on the wall
+        g.fillRect(wx - 7, wy + wh + 12, ww + 14, 5);
+        if (Math.random() < 0.45){                        // grille
+          g.strokeStyle = 'rgba(28,30,32,0.72)';
+          g.lineWidth = 2;
+          for (let gx = wx + 7; gx < wx + ww; gx += 11){
+            g.beginPath(); g.moveTo(gx, wy + 3); g.lineTo(gx, wy + wh - 3); g.stroke();
+          }
+        }
+      };
+      if (one) win(x0 + 82, y0 + 64, 92, 96);
+      else { win(x0 + 30, y0 + 66, 74, 92); win(x0 + 152, y0 + 66, 74, 92); }
+
+      // what this flat has that its neighbour does not
+      const roll = Math.random();
+      if (roll < 0.26){                                   // split AC with a rust stain
+        const ax = x0 + 150 + Math.random() * 40, ay = y0 + 176;
+        g.fillStyle = '#cfccc2';
+        g.fillRect(ax, ay, 52, 30);
+        g.fillStyle = 'rgba(0,0,0,0.28)';
+        g.fillRect(ax + 3, ay + 24, 46, 4);
+        const st = g.createLinearGradient(ax + 22, ay + 30, ax + 22, ay + 96);
+        st.addColorStop(0, 'rgba(92,64,38,0.30)');
+        st.addColorStop(1, 'rgba(92,64,38,0)');
+        g.fillStyle = st;
+        g.fillRect(ax + 14, ay + 30, 22, 66);
+      } else if (roll < 0.44){                            // patched paint
+        g.fillStyle = `rgba(${180 + Math.random() * 60 | 0},${170 + Math.random() * 60 | 0},${150 + Math.random() * 60 | 0},0.30)`;
+        g.fillRect(x0 + Math.random() * 90, y0 + 40 + Math.random() * 120, 70 + Math.random() * 90, 50 + Math.random() * 90);
+      } else if (roll < 0.58){                            // a cable run across the floor
+        g.strokeStyle = 'rgba(24,24,26,0.55)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x0, y0 + 196 + Math.random() * 12);
+        g.bezierCurveTo(x0 + 70, y0 + 186, x0 + 170, y0 + 214, x0 + C, y0 + 198);
+        g.stroke();
+      } else if (roll < 0.70){                            // water staining from the slab
+        const st = g.createLinearGradient(x0, y0 + 8, x0, y0 + 84);
+        st.addColorStop(0, 'rgba(74,64,50,0.22)');
+        st.addColorStop(1, 'rgba(74,64,50,0)');
+        g.fillStyle = st;
+        g.fillRect(x0 + 6, y0 + 8, C - 12, 76);
+      }
+      g.restore();
+    }
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(4, (opts.renderer ? opts.renderer.capabilities.getMaxAnisotropy() : 4));
+  tex.anisotropy = Math.min(8, (opts.renderer ? opts.renderer.capabilities.getMaxAnisotropy() : 4));
   return tex;
 }
+
+// shopfronts: signage board, shutter or open interior, awning. 4 bays x 2 rows.
+function makeShopAtlas(){
+  const S = 1024, CW = 256, CH = 512;             // 4 across, 2 up
+  const cv = document.createElement('canvas');
+  cv.width = S; cv.height = 512;
+  const g = cv.getContext('2d');
+  for (let row = 0; row < 2; row++){
+    for (let col = 0; col < 4; col++){
+      const x0 = col * CW, y0 = row * CH;
+      g.save();
+      g.beginPath(); g.rect(x0, y0, CW, CH); g.clip();
+      g.fillStyle = '#e8e2d4';
+      g.fillRect(x0, y0, CW, CH);
+      mottle(g, CW, 40);
+      // signage board
+      const bg = SHOP_BG[(col + row * 4) % SHOP_BG.length];
+      const ink = SHOP_INK[(col + row * 3) % SHOP_INK.length];
+      g.fillStyle = bg;
+      g.fillRect(x0 + 4, y0 + 14, CW - 8, 74);
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      g.fillRect(x0 + 4, y0 + 84, CW - 8, 6);
+      const name = SHOP_NAMES[row % SHOP_NAMES.length][col % 4];
+      g.fillStyle = ink;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      let fs = 34;
+      g.font = `bold ${fs}px "Noto Sans Devanagari","Nirmala UI","DejaVu Sans",sans-serif`;
+      while (g.measureText(name).width > CW - 30 && fs > 14){ fs -= 2; g.font = `bold ${fs}px "Noto Sans Devanagari","Nirmala UI","DejaVu Sans",sans-serif`; }
+      g.fillText(name, x0 + CW / 2, y0 + 52);
+      // awning on some
+      if ((col + row) % 3 !== 0){
+        g.fillStyle = 'rgba(0,0,0,0.20)';
+        g.fillRect(x0 + 2, y0 + 92, CW - 4, 14);
+        for (let i = 0; i < 8; i++){
+          g.fillStyle = i % 2 ? 'rgba(246,240,228,0.95)' : 'rgba(120,40,36,0.95)';
+          g.fillRect(x0 + 2 + i * (CW - 4) / 8, y0 + 92, (CW - 4) / 8, 14);
+        }
+      }
+      // shutter or open shop
+      const open = (col + row) % 2 === 1;
+      const gy = y0 + 108, gh = CH - 116;
+      if (open){
+        const grd = g.createLinearGradient(x0, gy, x0, gy + gh);
+        grd.addColorStop(0, '#6b5238');
+        grd.addColorStop(0.55, '#4a3826');
+        grd.addColorStop(1, '#241a12');
+        g.fillStyle = grd;
+        g.fillRect(x0 + 8, gy, CW - 16, gh);
+        // goods on shelves, a lit patch
+        g.fillStyle = 'rgba(255,206,132,0.55)';
+        g.fillRect(x0 + 18, gy + 14, CW - 36, 46);
+        g.fillStyle = 'rgba(255,224,170,0.30)';
+        g.fillRect(x0 + 10, gy + 60, CW - 20, gh - 70);
+        for (let i = 0; i < 26; i++){
+          g.fillStyle = `rgba(${190 + Math.random() * 60 | 0},${150 + Math.random() * 70 | 0},${110 + Math.random() * 70 | 0},0.85)`;
+          g.fillRect(x0 + 16 + Math.random() * (CW - 60), gy + 24 + Math.random() * (gh - 50), 8 + Math.random() * 16, 8 + Math.random() * 22);
+        }
+      } else {
+        const grd = g.createLinearGradient(x0, gy, x0, gy + gh);
+        grd.addColorStop(0, '#6d7880');
+        grd.addColorStop(1, '#3a444b');
+        g.fillStyle = grd;
+        g.fillRect(x0 + 8, gy, CW - 16, gh);
+        g.strokeStyle = 'rgba(255,255,255,0.28)';
+        g.lineWidth = 2;
+        for (let y = gy + 8; y < gy + gh; y += 12){ g.beginPath(); g.moveTo(x0 + 8, y); g.lineTo(x0 + CW - 8, y); g.stroke(); }
+      }
+      // pilasters between shops
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(x0, y0, 5, CH);
+      g.fillRect(x0 + CW - 5, y0, 5, CH);
+      g.restore();
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, (opts.renderer ? opts.renderer.capabilities.getMaxAnisotropy() : 4));
+  return tex;
+}
+
 const facadeMats = [0, 1, 2, 3].map(k => new THREE.MeshLambertMaterial({
-  map: makeFacadeTex(k), vertexColors: true, side: THREE.DoubleSide
+  map: k === 2 ? makeShopAtlas() : makeFacadeAtlas(k), vertexColors: true, side: THREE.DoubleSide
 }));
 (W.walls || []).forEach((w, i) => {
   const pos = decodePos(w.p);
@@ -201,7 +359,7 @@ for (let i = 0; i < boxCount; i++){
 }
 
 // ---------- rooftop and facade props (instanced: variety for a handful of draw calls) ----------
-function instanced(geo, mat, data, stride, place){
+function instanced(geo, mat, data, stride, place, name){
   const n = Math.floor(data.length / stride);
   if (!n) return;
   const mesh = new THREE.InstancedMesh(geo, mat, n);
@@ -250,6 +408,38 @@ if (W.balc){
     p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0); s.set(d[o+4], 1, 1);
   }, 'balconyRails');
 }
+// a balcony has to be carried by something: two corbels under the slab ends
+const corbMat = new THREE.MeshLambertMaterial({color:0xb2aa97});
+const corbGeo = mergeParts([
+  {geo:new THREE.BoxGeometry(0.17, 0.44, 0.66), color:0xffffff, pos:[-0.5, -0.26, 0.10]},
+  {geo:new THREE.BoxGeometry(0.17, 0.44, 0.66), color:0xffffff, pos:[ 0.5, -0.26, 0.10]}
+]);
+if (W.balc){
+  const b = i16(W.balc);
+  instanced(corbGeo, corbMat, b, 5, (d, o, p, e, s) => {
+    p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0);
+    s.set(Math.max(0.7, d[o+4] - 0.5), 1, 1);
+  }, 'balconyCorbels');
+}
+
+// a bay window is a volume that steps out of the wall: glass, two cheeks, a soffit
+// and a sill. The old version was a bare slab, which read as a shelf stuck on.
+const bayMat = new THREE.MeshLambertMaterial({vertexColors:true});
+const bayGeo = mergeParts([
+  {geo:new THREE.BoxGeometry(0.90, 1.72, 0.06), color:0x4a5b66, pos:[0, 0, -0.94]},   // glass
+  {geo:new THREE.BoxGeometry(0.05, 1.72, 0.08), color:0xe4dcc8, pos:[0, 0, -0.95]},    // mullion
+  {geo:new THREE.BoxGeometry(1.00, 0.10, 0.09), color:0xffffff, pos:[0,  0.94, -0.94]}, // head
+  {geo:new THREE.BoxGeometry(1.00, 0.10, 0.09), color:0xffffff, pos:[0, -0.94, -0.94]}, // rail
+  {geo:new THREE.BoxGeometry(0.07, 1.88, 0.98), color:0xffffff, pos:[-0.48, 0, -0.50]}, // cheek
+  {geo:new THREE.BoxGeometry(0.07, 1.88, 0.98), color:0xffffff, pos:[ 0.48, 0, -0.50]},
+  {geo:new THREE.BoxGeometry(1.02, 0.07, 1.00), color:0x8b8371, pos:[0, -1.00, -0.50]}, // soffit
+  {geo:new THREE.BoxGeometry(1.06, 0.06, 1.02), color:0xd8d0bc, pos:[0,  0.99, -0.50]}  // sill
+]);
+if (W.bay) instancedColored(bayGeo, i16(W.bay), 6, (d, o, p, e, sc) => {
+  p.set(d[o], d[o+1], d[o+2]); e.set(0, -d[o+3] * Math.PI / 180, 0);
+  sc.set(d[o+4] / 1.08, 1, d[o+5]);
+}, [0xffffff, 0xf4efe2, 0xe6ddc8, 0xf0e8d6], 'bayWindows');
+
 const awnMat = new THREE.MeshLambertMaterial({color:0x8c3b2e});
 const awnGeo = new THREE.BoxGeometry(1, 0.08, 1.5);
 awnGeo.translate(0, -0.18, 0.72);
@@ -317,8 +507,23 @@ function mergeParts(parts){
   return out;
 }
 
+// split an instance stream into two, keeping every other one, so two variants of the
+// same prop can share the geometry cost while still having different colours
+function splitByParity(arr, stride){
+  const n = Math.floor(arr.length / stride);
+  const a = new Float32Array(Math.ceil(n / 2) * stride);
+  const b = new Float32Array(Math.floor(n / 2) * stride);
+  let ia = 0, ib = 0;
+  for (let i = 0; i < n; i++){
+    const src = i * stride;
+    if (i % 2){ const d = ib++ * stride; for (let k = 0; k < stride; k++) b[d + k] = arr[src + k]; }
+    else { const d = ia++ * stride; for (let k = 0; k < stride; k++) a[d + k] = arr[src + k]; }
+  }
+  return [a, b];
+}
 function instancedColored(geo, data, stride, place, palette, name){
-  const n = Math.floor(data.length / stride);
+  // let, not const: the phone tier below replaces n with the strided count
+  let n = Math.floor(data.length / stride);
   if (!n) return;
   if (!geo.attributes.color){
     const n0 = geo.attributes.position.count;
@@ -339,6 +544,23 @@ function instancedColored(geo, data, stride, place, palette, name){
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  // the phone tier cannot afford the whole crowd, so keep a strided sample of it.
+  // This thins uniformly rather than by distance; a true distance cut needs the
+  // batches split by world quadrant, which costs draw calls and is the next step.
+  if (device.cls === 'phone' && n > 400){
+    const keep = Math.max(1, Math.round(n * 0.55));
+    const step = n / keep;
+    const m4 = new Float32Array(keep * 16), c3 = new Float32Array(keep * 3);
+    for (let i = 0; i < keep; i++){
+      const s0 = Math.min(n - 1, Math.floor(i * step));
+      for (let k = 0; k < 16; k++) m4[i * 16 + k] = mesh.instanceMatrix.array[s0 * 16 + k];
+      if (mesh.instanceColor) for (let k = 0; k < 3; k++) c3[i * 3 + k] = mesh.instanceColor.array[s0 * 3 + k];
+    }
+    mesh.instanceMatrix = new THREE.InstancedBufferAttribute(m4, 16);
+    if (mesh.instanceColor) mesh.instanceColor = new THREE.InstancedBufferAttribute(c3, 3);
+    mesh.count = keep;
+    n = keep;
+  }
   mat.needsUpdate = true;
   mesh.frustumCulled = false;
   mesh.name = name || 'props';
@@ -368,8 +590,10 @@ if (W.figs) instancedColored(figGeo, i16(W.figs), 5, (d, o, p, e, sc) => {
   const k = d[o+3]; sc.set(k, k, k);
 }, FIG_COL, 'standingFigures');
 
-// a handcart: bed, raised lip, four wheels, four uprights, canvas canopy
-const cartGeo = mergeParts([
+// a handcart: bed, raised lip, four wheels, four uprights, canvas canopy.
+// The canopy used to be a white slab on two posts, which is what read as a pale
+// grey awning floating over the pavement. Now it has four posts and its own cloth.
+function makeCartGeo(canvas, valance){ return mergeParts([
   {geo:new THREE.BoxGeometry(1.02, 0.09, 1.62), color:WOOD, pos:[0, 0.62, 0]},
   {geo:new THREE.BoxGeometry(1.02, 0.16, 0.06), color:WOOD, pos:[0, 0.72, 0.78]},
   {geo:new THREE.BoxGeometry(1.02, 0.16, 0.06), color:WOOD, pos:[0, 0.72, -0.78]},
@@ -377,14 +601,24 @@ const cartGeo = mergeParts([
   {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[0.52, 0.22, -0.56]},
   {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[-0.52, 0.22, 0.56]},
   {geo:new THREE.CylinderGeometry(0.22, 0.22, 0.07, 6), color:WHEEL, rot:[0, 0, Math.PI / 2], pos:[0.52, 0.22, 0.56]},
-  {geo:new THREE.BoxGeometry(0.05, 0.74, 0.05), color:0x6b6255, pos:[-0.47, 1.03, -0.74]},
-  {geo:new THREE.BoxGeometry(0.05, 0.74, 0.05), color:0x6b6255, pos:[0.47, 1.03, -0.74]},
-  {geo:new THREE.BoxGeometry(1.10, 0.05, 1.70), color:0xffffff, pos:[0, 1.42, 0]},
-  {geo:new THREE.BoxGeometry(1.10, 0.14, 0.04), color:0xffffff, pos:[0, 1.34, 0.84]}
-]);
-if (W.carts) instancedColored(cartGeo, i16(W.carts), 5, (d, o, p, e, sc) => {
-  p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 1.4, 1, 1);
-}, CART_COL, 'handcarts');
+  {geo:new THREE.BoxGeometry(0.055, 0.80, 0.055), color:0x6b6255, pos:[-0.47, 1.04, -0.74]},
+  {geo:new THREE.BoxGeometry(0.055, 0.80, 0.055), color:0x6b6255, pos:[0.47, 1.04, -0.74]},
+  {geo:new THREE.BoxGeometry(0.055, 0.80, 0.055), color:0x6b6255, pos:[-0.47, 1.04, 0.74]},
+  {geo:new THREE.BoxGeometry(0.055, 0.80, 0.055), color:0x6b6255, pos:[0.47, 1.04, 0.74]},
+  {geo:new THREE.BoxGeometry(1.14, 0.05, 1.78), color:canvas, pos:[0, 1.46, 0]},
+  {geo:new THREE.BoxGeometry(1.14, 0.15, 0.035), color:valance, pos:[0, 1.37, 0.89]},
+  {geo:new THREE.BoxGeometry(1.14, 0.15, 0.035), color:valance, pos:[0, 1.37, -0.89]},
+  {geo:new THREE.BoxGeometry(0.035, 0.15, 1.78), color:valance, pos:[-0.57, 1.37, 0]},
+  {geo:new THREE.BoxGeometry(0.035, 0.15, 1.78), color:valance, pos:[0.57, 1.37, 0]}
+]); }
+if (W.carts){
+  const cartPlace = (d, o, p, e, sc) => {
+    p.set(d[o], 0, d[o+1]); e.set(0, -d[o+2] * Math.PI / 180, 0); sc.set(d[o+3] / 1.4, 1, 1);
+  };
+  const [ca, cb] = splitByParity(i16(W.carts), 5);
+  instancedColored(makeCartGeo(0xc8bb9c, 0xa2957a), ca, 5, cartPlace, CART_COL, 'handcartsCanvas');
+  instancedColored(makeCartGeo(0x5f8095, 0x4a6577), cb, 5, cartPlace, CART_COL, 'handcartsTarp');
+}
 
 // a crate: box with two proud slats
 const crateGeo = mergeParts([
@@ -863,7 +1097,8 @@ function step(dt){
     addSystem, tick,
     car: CAR,
     reset: resetCar,
-    systems
+    systems,
+    device
   };
 
   // the world's own systems, in the shared phase order
@@ -871,7 +1106,7 @@ function step(dt){
   addSystem('traffic', 150, d => updateFleet(d));
 
   // name the batches that were created before naming existed, in insertion order
-  const AUTO_NAMES = ['waterTanks', 'stairRooms', 'balconySlabs', 'balconyRails', 'awnings', 'acUnits', 'drainPipes', 'antennas'];
+  const AUTO_NAMES = ['waterTanks', 'stairRooms', 'balconySlabs', 'balconyRails', 'balconyCorbels', 'awnings', 'acUnits', 'drainPipes', 'antennas'];
   const AUTO_PROP_NAMES = ['treeTrunks', 'treeCanopies'];
   let an = 0, ap = 0;
   scene.traverse(o => {
