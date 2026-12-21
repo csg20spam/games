@@ -22,6 +22,7 @@ export const CFG = {
   camFovDrive: 64,
   enterRange: 2.6,
   exitSpeed: 3.0,
+  seatDrop: 0.0,   // the pack's SitDown clip leaves the head above the canopy; drop the root to tuck it in
   doorRange: 1.8,
   // natural ground speeds measured from the Quaternius clips (foot excursion per cycle)
   walkNatural: 1.41,
@@ -537,6 +538,7 @@ export class OnFootGame {
       }
       case 'ENTERING': {
         p.locked = true;
+        this.prompt = '';
         const STEP = 0.45, SIT = 0.95;
         const door = this.doorWorld, seat = this.seatWorld;
         const t = clamp(this.timer / (STEP + SIT), 0, 1);
@@ -558,7 +560,7 @@ export class OnFootGame {
           const e = b * b * (3 - 2 * b);
           p.x = door.x + (seat.x - door.x) * e;
           p.z = door.z + (seat.z - door.z) * e;
-          p.y = 0.42 + (seat.y - 0.42) * e;
+          p.y = 0.42 + (seat.y - CFG.seatDrop - 0.42) * e;
           p.group.position.set(p.x, p.y - (p.seatedHipY * 0.0), p.z);
           p.group.rotation.y = facing + ((-this.auto.heading) - facing) * e;
           p.shadow.position.set(this.auto.x, 0.02, this.auto.z);
@@ -568,9 +570,9 @@ export class OnFootGame {
         if (t >= 1) {
           this.state = 'DRIVING';
           this.timer = 0;
-          p.playLoop('SitDown');
+          p.playOnce('SitDown');
           const seat2 = this.seatWorld;
-          p.group.position.set(seat2.x, seat2.y - p.seatedHipY, seat2.z);
+          p.group.position.set(seat2.x, seat2.y - p.seatedHipY - CFG.seatDrop, seat2.z);
           p.group.rotation.y = -this.auto.heading;
           this.cam.yaw = this.auto.heading;
           this.cam.handover();
@@ -582,7 +584,7 @@ export class OnFootGame {
         if (!this.auto.external) this.auto.update(dt, input);
         const seat = this.seatWorld;
         p.x = seat.x; p.z = seat.z;
-        p.group.position.set(seat.x, seat.y - p.seatedHipY, seat.z);
+        p.group.position.set(seat.x, seat.y - p.seatedHipY - CFG.seatDrop, seat.z);
         p.group.rotation.y = -this.auto.heading;
         p.shadow.position.set(this.auto.x, 0.02, this.auto.z);
         p.drivePose = Math.min(1, p.drivePose + dt * 3);
@@ -593,13 +595,14 @@ export class OnFootGame {
         break;
       }
       case 'EXITING': {
+        this.prompt = '';
         const STEP = 0.55, DOWN = 0.6;
         const seat = this.seatWorld, door = this.doorWorld;
         if (this.timer < STEP) {
           const a = clamp(this.timer / STEP, 0, 1);
           const e = a * a * (3 - 2 * a);
           p.x = seat.x; p.z = seat.z;
-          p.y = seat.y * (1 - e);
+          p.y = (seat.y - CFG.seatDrop) * (1 - e);
           p.group.position.set(seat.x, p.y, seat.z);
           p.group.rotation.y = -this.auto.heading;
         } else {
