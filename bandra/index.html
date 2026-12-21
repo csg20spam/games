@@ -189,61 +189,84 @@ world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
 
 // ---------- the person ----------
 const playerGltf = await new GLTFLoader().loadAsync('player.glb');
-// the world now clears the median, so pavementAt can be trusted: stand on the footpath
-// nearest the densest street clutter, and park the auto beside him on the carriageway
+// stand him on a footpath on the commercial side: pavement underfoot, a building
+// frontage a couple of metres to one side and open carriageway on the other
 function chooseSpot() {
   const pts = [];
   world.scene.traverse((o) => {
     if (!o.isInstancedMesh) return;
-    if ([2973, 8822, 1031, 838, 742].indexOf(o.count) < 0) return;   // carts, figures, crates, bins, meters
+    const c = (o.userData && o.userData.count) || o.count;
+    if (!(c >= 20 && c <= 6000)) return;                            // street clutter, not facades or crowds
     const a = o.instanceMatrix.array;
-    for (let i = 0; i < Math.min(160, o.count); i++) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
+    for (let i = 0; i < Math.min(200, c); i += 3) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
   });
   if (!pts.length) return null;
-  let best = null;
+  const all = [];
   for (const [px, pz] of pts) {
-    for (let dx = -8; dx <= 8; dx += 2) {
-      for (let dz = -8; dz <= 8; dz += 2) {
+    for (let dx = -7; dx <= 7; dx += 3) {
+      for (let dz = -7; dz <= 7; dz += 3) {
         const x = px + dx, z = pz + dz;
         if (world.pavementAt(x, z) === null) continue;
         if (world.solid(x, z, 0.45)) continue;
+        // which side has the frontage? shops sit 4 to 5 m back from the walking line
+        let sx = 0, sz = 0;
+        for (const d of [4.0, 4.5, 5.0, 5.5]) {
+          if (world.solid(x + d, z, 0.25)) { sx = 1; break; }
+          if (world.solid(x - d, z, 0.25)) { sx = -1; break; }
+          if (world.solid(x, z + d, 0.25)) { sz = 1; break; }
+          if (world.solid(x, z - d, 0.25)) { sz = -1; break; }
+        }
+        if (!sx && !sz) continue;
+        // and open carriageway on the other side, so this is a kerb and not a gap
+        if (world.pavementAt(x - sx * 7.0, z - sz * 7.0) !== null) continue;
+        if (world.solid(x - sx * 6.0, z - sz * 6.0, 0.3)) continue;
         let near = 0;
-        for (const [qx, qz] of pts) if (Math.abs(qx - x) < 20 && Math.abs(qz - z) < 20) near++;
-        if (!best || near > best.near) best = { x, z, near };
+        for (const [qx, qz] of pts) if (Math.abs(qx - x) < 22 && Math.abs(qz - z) < 22) near++;
+        all.push({ x, z, near, sx, sz });
       }
     }
   }
-  return best;
+  // heading so the shops sit on his right: forward is (sin h, -cos h), right is (cos h, sin h)
+  const headingFor = (c) => (c.sx === 1 ? 0 : c.sx === -1 ? Math.PI : c.sz === 1 ? Math.PI / 2 : -Math.PI / 2);
+  // the camera sits about 4.2 m behind him, so that ground has to be clear of walls and clutter
+  const rearClear = (x, z, h) => {
+    const bx = x - Math.sin(h) * 4.2, bz = z + Math.cos(h) * 4.2;
+    if (world.solid(bx, bz, 0.6)) return false;
+    for (const [qx, qz] of pts) if (Math.hypot(qx - bx, qz - bz) < 2.4) return false;
+    return true;
+  };
+  const cands = [];
+  for (const c of all) {
+    const h = headingFor(c);
+    if (!rearClear(c.x, c.z, h)) continue;
+    cands.push({ ...c, heading: h });
+  }
+  if (!cands.length) return null;
+  cands.sort((a, b) => b.near - a.near);
+  const win = cands[0];
+  return { x: win.x, z: win.z, heading: win.heading, sx: win.sx, sz: win.sz };
 }
 const spot = chooseSpot();
 const autoPos0 = world.auto.position;
 const kerb0 = world.nearestPavement(autoPos0.x, autoPos0.z, 12);
 const spawnPos = spot
-  ? { x: spot.x, z: spot.z, heading: autoPos0.heading }
+  ? { x: spot.x, z: spot.z, heading: spot.heading }
   : { x: kerb0 ? kerb0.x : autoPos0.x, z: kerb0 ? kerb0.z : autoPos0.z, heading: autoPos0.heading };
 function parkAuto() {
   if (!spot) return;
-  let bestDir = null;
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const x = spot.x + Math.cos(a) * 3.4, z = spot.z + Math.sin(a) * 3.4;
-    if (world.pavementAt(x, z) !== null) continue;
-    if (world.solid(x, z, 1.2)) continue;
-    const d = Math.abs(Math.cos(a) * Math.cos(autoPos0.heading) + Math.sin(a) * Math.sin(autoPos0.heading));
-    if (!bestDir || d > bestDir.d) bestDir = { a, x, z, d };
-  }
-  if (!bestDir) return;
-  const rx = Math.cos(bestDir.a), rz = Math.sin(bestDir.a);
-  const heading = Math.atan2(-rx, rz);           // face the shopfront: camera sits over the road
   const f = foot.game;
+  const heading = spot.heading;
+  const fx = Math.sin(heading), fz = -Math.cos(heading);      // forward along the street
+  const rx = -spot.sx, rz = -spot.sz;                          // away from the shops, onto the carriageway
   f.player.heading = heading;
   f.player.sync();
-  f.cam.yaw = heading - 0.9;      // three-quarter view down the footpath, where the street life is
   f.cam.snap({ x: spot.x, y: f.player.y, z: spot.z }, heading);
-  f.cam.yaw = heading - 0.9;
-  const along = { x: -rz, z: rx };
-  let px = bestDir.x + along.x * 2.6, pz = bestDir.z + along.z * 2.6;
-  if (world.solid(px, pz, 1.2) || world.pavementAt(px, pz) !== null) { px = bestDir.x - along.x * 2.6; pz = bestDir.z - along.z * 2.6; }
+  f.cam.yaw = heading + 0.55;                                  // three-quarter view down the footpath, shops to his right
+  let px = spot.x + rx * 4.4 + fx * 7.0, pz = spot.z + rz * 4.4 + fz * 7.0;
+  if (world.solid(px, pz, 1.2) || world.pavementAt(px, pz) !== null) { px = spot.x + rx * 4.4 - fx * 7.0; pz = spot.z + rz * 4.4 - fz * 7.0; }
+  // never park it on top of the camera, which sits about 4.6 m behind him
+  const camx = spot.x - fx * 4.6, camz = spot.z - fz * 4.6;
+  for (let i = 0; i < 8 && Math.hypot(px - camx, pz - camz) < 4.6; i++) { px += fx * 1.2; pz += fz * 1.2; }
   world.car.x = px; world.car.z = pz; world.car.heading = heading; world.car.speed = 0;
   f.auto.group.position.set(px, 0, pz);
   f.auto.group.rotation.y = -heading;
