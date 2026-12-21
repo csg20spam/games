@@ -134,7 +134,7 @@
     <p>One square kilometre of Bandra, built from real OpenStreetMap street geometry. One auto-rickshaw.</p>
     <p class="small">This is a first look at Bandra: one square kilometre of it, built from real street geometry. Walk the footpath, get into the auto, drive. No missions and no score yet.</p>
     <div id="start">START</div>
-    <div id="loading">building the street…</div>
+    <div id="loading">loading the world…</div>
     <p class="small" style="margin-top:10px">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
   </div>
 </div>
@@ -158,7 +158,6 @@ const loadingEl = document.getElementById('loading');
 const hintEl = document.getElementById('hint');
 
 function fail(msg){ loadingEl.textContent = msg; loadingEl.style.color = '#ff8a80'; }
-if (!window.WORLD) fail('world data missing');
 
 const DEVICE = (() => {
   const coarse = matchMedia('(pointer: coarse)').matches;
