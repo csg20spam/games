@@ -144,7 +144,7 @@
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
-import { createWorld, loadWorldData, PHASE } from './world-v8.mjs';
+import { createWorld, loadWorldData, PHASE } from './world-r1.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mountOnFoot } from './mount-world-touch.js';
 import { DoorZone } from './character.js';
@@ -164,7 +164,7 @@ const DEVICE = (() => {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const phone = coarse && Math.min(screen.width, screen.height) < 900;
   return {cls: phone ? 'phone' : 'laptop', pixelRatioCap: phone ? 1.5 : 2.0,
-          fogNear: phone ? 190 : 260, fogFar: phone ? 560 : 900};
+          fogNear: phone ? 190 : 260, fogFar: phone ? 460 : 900};
 })();
 
 let renderer;
