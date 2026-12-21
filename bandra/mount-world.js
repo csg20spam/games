@@ -47,8 +47,25 @@ function autoShim(auto) {
   return shim;
 }
 
+// the engine's rickshaw ships a placeholder driver (torso, head, arms). Our character
+// is the driver, so hide those three meshes once; identified by their local offsets.
+const DRIVER_MARKS = [[0, 1.20, -0.34], [0, 1.56, -0.36], [0, 1.12, -0.50]];
+function hidePlaceholderDriver(group) {
+  let n = 0;
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const [x, y, z] of DRIVER_MARKS) {
+      if (Math.abs(o.position.x - x) < 0.01 && Math.abs(o.position.y - y) < 0.01 && Math.abs(o.position.z - z) < 0.01) {
+        o.visible = false; n++;
+      }
+    }
+  });
+  return n;
+}
+
 export async function mountOnFoot({ THREE, world, playerGltf, spawn, doors = [], dom }) {
   const auto = autoShim(world.auto);
+  if (world.auto && world.auto.group) hidePlaceholderDriver(world.auto.group);
   const game = new OnFootGame({
     scene: world.scene,
     camera: world.camera,
