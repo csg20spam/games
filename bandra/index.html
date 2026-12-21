@@ -144,7 +144,7 @@
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
-import { createWorld, loadWorldData, PHASE } from './world.mjs';
+import { createWorld, loadWorldData, PHASE } from './world-v8.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mountOnFoot } from './mount-world-touch.js';
 import { DoorZone } from './character.js';
@@ -177,7 +177,7 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 
 const input = {throttle:0, brake:0, steer:0, camYaw:0, camHeld:false, followCam:true, keys:new Set(), drive:true};
 let W;
-try { W = await loadWorldData('bandra-world-v6.gz'); }
+try { W = await loadWorldData('bandra-world-v8.gz'); }
 catch (e) { fail('could not load the street data'); throw e; }
 const world = createWorld(THREE, {device: DEVICE, input, W, renderer});
 const {scene, camera, auto} = world;
