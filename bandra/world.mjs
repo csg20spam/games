@@ -81,12 +81,12 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 
 // Mumbai light is mostly sky. A dark ground term here is what turned every surface
 // facing away from the sun into a black silhouette, so the bounce is warm and strong.
-scene.add(new THREE.HemisphereLight(0xc6dcef, 0xa08c72, 1.15));
-const sun = new THREE.DirectionalLight(0xfff2de, 0.72);
+scene.add(new THREE.HemisphereLight(0xc6dcef, 0xa08c72, 1.35));
+const sun = new THREE.DirectionalLight(0xfff2de, 0.85);
 sun.position.set(-0.35, 1, 0.42).multiplyScalar(260);
 scene.add(sun);
 // a weak fill from the opposite side, so the shaded side still has a direction to it
-const fill = new THREE.DirectionalLight(0xb9d0e6, 0.18);
+const fill = new THREE.DirectionalLight(0xb9d0e6, 0.22);
 fill.position.set(0.55, 0.40, -0.62).multiplyScalar(220);
 scene.add(fill);
 
@@ -114,7 +114,10 @@ function meshFrom(baked, mat){
   return m;
 }
 const litMat = new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide});
-scene.add(meshFrom(W.roads, litMat));
+// the road gets its own material: it is most of the pixels in a driving game, and a
+// baked vertex colour was letting the bounce light tint it. Plain mid grey asphalt.
+const roadMat = new THREE.MeshLambertMaterial({color:0x55565a});
+scene.add(meshFrom(W.roads, roadMat));
 scene.add(meshFrom(W.pave, litMat));
 // ---------- facade textures (drawn in code: no image files, tiles per 3.2 m bay / 3.05 m floor) ----------
 // ---------- facade atlas, drawn in code: no downloads ----------
