@@ -217,6 +217,41 @@ export function createTrafficSim(opts){
     }
   }
 
+  // cheap separation: bucket people into 2 m cells and push apart anyone closer
+  // than arm's length. O(n) with a Map, and it stops a crowd at a stall from
+  // turning into one person standing in eight bodies.
+  const CELL = 2.0;
+  function separate(){
+    const grid = new Map();
+    for (const p of people){
+      const k = Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL);
+      let list = grid.get(k);
+      if (!list){ list = []; grid.set(k, list); }
+      list.push(p);
+    }
+    const minD = 0.62;
+    for (const p of people){
+      const gx = Math.floor(p.x / CELL), gz = Math.floor(p.z / CELL);
+      for (let ix = gx - 1; ix <= gx + 1; ix++){
+        for (let iz = gz - 1; iz <= gz + 1; iz++){
+          const list = grid.get(ix + ',' + iz);
+          if (!list) continue;
+          for (const q of list){
+            if (q === p) continue;
+            let dx = p.x - q.x, dz = p.z - q.z;
+            let d2 = dx * dx + dz * dz;
+            if (d2 >= minD * minD) continue;
+            let d = Math.sqrt(d2);
+            if (d < 1e-4){ dx = (rand() - 0.5) * 0.02; dz = (rand() - 0.5) * 0.02; d = Math.hypot(dx, dz) || 0.01; }
+            const push = (minD - d) * 0.5;
+            p.x += (dx / d) * push;
+            p.z += (dz / d) * push;
+          }
+        }
+      }
+    }
+  }
+
   function stepPeople(dt){
     for (const p of people){
       if (p.wait > 0){ p.wait -= dt; continue; }
@@ -269,6 +304,7 @@ export function createTrafficSim(opts){
     time += d;
     stepVehicles(d);
     stepPeople(d);
+    separate();
   }
 
   function stats(){
