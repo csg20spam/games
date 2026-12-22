@@ -324,6 +324,54 @@ export function createTrafficSim(opts){
   return {lanes, vehicles, people, step, stats, sampleLane, opts: o};
 }
 
+
+// ---- paying for the movers -------------------------------------------------
+// The world draws its standing figures as one InstancedMesh called
+// 'standingFigures'. Movers are paid for by taking statics out of that mesh, and
+// they have to come out evenly, not from the end, or one end of Bandra empties
+// while the other stays packed. This is the same strided compaction the world
+// already does for the phone tier, applied here so the engine build does not
+// need to change.
+export function retireStatics(scene, removeCount){
+  const mesh = scene.getObjectByName ? scene.getObjectByName('standingFigures') : null;
+  if (!mesh || !mesh.isInstancedMesh || removeCount <= 0) return 0;
+  const have = mesh.count;
+  const keep = Math.max(1, have - Math.min(removeCount, have - 1));
+  if (keep >= have) return 0;
+  const step = have / keep;
+  const m4 = new Float32Array(keep * 16);
+  const c3 = mesh.instanceColor ? new Float32Array(keep * 3) : null;
+  for (let i = 0; i < keep; i++){
+    const s0 = Math.min(have - 1, Math.floor(i * step));
+    for (let k = 0; k < 16; k++) m4[i * 16 + k] = mesh.instanceMatrix.array[s0 * 16 + k];
+    if (c3 && mesh.instanceColor) for (let k = 0; k < 3; k++) c3[i * 3 + k] = mesh.instanceColor.array[s0 * 3 + k];
+  }
+  mesh.instanceMatrix = new THREE.InstancedBufferAttribute(m4, 16);
+  mesh.instanceMatrix.needsUpdate = true;
+  if (c3){
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(c3, 3);
+    mesh.instanceColor.needsUpdate = true;
+  }
+  mesh.count = keep;
+  if (mesh.userData) mesh.userData.count = keep;
+  return have - keep;
+}
+
+// One call to wire the whole thing into a world object, for the engine build.
+export function attachToWorld(world, THREE, opts){
+  const o = Object.assign({}, opts || {});
+  const sim = createTrafficSim(Object.assign({
+    lanes: world.lanes || (world.W && world.W.lanes) || [],
+    pavementAt: world.pavementAt, nearestPavement: world.nearestPavement,
+    solid: world.solid, groundHeight: world.groundHeight
+  }, o));
+  const render = createTrafficRender(THREE, world.scene, sim, o);
+  const retired = retireStatics(world.scene, sim.people.length * (o.staticPerMover ?? 6));
+  if (world.addSystem) world.addSystem('streetLife', 150, d => render.tick(d));
+  else world.scene.userData.streetLife = {tick: d => render.tick(d)};
+  return {sim, render, retired, triangles: render.triangles(), tick: d => render.tick(d)};
+}
+
 // ---- rendering -------------------------------------------------------------
 // One InstancedMesh per class. Pedestrians are the cheap figure: two crossed
 // quads and a head, about 10 triangles, because a moving person is seen for a
