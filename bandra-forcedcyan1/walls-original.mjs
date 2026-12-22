@@ -1,0 +1,317 @@
+// walls.mjs - the walls stop being one tone.
+//
+// A fragment-level patch on the world's four facade materials. No new mesh, no new
+// material, no new draw call: the facade system is four materials shared by every
+// building chunk on the street, so patching the materials patches every wall at once.
+//
+// Why not a texture: those four atlases are shared by the whole 2 km, so a stain painted
+// into the atlas is the same stain on every building, tiled at the bay grid - and the
+// ground-floor atlas is the shop atlas, the same canvas that carries the painted shop
+// names. Per-building detail therefore has to be a function of where the fragment is in
+// the world, not of where it sits in the atlas.
+//
+// What is observation and what is invention, said plainly: the four features are
+// observed Bandra behaviour - staining under ledges and pipes, paint that changes between
+// floors, grime rising off the pavement, patched plaster. The specific stains are
+// invented. No wall here is claimed to be the actual wall.
+
+const FRAG_PARS = `
+varying vec3 vWGrime;
+varying vec3 vNGrime;
+uniform float uUndo;
+uniform float uShop;
+uniform float uOn;
+uniform float uLime;
+uniform float uBare;
+
+float wg_h11(float n){ return fract(sin(n * 127.1) * 43758.5453123); }
+float wg_h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float wg_noise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = wg_h21(i), b = wg_h21(i + vec2(1.0, 0.0));
+  float c = wg_h21(i + vec2(0.0, 1.0)), d = wg_h21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+`;
+
+const FRAG_MAIN = `
+  if (uOn > 0.5){
+    float y = vWGrime.y;
+    // the world baked a three-step ground darkening into the wall's vertex colour
+    // (0.78 below 0.5 m, 0.86 to 1 m, 0.94 to 2 m). Undo it here, with the same step
+    // function, and replace it with a continuous rise - so the wall reads as one thing
+    // and not as three bands under a gradient. Calibrated at mount: uUndo is 1 only if
+    // the walls actually carry the bake.
+    if (uUndo > 0.5){
+      float f = y < 0.5 ? 0.78 : (y < 1.0 ? 0.86 : (y < 2.0 ? 0.94 : 1.0));
+      diffuseColor.rgb /= f;
+    }
+    // the horizontal coordinate that runs along the face, whichever way it faces
+    float horiz = mix(vWGrime.x, vWGrime.z, step(abs(vNGrime.x), abs(vNGrime.z)));
+    vec2 cell = floor(vWGrime.xz / 11.0);
+    float bh = wg_h21(cell);                       // one hash per building
+    float FL = 3.05;                               // the world's storey height
+
+    // 1. staining under every ledge, sill, tank and pipe: columns of dirty water
+    //    running down from just under each floor line and fading as they fall.
+    //    Two octaves, so the columns are not a comb.
+    float n1 = wg_noise(vec2(horiz * 1.7, bh * 40.0));
+    float n2 = wg_noise(vec2(horiz * 5.1 + 11.0, bh * 40.0));
+    float colPick = smoothstep(0.40, 0.95, n1 * 0.75 + n2 * 0.25);
+    float below = 1.0 - fract(y / FL);             // 0 at the ledge, 1 a storey below
+    float fromLedge = smoothstep(0.0, 0.10, below) * exp(-below * 1.9);
+    float streak = colPick * fromLedge;
+    // the same water leaves a pale bloom at the edges of the streak: on a dark wall at
+    // dusk, grime that only darkens is invisible, so the bloom is what actually reads
+    float bloom = smoothstep(0.25, 0.80, n2 * 0.6 + n1 * 0.4) * fromLedge;
+
+    // 2. paint that changes between floors - a decision per building and per storey,
+    //    not a pattern: some buildings are two tones, some are one
+    float fi = floor(y / FL);
+    float perFloor = (wg_h21(vec2(fi, bh * 91.0)) - 0.5) * 0.30;
+    float twoTone = step(0.35, bh);                // roughly a third of buildings are one tone
+    float tone = 1.0 + perFloor * twoTone;
+
+    // 3. grime rising off the pavement
+    float rise = smoothstep(2.4, 0.0, y) * 0.64;
+
+    // 4. patches: a rectangle of newer plaster, a touch-up that does not match.
+    //    Placed inside a jittered cell and inset from its edges, because a patch that
+    //    fills a whole cell reads as a sticker, and patches on a lattice read as tiles.
+    vec2 pcell = floor(vec2(horiz * 0.62, y * 1.05));
+    float ph = wg_h21(pcell + bh * 57.0);
+    vec2 jit = vec2(wg_h21(pcell + 3.1), wg_h21(pcell + 7.7)) * 0.5;
+    vec2 pf = fract(vec2(horiz * 0.62, y * 1.05)) - jit;
+    float inX = step(0.0, pf.x) * step(pf.x, 0.34);
+    float inY = step(0.0, pf.y) * step(pf.y, 0.26);
+    float patchSel = step(0.90, ph) * inX * inY * (1.0 - step(9.0, y));
+    float patchLight = patchSel * 0.075;
+
+    // 5. lime bloom. The water in a streak column has been running for years; where it
+    //    stops, at the base, it evaporates and leaves its minerals behind as a pale
+    //    deposit. This is the term that makes a wall read as rained on rather than
+    //    painted grey, because it is the one thing on the wall that is lighter than the
+    //    paint instead of darker. It is driven by colPick - the same column mask the
+    //    streaks use - so the bloom sits under the runs by construction and not by luck.
+    //    The lowest 30 cm is the splash zone and stays dirty, so the bloom starts above
+    //    it; the top edge is ragged from two octaves so it is not a painted band.
+    float colRun = colPick * colPick;               // tighter than the streak: a deposit is centred on the run
+    float colOn = 0.30 + 0.70 * wg_h21(vec2(floor(horiz * 1.7), bh * 13.0));   // not every run blooms
+    float rag = (wg_noise(vec2(horiz * 2.6, bh * 7.0)) - 0.5) * 0.46
+              + (wg_noise(vec2(horiz * 7.9, bh * 3.0)) - 0.5) * 0.17;
+    float yb = y + rag;
+    float limeBand = smoothstep(1.80, 0.60, yb) * smoothstep(0.02, 0.26, yb);
+    float lime = colRun * colOn * limeBand;
+
+    // 6. plaster grain, so the surface is not a smooth gradient at 2 m
+    float grain = (wg_noise(vec2(horiz * 3.2, y * 3.2) + bh * 31.0) - 0.5) * 0.22;
+
+    // 7. bare walls. A wall with no atlas carries no detail at all - no joints, no
+    //    repairs, nothing - so the surface itself has to supply it. Three things that
+    //    exist on a plastered wall whatever is painted on it: the line where each lift
+    //    of plaster ended, the rectangles of repair that do not match, and the pale
+    //    where the water dried. Without them a bare wall is a slab, and a slab reads as
+    //    unbuilt geometry rather than as a building. Windows are not in this module.
+    //
+    //    These are multiplicative, not additive, and that is the whole point: these
+    //    walls stand in shade, where anything added to the colour is multiplied by an
+    //    irradiance near zero and disappears. A change in tone survives shade, because
+    //    it is a proportion of whatever light the wall does get.
+    float bareK = step(0.5, uBare);
+    float liftH = abs(fract(y / 1.15 + bh * 3.0) - 0.5);
+    float liftV = abs(fract(horiz / 2.6 + bh * 5.0) - 0.5);
+    float jointH = smoothstep(0.470, 0.5, liftH);
+    float jointV = smoothstep(0.478, 0.5, liftV);
+    float liftTone = 1.0 + (wg_h21(vec2(floor(y / 1.15 + bh * 3.0), bh * 71.0)) - 0.5) * 0.20 * bareK;
+    float patchB = step(0.72, ph) * inX * inY * (1.0 - step(9.0, y));
+    float patchTone = 1.0 - patchB * (0.50 + 0.50 * wg_h21(pcell + 9.3)) * 0.20 * bareK;
+    float jointTone = 1.0 - (jointH * 0.34 + jointV * 0.20) * bareK;
+    tone *= liftTone * patchTone * jointTone;
+    // a bare wall in shade goes darker and darker with more grime and reads as a hole,
+    // so the rise is pulled back
+    float riseK = mix(1.0, 0.55, bareK);
+
+    // the shopfront band carries the painted shop names, so it gets less: no patches,
+    // and the rise and streaks at roughly half strength, so no name is eaten
+    float shopFade = mix(1.0, 0.45, uShop);
+    float dk = clamp(streak * 0.77 * shopFade + rise * riseK * shopFade + max(0.0, -grain) * shopFade, 0.0, 0.72);
+    float lt = (patchLight * (1.0 - uShop) + bloom * 0.075 + max(0.0, grain) * 0.40) * mix(1.0, 0.45, uShop)
+             + bareK * patchB * 0.055;
+    // lime is pale and slightly green-yellow, never neutral white; kept under the shop
+    // band's names so a deposit does not eat the contrast of painted lettering
+    // a deposit is a coat, not a light: it is mixed toward a pale mineral colour rather
+    // than added, because anything added to the colour is multiplied by the wall's own
+    // irradiance and disappears in shade - which is exactly where most walls stand
+    float limeAmt = lime * 0.46 * uLime * mix(1.0, 0.50, uShop) * (1.0 + bareK * 0.5);
+    vec3 limeCol = vec3(0.80, 0.82, 0.75);
+
+    // grime is not neutral: it takes blue out first and leaves the red
+    vec3 grimeTint = mix(vec3(1.0), vec3(1.0, 0.955, 0.900), dk);
+    diffuseColor.rgb = diffuseColor.rgb * tone * (1.0 - dk) * grimeTint + vec3(lt);
+    diffuseColor.rgb = mix(diffuseColor.rgb, limeCol, clamp(limeAmt, 0.0, 0.45));
+
+    // ---- colour pass: pale paint, one tone per building ----
+    // Measured against the reference frame: its walls are pale (a cream, a pale cyan, a
+    // warm ground tone) and a flat patch on one of them varies by five luminance levels.
+    // Ours varied by twenty-one around a much darker mean, because five or six different
+    // values sat side by side in a single wall line. The fix is not more light: it is one
+    // paint per building, and the grime above kept as a fraction rather than as the colour.
+    // The three tones are the reference's own, and the pick is the same per-building hash
+    // that already drives the grime, so a building is one colour from the pavement to the
+    // parapet. Nothing here touches the atlas: the names still sit in their own cells.
+    vec3 paleCyan = vec3(0.607, 0.784, 0.804);   // #9bc8cd
+    vec3 cream    = vec3(1.000, 0.961, 0.882);   // #fff5e1
+    vec3 groundC  = vec3(0.902, 0.882, 0.765);   // #e6e1c3
+    // a fourth tone, a dirty grey-green, on about a fifth of the buildings. A lane
+    // painted only cream and pale cyan reads as a hill station; the thing that makes a
+    // Bandra wall believable is that some of them have been rained on for thirty years.
+    // Desaturated on purpose: dirt, not a fourth brand colour. Same hash, so it never
+    // lands as a stripe along the street.
+    vec3 greyGreen = vec3(0.659, 0.682, 0.612);  // #a8ae9c
+    float pick = wg_h21(vec2(bh * 91.0, 3.7));
+    vec3 paint = pick < 0.27 ? paleCyan : (pick < 0.62 ? cream : (pick < 0.82 ? groundC : greyGreen));
+    // a painted shop name is dark on a light board, so the band under the fascia keeps
+    // most of the value it had: a pale board on a pale wall is an unreadable board
+    float keepOld = mix(0.18, 0.68, uShop);
+    diffuseColor.rgb = mix(paint, diffuseColor.rgb, keepOld);
+  }
+`;
+
+const VERT_PARS = `
+varying vec3 vWGrime;
+varying vec3 vNGrime;
+`;
+
+export function mountWallGrime({ THREE, scene, world, seed = 0 }){
+  const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const stats = { materials: 0, meshes: 0, vertices: 0, shopMaterials: 0, bareMaterials: 0, staircase: null, undo: 0 };
+
+  // Which materials are walls. There are two classes in this build and both are walls:
+  //
+  //   A. the painted facades - a baked 1024x1024 atlas canvas plus vertex colour;
+  //   B. bare facades - vertex colour only, no map at all and no UVs. These are the
+  //      slabs that read as unbuilt geometry: a flat wash with no joints and no
+  //      staining, because a texture-keyed patch never saw them. A map-based or
+  //      atlas-keyed test cannot find a surface that has no texture, the same way the
+  //      pavement could not be found by looking for a textured ground.
+  //
+  // Class B is recognised by its geometry, not its name: a mesh that is tall and whose
+  // faces are mostly vertical is a wall, whatever it is painted with. Props merged into
+  // the same mesh are the price of patching by material, and a prop with a little grime
+  // on it is a smaller fault than a building that looks unbuilt.
+  const wallLike = (o) => {
+    const pos = o.geometry && o.geometry.attributes.position, nrm = o.geometry && o.geometry.attributes.normal;
+    if (!pos || !nrm || pos.count < 24) return false;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const bb = o.geometry.boundingBox;
+    if (!bb || (bb.max.y - bb.min.y) < 2.5) return false;
+    let vert = 0, tot = 0;
+    const step = Math.max(1, Math.floor(pos.count / 400));
+    for (let i = 0; i < pos.count; i += step){ tot++; if (Math.abs(nrm.getY(i)) < 0.4) vert++; }
+    return tot > 20 && vert / tot > 0.55;
+  };
+
+  const groups = new Map();   // material.uuid -> { mat, meshes, verts, ySum, yN, bare }
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    const m = o.material, img = m.map && m.map.image;
+    const atlas = !!img && img.width === 1024 && img.height === 1024;
+    const bare = !img && !!m.vertexColors && wallLike(o);
+    if (!atlas && !bare) return;
+    if (atlas && !m.vertexColors) return;
+    let g = groups.get(m.uuid);
+    if (!g){ g = { mat: m, meshes: 0, verts: 0, ySum: 0, yN: 0, low: 0, lowN: 0, atlas, bare }; groups.set(m.uuid, g); }
+    g.meshes++;
+    const pos = o.geometry.attributes.position;
+    g.verts += pos.count;
+    for (let i = 0; i < pos.count; i += 7){         // sample, not every vertex
+      const y = pos.getY(i);
+      g.ySum += y; g.yN++;
+      if (y < 0.5){ g.low++; g.lowN++; }
+    }
+  });
+  if (!groups.size) return { stats, meshes: [] };
+
+  // Which of them is the ground-floor shop atlas: the material whose geometry sits low.
+  const list = [...groups.values()];
+  for (const g of list) g.meanY = g.yN ? g.ySum / g.yN : 0;
+  const atlasList = list.filter(g => g.atlas);
+  const lowest = atlasList.length ? atlasList.reduce((a, b) => (a.meanY <= b.meanY ? a : b)) : null;
+  const shopIsLow = atlasList.length > 1 && lowest.meanY < 3.6;
+
+  // Does the wall actually carry the baked staircase? Compare mean colour of vertices
+  // below 0.5 m with those above 2.5 m on the same geometry. 0.78 means yes.
+  {
+    let loSum = 0, loN = 0, hiSum = 0, hiN = 0;
+    scene.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.vertexColors) return;
+      const img = o.material.map && o.material.map.image;
+      if (!img || img.width !== 1024 || img.height !== 1024) return;
+      const pos = o.geometry.attributes.position, col = o.geometry.attributes.color;
+      if (!col) return;
+      for (let i = 0; i < pos.count; i += 5){
+        const y = pos.getY(i);
+        const lum = col.getX(i) * 0.6 + col.getY(i) * 0.3 + col.getZ(i) * 0.1;
+        if (y < 0.5){ loSum += lum; loN++; } else if (y > 2.5 && y < 6){ hiSum += lum; hiN++; }
+      }
+    });
+    if (loN > 50 && hiN > 50){
+      const ratio = (loSum / loN) / (hiSum / hiN);
+      stats.staircase = Math.round(ratio * 1000) / 1000;
+      stats.undo = ratio < 0.92 ? 1 : 0;
+    }
+  }
+
+  const uniforms = [];
+  const limeU = [];
+  for (const g of list){
+    const m = g.mat;
+    if (m.userData && m.userData.__wallGrime) continue;
+    const isShop = shopIsLow && lowest !== null && g === lowest;
+    m.userData = m.userData || {};
+    m.userData.__wallGrime = true;
+    const uUndo = { value: stats.undo };
+    const uShop = { value: isShop ? 1 : 0 };
+    const uOn = { value: 1 };
+    const uLime = { value: 1 };
+    const uBare = { value: g.bare ? 1 : 0 };
+    limeU.push(uLime);
+    uniforms.push(uOn);
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uUndo = uUndo;
+      shader.uniforms.uShop = uShop;
+      shader.uniforms.uOn = uOn;
+      shader.uniforms.uLime = uLime;
+      shader.uniforms.uBare = uBare;
+      shader.vertexShader = VERT_PARS + shader.vertexShader
+        .replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n  vWGrime = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+        .replace('#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\n  vNGrime = normalize(mat3(modelMatrix) * objectNormal);');
+      shader.fragmentShader = FRAG_PARS + shader.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_MAIN);
+    };
+    m.customProgramCacheKey = () => 'wallgrime' + (isShop ? 'S' : (g.bare ? 'B' : 'F'));
+    m.needsUpdate = true;
+    stats.materials++;
+    if (isShop) stats.shopMaterials++;
+    if (g.bare) stats.bareMaterials++;
+    stats.meshes += g.meshes;
+    stats.vertices += g.verts;
+  }
+  stats.mountMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+  stats.meanY = list.map(g => Math.round(g.meanY * 10) / 10);
+  // a live switch, so before and after can be shot from one page at one pose
+  const api = {
+    stats,
+    enable(){ for (const u of uniforms) u.value = 1; },
+    disable(){ for (const u of uniforms) u.value = 0; },
+    // isolate the lime term, so a frame can be diffed for the bloom alone
+    limeOn(){ for (const u of limeU) u.value = 1; },
+    limeOff(){ for (const u of limeU) u.value = 0; },
+  };
+  return api;
+}
+
+export default mountWallGrime;
