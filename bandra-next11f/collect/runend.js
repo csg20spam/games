@@ -81,6 +81,11 @@ export function renderRunEnd(canvas, { got = [], minutes = 3, streets = [], url 
       yy += 34;
     }
   }
+  /* one line so a player who has just failed knows the game has not ended. Not a
+     control, not a cheer: the same register as the rest of the paper. */
+  ctx.fillStyle = '#6b6255';
+  ctx.font = '600 21px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText('The next card you take starts another three minutes.', M, H - 112);
   ctx.fillStyle = INK;
   ctx.font = '700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.fillText(url, M, H - 58);
