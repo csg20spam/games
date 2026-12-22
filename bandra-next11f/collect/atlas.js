@@ -156,7 +156,30 @@ export function renderStreetPage(canvas, { street, cards, finishedOn = '', note 
    * inside 220 m and two are 400 m down the road, so raw metres crush the five into
    * one blob. Equal spacing along the real path is a map convention, not a lie: the
    * order and the shape are both true, and every slip carries its own day. */
+  /* A STREET WITH NOTHING PINNED IS A PAGE WAITING TO BE WRITTEN ON, NOT A CRASH.
+     Opening a street before the first card used to throw inside the ordering below. */
   const top = 268, bottom = PAGE_H - 206;
+  if (!cards || !cards.length) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(23,21,18,0.22)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 7]);
+    const mid = top + 96;
+    ctx.beginPath(); ctx.moveTo(M, mid); ctx.lineTo(PAGE_W - M, mid); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(23,21,18,0.45)';
+    ctx.font = 'italic 600 24px Georgia, "Times New Roman", serif';
+    ctx.fillText('Nothing pinned here yet.', M, mid + 46);
+    ctx.strokeStyle = RULE; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(M, PAGE_H - 96); ctx.lineTo(PAGE_W - M, PAGE_H - 96); ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.font = '700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(url, M, PAGE_H - 58);
+    ctx.fillStyle = FADED;
+    ctx.font = '600 17px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('no cards, on foot', PAGE_W - M, PAGE_H - 58);
+    ctx.textAlign = 'left';
+    return canvas;
+  }
   /* order the cards down the page by where they actually sit on the street, not by
      the order they were walked: Bademiya is walked fifth but stands 180 m back up the
      road, so walk order draws a zigzag. Projection on the street's own long axis keeps

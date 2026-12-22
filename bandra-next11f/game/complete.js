@@ -6,9 +6,11 @@
  * is next without promising anything that is not built.
  */
 
-/* counted from the dressing plan, not remembered: Swami Vivekanand Road has two
-   rows in it, 69.8 m from the spawn, both with a visible face. */
-const NEXT = { name: 'Swami Vivekanand Road', places: 2, built: false };
+/* NO FALLBACK STREET. This used to name Swami Vivekanand Road with a typed count, which
+   is a promise about a road this build has no doors on. The caller passes the street the
+   build can actually walk him to (doors-linking's NEXT_ARMED), and when there is none
+   there is nothing to name. */
+const NEXT = null;
 
 export function createComplete(root) {
   const style = document.createElement('style');
@@ -44,7 +46,7 @@ export function createComplete(root) {
   wrap.innerHTML = `<div class="paper">
     <div class="band"></div>
     <div class="body">
-      <div class="count"><span class="n">7</span><em>of 7</em></div>
+      <div class="count"><span class="n">0</span><em>of 0</em></div>
       <div class="said"></div>
       <div class="fine"></div>
       <div class="next"></div>
@@ -77,18 +79,26 @@ export function createComplete(root) {
 
   /* show({ street, count, total, inside, outside }) */
   function show(o) {
-    const total = o.total || 7;
+    const total = o.total == null ? 0 : o.total;
     const inside = o.inside == null ? total : o.inside;
     const outside = o.outside == null ? 0 : o.outside;
     bandEl.textContent = String(o.street || 'Linking Road').toUpperCase();
     nEl.textContent = String(o.count || total);
+    /* the denominator is the doors this build arms, never a number typed into the markup:
+       it read "of 7" on a street with five */
+    const ofEl = wrap.querySelector('.count em');
+    if (ofEl) ofEl.textContent = 'of ' + total;
     saidEl.textContent = 'Street done. Every card on ' + (o.street || 'Linking Road') + ' is in the album.';
     fineEl.textContent = outside
       ? inside + ' inside the play square, ' + outside + ' further down the road.'
       : inside + ' inside the play square.';
+    /* ONLY A STREET THIS BUILD CAN WALK HIM TO IS NAMED AS NEXT. With nothing armed
+       beyond this one there is no next street, and the line says so instead of naming a
+       road with no doors on it. */
     const nx = o.next || NEXT;
-    nextEl.innerHTML = 'Next: <b>' + nx.name + '</b>, ' + nx.places + ' places.' +
-      (nx.built ? '' : ' Not built yet.');
+    nextEl.innerHTML = nx
+      ? 'Next: <b>' + nx.name + '</b>, ' + nx.places + ' places. Not built yet.'
+      : 'Nothing else built yet.';
     wrap.classList.add('on');
     return state;
   }

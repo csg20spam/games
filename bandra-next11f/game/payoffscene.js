@@ -593,7 +593,12 @@ export function createPayoffScene(root, opts = {}) {
 
   slipEl.addEventListener('click', e => {
     if (e.target === nextBtn) return;
-    if (onExpand) onExpand(result);
+    /* THE CARD BODY IS THE CARD. A tap on it collects, which is the gesture the hint
+       teaches - it used to open the album instead, so the hint sent a player to tap a
+       receipt and get a map. The album is the chip's job. A tap while the card is still
+       coming in brings it in rather than collecting one he has not read. */
+    if (state.phase === 'read') { if (onNext) onNext(result); return; }
+    if (state.phase === 'landing' || state.phase === 'handover') skip();
   });
   nextBtn.addEventListener('click', e => { e.stopPropagation(); if (onNext) onNext(result); });
   chipEl.addEventListener('click', () => { if (onExpand) onExpand(result); });
