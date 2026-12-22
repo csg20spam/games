@@ -47,6 +47,18 @@ try {
   console.log('[walls] ' + JSON.stringify((walls && walls.stats) || {}));
 } catch (e) { console.warn('[walls] not mounted:', e && e.message); }`;
 
+const PROPS_BLOCK = `
+
+// props: AC units, crates, hoardings, tanks and railings bound to the wall they sit on, so a
+// prop dies with its chunk instead of hanging in clear air when the wall streams out. Visual
+// fix only - the author's draw-call saving did not reproduce, so do not quote one.
+try {
+  const { mountProps } = await import('./props.mjs');
+  const props = mountProps({ THREE, scene, world, camera, seed: 0 });
+  window.__props = props;
+  console.log('[props] ' + JSON.stringify((props && props.stats) || {}));
+} catch (e) { console.warn('[props] not mounted:', e && e.message); }`;
+
 let s = readFileSync(file, 'utf8');
 const did = [];
 
@@ -63,10 +75,20 @@ if (!/mountWallGrime\s*\(/.test(s)) {
   did.push('inserted walls mount');
 }
 
+if (!/mountProps\s*\(/.test(s)) {
+  const anchor = "} catch (e) { console.warn('[walls] not mounted:', e && e.message); }";
+  const fallback = s.includes(WALLS_ANCHOR) ? WALLS_ANCHOR : WALLS_FALLBACK;
+  const where = s.includes(anchor) ? anchor : fallback;
+  if (!where) { console.error('FAIL: no anchor to place the props block'); process.exit(1); }
+  s = s.replace(where, where + PROPS_BLOCK);
+  did.push('inserted props mount');
+}
+
 /* the check is the point of the script, so it runs on the final text, not on the intent */
 const missing = [];
 if (!/mountWallGrime\s*\(/.test(s)) missing.push('mountWallGrime');
 if (!/mountBoards\s*\(/.test(s)) missing.push('mountBoards');
+if (!/mountProps\s*\(/.test(s)) missing.push('mountProps');
 if (missing.length) { console.error('FAIL: still missing after insert: ' + missing.join(', ')); process.exit(1); }
 
 writeFileSync(file, s);
