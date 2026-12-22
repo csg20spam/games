@@ -796,6 +796,10 @@ try {
          mode is the truth */
       const mode = window.__foot && window.__foot.state && window.__foot.state.mode;
       if (mode && mode !== 'ON_FOOT') return null;
+      /* and nothing is served behind the run card. The card is proximity, not a tap, so
+         a player standing at a door when the clock ran out would otherwise be handed the
+         next card through a screen he cannot see past. */
+      if (window.__runEndUp && window.__runEndUp()) return null;
       return chain.frame(px, pz);
     },
     get chain() { return chain; },
@@ -925,6 +929,8 @@ try {
 
   const hud = createRunHud(document.body);
   const endView = createRunEnd(document.body, { onAnother: () => startRun() });
+  /* the card layer asks this before it serves: no card behind the run card */
+  window.__runEndUp = () => endView.visible;
   const run = createRun({
     duration: RUN_MINUTES * 60,
     onTick: () => hud.update(run.left, inAlbum(), TOTAL_PLACES, nextPlace()),
