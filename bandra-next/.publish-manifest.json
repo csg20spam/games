@@ -1,0 +1,12 @@
+{
+  "publishedAt": "2026-12-22T07:06:59.364Z",
+  "files": {
+    "bandra-world-2km.gz": "8ae21dd49247dcab5de5bebc8414f526552b4943e47e9b9df9db8edb266d58fc",
+    "character.js": "30cf44c901df14a17caa91088e68f8fc8cf38eb40efa9c302351bdebaa531776",
+    "index.html": "5dee765aff0ccf31b8522861dc1494a78f73ec1ad4c7186e6a8402e5b6c450c0",
+    "mount-world-touch.js": "c86323f3b1cdf0c3372e2b39e46a9eaa5adc48edddf775dfc1363eec0bd3a883",
+    "mount-world.js": "6fe4e44a1fc231c19d929527aa1edf4d45f39bb6cd976caa2318e5920f8f1a7e",
+    "player.glb": "d2b666e1aefed62a849263ea43a23df67301e14cebca66a2a117f4d94a11a653",
+    "world-r1.mjs": "ba029e83986bf08a455766bfc026783864bde30bdd84651ece379c12ae142aca"
+  }
+}
