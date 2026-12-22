@@ -258,39 +258,54 @@ const CITY={
   night:{tones:["#101427","#161b30","#1c2238","#232a45"],win:"#ffd98a",win2:"#7fa8ff",lo:90,hi:240}
 };
 let city=null;
-function buildCity(){
-  const r=road(),cfg=CITY[ROUTES[routeIdx].id]||CITY.malleshwaram;
-  const lw=Math.max(22,Math.floor(r.x0)),rw=Math.max(22,Math.ceil(W-r.x1));
+const SKY=["#1c2440","#232c4c","#1a2138"];
+function strip(w,shift,o){
   const H2=Math.max(2600,Math.round(H+900));
-  const mk=(w,shift)=>{
-    const c=document.createElement("canvas");c.width=Math.max(8,w);c.height=H2;
-    const g=c.getContext("2d"),rnd=mulberry32(daySeed()*7+routeIdx*131+shift);
-    let y=-60;
-    while(y<H2){
-      const bh=cfg.lo+rnd()*(cfg.hi-cfg.lo);
-      const bw=Math.max(16,Math.min(w,22+rnd()*w));
-      const x=rnd()<0.5?0:Math.max(0,w-bw);
-      g.fillStyle=cfg.tones[Math.floor(rnd()*cfg.tones.length)];
-      g.fillRect(x,y,bw,bh);
-      g.fillStyle="rgba(255,255,255,.06)";g.fillRect(x,y,bw,2);
-      g.fillStyle="rgba(0,0,0,.35)";g.fillRect(x+bw-2,y,2,bh);
-      const cols=Math.max(1,Math.floor((bw-6)/11)),rows=Math.max(1,Math.floor((bh-8)/14));
-      for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
-        const v=rnd();
-        g.fillStyle=v<0.16?(rnd()<0.3?cfg.win2:cfg.win):(v<0.5?"rgba(255,255,255,.05)":"rgba(0,0,0,.18)");
-        g.fillRect(x+4+i*11,y+6+j*14,5,7);
+  const c=document.createElement("canvas");c.width=Math.max(8,w);c.height=H2;
+  const g=c.getContext("2d"),rnd=mulberry32(daySeed()*7+routeIdx*131+shift);
+  let y=-60;
+  while(y<H2){
+    const bh=o.lo+rnd()*(o.hi-o.lo);
+    const bw=Math.max(12,Math.min(w,o.minW+rnd()*(w-o.minW*0.4)));
+    const x=rnd()<0.5?0:Math.max(0,w-bw);
+    g.fillStyle=o.fill;g.fillRect(x,y,bw,bh);
+    g.fillStyle=o.rim;g.fillRect(x,y,bw,2);
+    g.fillStyle="rgba(0,0,0,.45)";g.fillRect(x+bw-2,y,2,bh);
+    const cols=Math.max(1,Math.floor((bw-5)/o.gapX)),rows=Math.max(1,Math.floor((bh-6)/o.gapY));
+    for(let i2=0;i2<cols;i2++)for(let j2=0;j2<rows;j2++){
+      const v=rnd();
+      if(v<o.lit){
+        g.fillStyle=rnd()<0.22?o.win2:o.win;
+        g.fillRect(x+3+i2*o.gapX,y+4+j2*o.gapY,o.ww,o.wh);
+      }else if(v<o.lit+0.18){
+        g.fillStyle=o.dim;g.fillRect(x+3+i2*o.gapX,y+4+j2*o.gapY,o.ww,o.wh);
       }
-      y+=bh+3+rnd()*13;
     }
-    return c;
-  };
-  city={L:mk(lw,1),R:mk(rw,2),h:H2,lw:lw,rw:rw};
+    y+=bh+2+rnd()*o.gap;
+  }
+  return c;
+}
+function buildCity(){
+  const r=road();
+  const lw=Math.max(22,Math.floor(r.x0)),rw=Math.max(22,Math.ceil(W-r.x1));
+  const far={lo:130,hi:300,minW:18,fill:"#0a0f1c",rim:"rgba(120,150,210,.14)",win:"#6f86b8",win2:"#8fa8d8",dim:"rgba(90,110,150,.16)",lit:0.13,gapX:12,gapY:15,ww:4,wh:5,gap:16};
+  const near={lo:60,hi:170,minW:22,fill:"#05070e",rim:"rgba(180,200,255,.22)",win:"#ffdf9a",win2:"#9fe0ff",dim:"rgba(255,223,154,.12)",lit:0.3,gapX:11,gapY:13,ww:5,wh:6,gap:10};
+  const nwL=Math.max(16,Math.round(lw*0.66)),nwR=Math.max(16,Math.round(rw*0.66));
+  city={farL:strip(lw,1,far),farR:strip(rw,2,far),nearL:strip(nwL,3,near),nearR:strip(nwR,4,near),h:Math.max(2600,Math.round(H+900)),lw:lw,rw:rw,nwL:nwL,nwR:nwR};
 }
 function drawCity(){
   if(!city)buildCity();
-  const off=(G.dist*SCROLL)%city.h;
-  ctx.drawImage(city.L,0,off-city.h);ctx.drawImage(city.L,0,off);
-  ctx.drawImage(city.R,W-city.rw,off-city.h);ctx.drawImage(city.R,W-city.rw,off);
+  const H2=city.h;
+  /* sky between the buildings */
+  const sg=ctx.createLinearGradient(0,0,0,H);
+  sg.addColorStop(0,"#151b30");sg.addColorStop(.55,SKY[1]);sg.addColorStop(1,"#151b30");
+  ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+  const farOff=(G.dist*SCROLL*0.35)%H2;
+  ctx.drawImage(city.farL,0,farOff-H2);ctx.drawImage(city.farL,0,farOff);
+  ctx.drawImage(city.farR,W-city.rw,farOff-H2);ctx.drawImage(city.farR,W-city.rw,farOff);
+  const nearOff=(G.dist*SCROLL)%H2;
+  ctx.drawImage(city.nearL,city.lw-city.nwL,nearOff-H2);ctx.drawImage(city.nearL,city.lw-city.nwL,nearOff);
+  ctx.drawImage(city.nearR,W-city.rw,nearOff-H2);ctx.drawImage(city.nearR,W-city.rw,nearOff);
 }
 function drawLights(){
   const r=road(),spacing=230,off=(G.dist*SCROLL)%spacing;
@@ -307,11 +322,12 @@ function drawLights(){
 /* ---------- draw ---------- */
 function drawRoad(){
   const r=road(),rt=ROUTES[routeIdx];
-  ctx.fillStyle=G.curse==="fog"?"#0b0e18":"#0d1220";
+  ctx.fillStyle=G.curse==="fog"?"#080b14":"#0d1220";
   ctx.fillRect(0,0,W,H);
   drawCity();
   /* footpath */
-  ctx.fillStyle="#161c2e";ctx.fillRect(r.x0-12,0,12,H);ctx.fillRect(r.x1,0,12,H);
+  ctx.fillStyle="#20283f";ctx.fillRect(r.x0-12,0,12,H);ctx.fillRect(r.x1,0,12,H);
+  ctx.fillStyle="rgba(255,255,255,.10)";ctx.fillRect(r.x0-12,0,2,H);ctx.fillRect(r.x1+10,0,2,H);
   /* asphalt */
   const g=ctx.createLinearGradient(r.x0,0,r.x1,0);
   g.addColorStop(0,"#2a3250");g.addColorStop(.5,"#333c5c");g.addColorStop(1,"#2a3250");
