@@ -17,25 +17,12 @@ const PAPER = '#f3ebd8', INK = '#171512', FADED = '#8a7f6c';
    NOT THIS TIME list prints, so the two can never disagree: if the list says Linking
    Road has five out there, this line cannot say he was two away. */
 export function nearMissLine(streets = []) {
-  /* only a street with doors can be missed: a locked street has nothing to find */
-  const open = streets.filter(s => s.left > 0 && !s.locked).sort((a, b) => a.left - b.left)[0];
+  const open = streets.filter(s => s.left > 0).sort((a, b) => a.left - b.left)[0];
   if (!open || open.left > 2) return '';
   return (open.left === 1 ? 'One away from ' : 'Two away from ') + open.name + '.';
 }
 
-/* THE TIME THE RUN TOOK, not the time it was allowed. A run that lasted thirteen
-   seconds says thirteen seconds: the card is a record, and a record that rounds up to
-   the budget is the same defect as any other number that did not happen. */
-export function durationPhrase(seconds) {
-  const s = Math.max(0, Math.round(Number(seconds) || 0));
-  if (s < 60) return s + (s === 1 ? ' second' : ' seconds');
-  const m = Math.floor(s / 60), r = s % 60;
-  const mm = m + (m === 1 ? ' minute' : ' minutes');
-  if (r === 0) return mm;
-  return mm + ' ' + r + (r === 1 ? ' second' : ' seconds');
-}
-
-export function renderRunEnd(canvas, { got = [], seconds = 0, streets = [], url = 'csg20spam.github.io/games/bandra' }) {
+export function renderRunEnd(canvas, { got = [], minutes = 3, streets = [], url = 'csg20spam.github.io/games/bandra' }) {
   const nearMiss = nearMissLine(streets);
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -58,8 +45,7 @@ export function renderRunEnd(canvas, { got = [], seconds = 0, streets = [], url 
   const wCount = ctx.measureText(String(got.length)).width;
   ctx.font = '700 26px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.fillStyle = FADED;
-  const took = durationPhrase(seconds);
-  ctx.fillText((got.length === 1 ? 'card in ' : 'cards in ') + took, M + wCount + 18, 264);
+  ctx.fillText(got.length === 1 ? 'card in ' + minutes + ' minutes' : 'cards in ' + minutes + ' minutes', M + wCount + 18, 264);
 
   /* the slips, the same ones the album page pins, in the order they were taken */
   const cw = 216, ch = 128, gap = 18;
@@ -77,16 +63,11 @@ export function renderRunEnd(canvas, { got = [], seconds = 0, streets = [], url 
     ctx.fillText(nearMiss, M, y + 6);
     y += 46;
   }
-  /* the streets with something out there, then the ones this build cannot walk him to:
-     the cover stamps those NOT YET, and the card says the same thing rather than
-     counting places he could never reach */
-  const missed = streets.filter(s => !s.locked && s.left > 0);
-  const locked = streets.filter(s => s.locked);
+  const missed = streets.filter(s => s.left > 0);
   /* the list sits at the foot of the paper, not straight under the slips: paper with a
      hole in the middle reads as a card that failed to draw */
-  const rows_n = missed.length + locked.length;
-  y = Math.max(y, H - 300 - rows_n * 34);
-  if (rows_n) {
+  y = Math.max(y, H - 300 - missed.length * 34);
+  if (missed.length) {
     ctx.strokeStyle = 'rgba(23,21,18,0.22)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(M, y + 14); ctx.lineTo(W - M, y + 14); ctx.stroke();
     ctx.fillStyle = FADED;
@@ -99,12 +80,12 @@ export function renderRunEnd(canvas, { got = [], seconds = 0, streets = [], url 
       ctx.fillText(s.name + '  ' + s.left + (s.left === 1 ? ' place' : ' places') + ' still out there', M, yy);
       yy += 34;
     }
-    ctx.fillStyle = FADED;
-    for (const s of locked) {
-      ctx.fillText(s.name + '  not built yet', M, yy);
-      yy += 34;
-    }
   }
+  /* one line so a player who has just failed knows the game has not ended. Not a
+     control, not a cheer: the same register as the rest of the paper. */
+  ctx.fillStyle = '#6b6255';
+  ctx.font = '600 21px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText('The next card you take starts another three minutes.', M, H - 112);
   ctx.fillStyle = INK;
   ctx.font = '700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.fillText(url, M, H - 58);

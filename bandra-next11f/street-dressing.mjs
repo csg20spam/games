@@ -1186,43 +1186,23 @@ export function mountStreetDressing(ctx = {}){
     const g = spot || gutterSpot(s, 0.36, 0.3);
     if (!g) return;
     const yaw = alongYaw(g.f.ux, g.f.uz) + yawOff;
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
     const y = g.y;
     const seat = col(0x3a3f45);
-    // The machine is built in its own frame and then set down: local +x is the length,
-    // +z the width, y = 0 the tyre contact. What this replaces: every body box had its
-    // length and width swapped, so the body sat ACROSS the width while the two wheels
-    // were placed fore and aft along that same axis - the wheels ended up beside the
-    // machine, a wheel's width clear of the body, which is the floating, detached wheel
-    // on screen. One uniform size over the whole machine, so a bigger scooter cannot
-    // lift its body off its own wheels. hs and ws are drawn in the same order as they
-    // always were: the seeded layout of the street depends on the order of these draws.
+    // wheels
+    addTorus(g.x + dx * 0.58, y + 0.22, g.z + dz * 0.58, 0.2, 0.065, C_BLACK, yaw, Math.PI / 2, lean);
+    addTorus(g.x - dx * 0.58, y + 0.22, g.z - dz * 0.58, 0.2, 0.065, C_BLACK, yaw, Math.PI / 2, lean);
+    // body: floorboard, apron, seat, front shield. Every scooter gets its own stance:
+    // a kerb of parked two-wheelers is never one machine repeated.
     const hs = rr(0.9, 1.08);                       // ride height, so they are not one silhouette
     const ws = rr(0.94, 1.06);                      // and not one width
-    const k = hs;
-    const cl = Math.cos(lean), sl = Math.sin(lean);
-    const cy = Math.cos(yaw), sy = Math.sin(yaw);
-    const at = (lx, ly) => {                        // lean about the contact line, then turn onto the kerb
-      const X = lx * k, Y = ly * k, rz = Y * sl;
-      return { x: g.x + X * cy + rz * sy, y: y + Y * cl, z: g.z - X * sy + rz * cy };
-    };
-    const part = (lx, ly, sx, sy2, sz, c) => {
-      const p = at(lx, ly);
-      addBox(p.x, p.y, p.z, sx * ws, sy2 * k, sz * k, yaw, c, lean, 0);
-    };
-    const wheel = (lx) => {
-      const p = at(lx, 0.265);                      // radius 0.2 + tube 0.065 = on the ground
-      addTorus(p.x, p.y, p.z, 0.2 * k, 0.065 * k, C_BLACK, yaw, Math.PI / 2, lean);
-    };
-    wheel(0.58); wheel(-0.58);
-    // floorboard, front shield, seat, tail, bars. Every scooter gets its own stance:
-    // a kerb of parked two-wheelers is never one machine repeated.
-    part(0, 0.34, 0.75, 0.12, 0.42, bodyC);
-    part(0.42, 0.55, 0.14, 0.62, 0.36, bodyC);
-    part(-0.30, 0.62, 0.66, 0.14, 0.34, seat);
-    part(-0.72, 0.50, 0.30, 0.30, 0.28, bodyC);
-    part(0.50, 0.92, 0.05, 0.05, 0.50, C_STEEL);
+    addBox(g.x, y + 0.34 * hs, g.z, 0.42 * ws, 0.12, 0.75, yaw, bodyC, 0, lean);
+    addBox(g.x + dx * 0.42, y + 0.55 * hs, g.z + dz * 0.42, 0.36 * ws, 0.62, 0.14, yaw, bodyC, 0, lean);
+    addBox(g.x - dx * 0.3, y + 0.62 * hs, g.z - dz * 0.3, 0.34, 0.14, 0.66, yaw, seat, 0, lean);
+    addBox(g.x - dx * 0.72, y + 0.5 * hs, g.z - dz * 0.72, 0.3 * ws, 0.3, 0.28, yaw, bodyC, 0, lean);
+    addBox(g.x + dx * 0.5, y + 0.92 * hs, g.z + dz * 0.5, 0.5, 0.05, 0.05, yaw, C_STEEL, 0, lean);
     // a top box or a folded cover on some of them
-    if (rnd() < 0.45) part(-0.78, 0.72, 0.26, 0.22, 0.24, col(0x1e2022));
+    if (rnd() < 0.45) addBox(g.x - dx * 0.78, y + 0.72 * hs, g.z - dz * 0.78, 0.26, 0.22, 0.24, yaw, col(0x1e2022), 0, lean);
     stat.props++;
   }
 
@@ -1233,8 +1213,8 @@ export function mountStreetDressing(ctx = {}){
     const yaw = alongYaw(g.f.ux, g.f.uz) + yawOff;
     const dx = Math.cos(yaw), dz = -Math.sin(yaw);
     const y = g.y;
-    addTorus(g.x + dx * 0.52, y + 0.332, g.z + dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
-    addTorus(g.x - dx * 0.52, y + 0.332, g.z - dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
+    addTorus(g.x + dx * 0.52, y + 0.33, g.z + dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
+    addTorus(g.x - dx * 0.52, y + 0.33, g.z - dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
     addBox(g.x, y + 0.55, g.z, 0.9, 0.035, 0.035, yaw, col(0x8a3b2a));
     addBox(g.x + dx * 0.1, y + 0.42, g.z + dz * 0.1, 0.55, 0.03, 0.03, yaw, col(0x8a3b2a), 0, 0.35);
     addBox(g.x - dx * 0.35, y + 0.62, g.z - dz * 0.35, 0.03, 0.3, 0.03, yaw, col(0x8a3b2a), 0.3);
@@ -1324,8 +1304,8 @@ export function mountStreetDressing(ctx = {}){
     addBox(g.x - dx * 0.7, y + 0.9, g.z - dz * 0.7, 0.06, 0.3, 0.95, yaw, C_WOOD2);
     addBox(g.x, y + 0.72, g.z + 0.47, 1.7, 0.14, 0.05, yaw, C_WOOD2);
     addBox(g.x, y + 0.72, g.z - 0.47, 1.7, 0.14, 0.05, yaw, C_WOOD2);
-    addTorus(g.x + dx * 0.1, y + 0.38, g.z + dz * 0.1, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
-    addTorus(g.x - dx * 0.95, y + 0.38, g.z - dz * 0.95, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x + dx * 0.1, y + 0.34, g.z + dz * 0.1, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x - dx * 0.95, y + 0.34, g.z - dz * 0.95, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
     addBox(g.x + dx * 1.25, y + 0.6, g.z + dz * 1.25, 0.9, 0.06, 0.06, yaw, C_WOOD2, 0, 0.06);
     addBox(g.x + dx * 1.25, y + 0.6, g.z + dz * 1.25 - 0.3, 0.9, 0.06, 0.06, yaw, C_WOOD2, 0, 0.06);
     // a sack of onions on the bed
@@ -1417,8 +1397,8 @@ export function mountStreetDressing(ctx = {}){
     const wood = col(0x8a6a45);
     addBox(g.x, y + 0.78, g.z, 1.9, 0.07, 0.95, yaw, wood);
     addBox(g.x, y + 0.62, g.z, 1.9, 0.06, 0.9, yaw, col(0x6b4f34));
-    addTorus(g.x + dx * 0.2, y + 0.4, g.z + dz * 0.2, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
-    addTorus(g.x - dx * 1.0, y + 0.4, g.z - dz * 1.0, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x + dx * 0.2, y + 0.36, g.z + dz * 0.2, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x - dx * 1.0, y + 0.36, g.z - dz * 1.0, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
     addBox(g.x + dx * 1.35, y + 0.66, g.z + dz * 1.35, 0.85, 0.06, 0.06, yaw, col(0x6b4f34), 0, 0.05);
     addBox(g.x + dx * 1.35 + nx * 0.32, y + 0.66, g.z + dz * 1.35 + nz * 0.32, 0.85, 0.06, 0.06, yaw, col(0x6b4f34), 0, 0.05);
     // crates of fruit on the bed

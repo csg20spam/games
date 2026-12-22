@@ -21,7 +21,6 @@ export function createChain({ doors, handover, card, save = null, onServe = null
     for (const d of doors) if ((save.state.seen[d.id] || 0) > 0) served.add(d.id);
   }
   const startedAt = served.size;
-  const seenOf = (id) => ((save && save.state && save.state.seen && save.state.seen[id]) || 0);
   let armed = false, first = null, done = false;
 
   function nextDoor() {
@@ -54,17 +53,6 @@ export function createChain({ doors, handover, card, save = null, onServe = null
       res.face.dish = next.dish || res.face.dish;
       res.face.line = res.firstCollection ? (next.line || '') : '';
       res.face.street = next.street || res.face.street;
-      /* THE TILL ROW COUNTS THE DOORS THIS BUILD ARMS. The collection's own progress
-         counted every card in the dataset, so the card printed "3/7" on a street with
-         five doors - on the card, which is the object the player keeps. */
-      if (res.progress && Array.isArray(res.progress.streets)) {
-        const name = (next.street || '').toLowerCase();
-        res.progress = { ...res.progress, streets: res.progress.streets.map(s => {
-          if ((s.name || '').toLowerCase() !== name) return s;
-          const found = doors.filter(d => (seenOf(d.id) > 0)).length;
-          return { ...s, found, total: doors.length };
-        }) };
-      }
       card.begin(res, { visits: res.n, receiptAlways: true, vendorLine: '' });
     }
     if (onServe) onServe(next, res, { served: [...served], total: doors.length });
