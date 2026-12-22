@@ -452,9 +452,9 @@ function buildShop(){
 }
 $("bGo").onclick=startRun;
 $("bAgain").onclick=startRun;
-$("bHome").onclick=()=>{$("pOver").classList.remove("on");buildRoutes();$("pStart").classList.add("on")};
+$("bHome").onclick=()=>{G.endArt=null;$("pOver").classList.remove("on");buildRoutes();$("pStart").classList.add("on")};
 $("bGarage").onclick=()=>{$("pStart").classList.remove("on");buildShop();$("pGarage").classList.add("on")};
-$("bGarage2").onclick=()=>{$("pOver").classList.remove("on");buildShop();$("pGarage").classList.add("on")};
+$("bGarage2").onclick=()=>{G.endArt=null;$("pOver").classList.remove("on");buildShop();$("pGarage").classList.add("on")};
 $("bBack").onclick=()=>{$("pGarage").classList.remove("on");buildRoutes();$("pStart").classList.add("on")};
 buildRoutes();
 </script>
