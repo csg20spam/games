@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101215">
+<title>Bandra Drive — feel test</title>
+<style>
+  :root{
+    --ink:#f4f1e8; --dim:#a8a49a; --accent:#f2c400; --bg:#101215;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;}
+  .hud{position:fixed;z-index:5;pointer-events:none;}
+
+  /* speed */
+  #speed{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));
+    display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;}
+  @media (orientation: landscape){
+    #speed b{font-size:36px;}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
+    #stick{width:76px;height:76px;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));}
+    #actions{right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
+  }
+  #speed b{font-size:44px;line-height:1;font-weight:800;letter-spacing:-1px;
+    text-shadow:0 2px 12px rgba(0,0,0,.55);}
+  #speed span{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;}
+
+  /* perf + buttons */
+  /* above #camzone (z 5): the look area spans the right half of the screen, and at the
+     same z the later element won every tap, so sound and reset were drawn but unreachable.
+     They sat there looking live and started a camera drag instead. */
+  #topright{z-index:8;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+    display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+  #perf{font-size:10.5px;line-height:1.35;color:#cfcabd;background:rgba(16,18,21,.5);
+    border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 8px;text-align:right;
+    font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);}
+  #perf i{color:var(--accent);font-style:normal;}
+  .btn{pointer-events:auto;border:1px solid rgba(255,255,255,.14);background:rgba(16,18,21,.55);
+    color:var(--ink);border-radius:11px;font-size:13px;padding:7px 10px;backdrop-filter:blur(6px);
+    font-family:inherit;}
+  .btn:active{background:rgba(255,255,255,.16);}
+
+  /* thumb joystick: 76 pt ring, 34 pt knob, re-centres where the thumb lands */
+  #stick{position:fixed;z-index:6;pointer-events:none;width:76px;height:76px;border-radius:50%;
+    left:calc(22px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));
+    background:rgba(10,12,15,.34);border:1.5px solid rgba(255,255,255,.22);
+    touch-action:none;transition:left .12s ease, top .12s ease;}
+  #stick.active{transition:none;background:rgba(10,12,15,.5);border-color:rgba(242,196,0,.55);}
+  #stickKnob{position:absolute;pointer-events:none;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border-radius:50%;background:rgba(242,196,0,.92);box-shadow:0 3px 12px rgba(0,0,0,.45);}
+  #stick .ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(255,255,255,.14);}
+
+  /* action arc around the right thumb: 72 filled, 56 and 48 outlined */
+  #actions{position:fixed;z-index:7;right:calc(10px + env(safe-area-inset-right));
+    bottom:calc(14px + env(safe-area-inset-bottom));width:190px;height:196px;}
+  .act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:inherit;font-weight:800;touch-action:none;color:#12140f;border:none;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);}
+  .act::before{content:"";position:absolute;inset:-11px;border-radius:50%;} /* invisible 44 pt halo */
+  #actGas{width:72px;height:72px;right:0;bottom:0;font-size:24px;
+    background:linear-gradient(#ffd83d,#e8b400);}
+  #actBrake{width:56px;height:56px;right:88px;bottom:10px;font-size:17px;
+    background:rgba(14,17,20,.55);border:2px solid rgba(246,242,230,.85);color:#f6f2e6;}
+  #actHorn{width:48px;height:48px;right:128px;bottom:92px;font-size:15px;
+    background:rgba(14,17,20,.5);border:1.5px solid rgba(246,242,230,.55);color:#f6f2e6;}
+  .act:active{filter:brightness(1.15);transform:translateY(1px);}
+
+  /* camera drag zone: right half, under the buttons */
+  #camzone{position:fixed;z-index:5;right:0;top:0;width:52%;height:100%;touch-action:none;}
+
+  /* splash */
+  #splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    padding:22px;background:radial-gradient(120% 90% at 50% 0%,rgba(18,22,28,.82),rgba(8,9,11,.95));
+    backdrop-filter:blur(3px);}
+  #card{max-width:420px;width:100%;border:1px solid rgba(255,255,255,.12);border-radius:20px;
+    padding:26px 22px 20px;background:rgba(14,16,19,.72);text-align:left;}
+  #card h1{margin:0 0 6px;font-size:30px;letter-spacing:-.8px;font-weight:800;}
+  #card h1 em{font-style:normal;color:var(--accent);}
+  #card p{margin:0 0 6px;font-size:13.5px;line-height:1.5;color:#d9d4c8;}
+  #card p.small{font-size:11.5px;color:var(--dim);line-height:1.55;}
+  #start{margin:16px 0 12px;width:100%;padding:15px;border-radius:13px;border:none;
+    background:linear-gradient(#ffd83d,#e8b400);color:#12140f;font-size:16px;font-weight:800;
+    letter-spacing:.02em;font-family:inherit;}
+  #start:active{filter:brightness(1.08);}
+  #card a{color:#cfc9b8;}
+  #loading{font-size:12px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;}
+
+  /* toast */
+  #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:#0c0e11;color:#f4f1e8;font-size:15px;text-align:center;padding:24px;line-height:1.6;}
+  body.portrait #rotate{display:flex;}
+  /* graphics context lost: an honest, tappable message instead of a white screen */
+  #gllost{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:12px;background:#0c0e11;color:#f4f1e8;text-align:center;padding:28px;
+    font-size:15px;line-height:1.6;}
+  #gllost b{font-size:19px;letter-spacing:-.2px;}
+  #gllost span{color:#c9c3b4;font-size:13.5px;max-width:32ch;}
+  #gllost.show{display:flex;}
+  #glreload{margin-top:8px;padding:15px 30px;border-radius:13px;border:none;font-family:inherit;
+    font-weight:800;font-size:16px;color:#12140f;background:linear-gradient(#ffd83d,#e8b400);}
+  #glreload:active{filter:brightness(1.08);}
+  #hint{position:fixed;z-index:7;left:50%;transform:translateX(-50%);
+    font-size:12.5px;color:#e9e4d6;
+    background:rgba(12,14,17,.62);border:1px solid rgba(255,255,255,.1);
+    padding:8px 14px;border-radius:999px;transition:opacity .6s;pointer-events:none;
+    width:max-content;max-width:min(92vw,620px);white-space:nowrap;}
+  @media (orientation: portrait){#hint{bottom:calc(190px + env(safe-area-inset-bottom));top:auto;}}
+  .hide{opacity:0 !important;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="gllost">
+  <b>graphics context lost</b>
+  <span>the browser dropped the 3D context. tap reload and the street comes back.</span>
+  <button id="glreload">Reload</button>
+</div>
+
+<div id="speed" class="hud"><b>0</b><span>km/h</span></div>
+
+<div id="topright" class="hud">
+  <div id="perf" style="display:none">loading</div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="snd" title="engine sound">🔈</button>
+    <button class="btn" id="reset" title="reset">⟲</button>
+  </div>
+</div>
+
+<div id="camzone"></div>
+
+<div id="stick"><div class="ring"></div><div id="stickKnob"></div></div>
+
+<div id="actions">
+  <button id="act" style="position:absolute;right:16px;bottom:150px;width:72px;height:72px;border-radius:50%;border:none;background:#f3c400;color:#1b1b1b;font-weight:700;font-size:13px;display:none;z-index:6">Get in</button>
+  <button class="act" id="actGas">▲</button>
+  <button class="act" id="actBrake">▼</button>
+</div>
+
+
+
+<div id="rotate">Turn the phone sideways.<br>This build is landscape only.</div>
+
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import { createWorld, loadWorldData, PHASE } from './world-r1.mjs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mountOnFoot } from './mount-world-touch.js';
+
+const canvas = document.getElementById('c');
+const perfEl = document.getElementById('perf');
+const PERF_ON = new URLSearchParams(location.search).has('perf');
+if (PERF_ON && perfEl) perfEl.style.display = '';
+const speedEl = document.querySelector('#speed b');
+const loadingEl = document.getElementById('loading');
+const hintEl = null;
+let hintState = null, hintHidden = false;
+
+function fail(msg){ if (!loadingEl) { console.error(msg); return; } loadingEl.textContent = msg; loadingEl.style.color = '#ff8a80'; }
+
+const DEVICE = (() => {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const phone = coarse && Math.min(screen.width, screen.height) < 900;
+  return {cls: phone ? 'phone' : 'laptop', pixelRatioCap: 2.0,
+          // a bounded view distance: the drawn set has a ceiling, which is what stops a
+          // phone losing its context on a heavy frame. 320 m on phone, 600 on laptop.
+          fogNear: phone ? 150 : 240, fogFar: phone ? 320 : 600};
+})();
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+} catch (e) { fail('WebGL is not available in this browser'); throw e; }
+let pixelRatio = Math.min(window.devicePixelRatio || 1, DEVICE.pixelRatioCap);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const input = {throttle:0, brake:0, steer:0, camYaw:0, camHeld:false, followCam:true, keys:new Set(), drive:true};
+let W;
+try { W = await loadWorldData('bandra-world-2km.gz'); }
+catch (e) { fail('could not load the street data'); throw e; }
+const world = createWorld(THREE, {device: DEVICE, input, W, renderer});
+const {scene, camera, auto} = world;
+window.__renderer = renderer;
+window.__world = world;
+window.__THREE = THREE;
+
+world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
+
+// ---------- the person ----------
+const playerGltf = await new GLTFLoader().loadAsync('player.glb');
+// stand him on a footpath on the commercial side: pavement underfoot, a building
+// frontage a couple of metres to one side and open carriageway on the other
+function chooseSpot() {
+  const pts = [];
+  world.scene.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    const c = (o.userData && o.userData.count) || o.count;
+    if (!(c >= 20 && c <= 6000)) return;                            // street clutter, not facades or crowds
+    const a = o.instanceMatrix.array;
+    for (let i = 0; i < Math.min(200, c); i += 3) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
+  });
+  if (!pts.length) return null;
+  const all = [];
+  for (const [px, pz] of pts) {
+    for (let dx = -7; dx <= 7; dx += 3) {
+      for (let dz = -7; dz <= 7; dz += 3) {
+        const x = px + dx, z = pz + dz;
+        if (world.pavementAt(x, z) === null) continue;
+        if (world.solid(x, z, 0.45)) continue;
+        // which side has the frontage? shops sit 4 to 5 m back from the walking line
+        let sx = 0, sz = 0;
+        for (const d of [4.0, 4.5, 5.0, 5.5]) {
+          if (world.solid(x + d, z, 0.25)) { sx = 1; break; }
+          if (world.solid(x - d, z, 0.25)) { sx = -1; break; }
+          if (world.solid(x, z + d, 0.25)) { sz = 1; break; }
+          if (world.solid(x, z - d, 0.25)) { sz = -1; break; }
+        }
+        if (!sx && !sz) continue;
+        // and open carriageway on the other side, so this is a kerb and not a gap
+        if (world.pavementAt(x - sx * 7.0, z - sz * 7.0) !== null) continue;
+        if (world.solid(x - sx * 6.0, z - sz * 6.0, 0.3)) continue;
+        let near = 0;
+        for (const [qx, qz] of pts) if (Math.abs(qx - x) < 22 && Math.abs(qz - z) < 22) near++;
+        all.push({ x, z, near, sx, sz });
+      }
+    }
+  }
+  // heading so the shops sit on his right: forward is (sin h, -cos h), right is (cos h, sin h)
+  const headingFor = (c) => (c.sx === 1 ? 0 : c.sx === -1 ? Math.PI : c.sz === 1 ? Math.PI / 2 : -Math.PI / 2);
+  // the camera sits about 4.2 m behind him, so that ground has to be clear of walls and clutter
+  const rearClear = (x, z, h) => {
+    const bx = x - Math.sin(h) * 4.2, bz = z + Math.cos(h) * 4.2;
+    if (world.solid(bx, bz, 0.6)) return false;
+    for (const [qx, qz] of pts) if (Math.hypot(qx - bx, qz - bz) < 2.4) return false;
+    return true;
+  };
+  // the player must start where the auto starts. Choosing the densest footpath in the
+  // tile put him 1.5 km from the car, and the car was teleported to him behind the
+  // splash. Keep the candidates inside the builder's spawn neighbourhood instead.
+  const near0 = (c) => Math.hypot(c.x - world.car.x, c.z - world.car.z) <= 70;
+  let cands = [];
+  for (const c of all) {
+    const h = headingFor(c);
+    if (!rearClear(c.x, c.z, h)) continue;
+    if (!near0(c)) continue;
+    if (!world.solid(c.x, c.z, 6.0)) continue;   // a shopfront within 6 m: a footpath, not a divider
+    cands.push({ ...c, heading: h });
+  }
+  if (!cands.length) {
+    for (const c of all) {
+      const h = headingFor(c);
+      if (!rearClear(c.x, c.z, h)) continue;
+      cands.push({ ...c, heading: h });
+    }
+  }
+  if (!cands.length) return null;
+  // nearest clear footpath to the auto's own spawn, not the densest one in the tile:
+  // density alone put the player in an alley behind the shops with the road out of sight
+  cands.sort((a, b) => (Math.hypot(a.x - world.car.x, a.z - world.car.z) - Math.hypot(b.x - world.car.x, b.z - world.car.z)) || (b.near - a.near));
+  const win = cands[0];
+  return { x: win.x, z: win.z, heading: win.heading, sx: win.sx, sz: win.sz };
+}
+const spot = chooseSpot();
+const autoPos0 = world.auto.position;
+const kerb0 = world.nearestPavement(autoPos0.x, autoPos0.z, 12);
+// the player stands on the footpath, never on the divider. A pavement cell with a
+// shopfront within 6 m is a footpath; the median has buildings 8 m away on both sides
+// and was what nearestPavement returned for the auto's spawn point.
+function footpathNear(x, z){
+  for (let r = 2; r <= 40; r += 1.5){
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 12){
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (world.pavementAt(px, pz) === null) continue;
+      if (world.solid(px, pz, 0.45)) continue;
+      if (!world.solid(px, pz, 6.0)) continue;
+      return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+const fp0 = footpathNear(autoPos0.x, autoPos0.z);
+// stand next to the kerb, not in the middle of a 4 to 8 m pavement: walk out from the
+// shopfront side until the pavement ends, then come back 1.2 m. Facing the street.
+function toKerb(x, z){
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  let best = null;
+  for (const [dx, dz] of dirs){
+    let last = null;
+    for (let s = 0.4; s <= 9; s += 0.4){
+      const px = x + dx * s, pz = z + dz * s;
+      if (world.pavementAt(px, pz) === null) break;
+      if (world.solid(px, pz, 0.45)) break;
+      last = { x: px, z: pz, dx, dz, s };
+    }
+    if (last && (!best || last.s > best.s)) best = last;
+  }
+  if (!best) return null;
+  const back = Math.max(0.4, best.s - 1.2);
+  return { x: x + best.dx * back, z: z + best.dz * back, kerbDir: [best.dx, best.dz] };
+}
+const kerb0pt = fp0 ? toKerb(fp0.x, fp0.z) : null;
+const spawnPos0 = spot
+  ? { x: spot.x, z: spot.z, heading: spot.heading }
+  : { x: kerb0pt ? kerb0pt.x : (fp0 ? fp0.x : (kerb0 ? kerb0.x : autoPos0.x)),
+      z: kerb0pt ? kerb0pt.z : (fp0 ? fp0.z : (kerb0 ? kerb0.z : autoPos0.z)),
+      heading: autoPos0.heading };
+const spawnPos = (() => {
+  const k = toKerb(spawnPos0.x, spawnPos0.z);
+  if (k && Math.hypot(k.x - spawnPos0.x, k.z - spawnPos0.z) < 9) return { ...spawnPos0, x: k.x, z: k.z };
+  return spawnPos0;
+})();
+console.log('[spawn] spot', spot ? 'found' : 'none', 'footpathNear', fp0 ? [fp0.x.toFixed(1), fp0.z.toFixed(1)] : 'none',
+  'kerb0', kerb0 ? [kerb0.x.toFixed(1), kerb0.z.toFixed(1)] : 'none');
+function parkAuto() {
+  if (!spot) return;
+  const f = foot.game;
+  const heading = spot.heading;
+  const fx = Math.sin(heading), fz = -Math.cos(heading);      // forward along the street
+  const rx = -spot.sx, rz = -spot.sz;                          // away from the shops, onto the carriageway
+  f.player.heading = heading;
+  f.player.sync();
+  f.cam.snap({ x: spot.x, y: f.player.y, z: spot.z }, heading);
+  f.cam.yaw = heading - 0.10;   // the auto in the centre third at second zero, not under the thumb                                  // three-quarter view down the footpath, shops to his right
+  let px = spot.x + rx * 4.4 + fx * 7.0, pz = spot.z + rz * 4.4 + fz * 7.0;
+  if (world.solid(px, pz, 1.2) || world.pavementAt(px, pz) !== null) { px = spot.x + rx * 4.4 - fx * 7.0; pz = spot.z + rz * 4.4 - fz * 7.0; }
+  // never park it on top of the camera, which sits about 4.6 m behind him
+  const camx = spot.x - fx * 4.6, camz = spot.z - fz * 4.6;
+  for (let i = 0; i < 8 && Math.hypot(px - camx, pz - camz) < 4.6; i++) { px += fx * 1.2; pz += fz * 1.2; }
+  world.car.x = px; world.car.z = pz; world.car.heading = heading; world.car.speed = 0;
+  f.auto.group.position.set(px, 0, pz);
+  f.auto.group.rotation.y = -heading;
+}
+// no door zone. it sat 2.29 m from the auto's door with a 1.8 m radius, so its far side
+// fell outside the 2.6 m enter range and showed "Enter" over a tap that did nothing:
+// beginDoor calls onFade, and this page never sets onFade. A prompt has to share the
+// distance test that acts on it, or it is a dead button.
+const foot = await mountOnFoot({
+  THREE, world, playerGltf, spawn: spawnPos, doors: [],
+  dom: { canvas, stick: document.getElementById('stick'), knob: document.getElementById('stickKnob'), run: null, action: document.getElementById('act') },
+});
+setTimeout(() => { parkAuto(); }, 0);
+window.__foot = foot;
+const BUILD_ID = 'bandra-next ' + ((window.WORLD && window.WORLD.build) || 'no-build-stamp');
+console.log('[build] ' + BUILD_ID);
+document.title = 'Bandra Drive — ' + BUILD_ID;
+// the character loop lives in mount-world.js: one update per frame, driven by the
+// same controls the on-screen stick and buttons write to. Do not update it here as well.
+document.getElementById('act').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (foot && foot.queueAction) foot.queueAction();
+});
+const bb = window.WORLD.bounds;
+// no splash to print the stats into any more: say it once in the console instead
+console.log(`[build] ${window.WORLD.stats.buildings} buildings · ${((bb[2]-bb[0])/1000).toFixed(0)} by ${((bb[3]-bb[1])/1000).toFixed(0)} km`);
+// ---------- touch input: joystick, action arc, camera drag, four-way multi-touch ----------
+const keys = input.keys;
+addEventListener('keydown', e => {
+  keys.add(e.key);
+  if (e.key === 'r' || e.key === 'R') world.reset();
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('blur', () => keys.clear());
+
+// the on-screen stick is owned by the character system (character.js bindControls).
+// index.html used to run a second stick here that wrote input.steer from dx and threw
+// dy away, so on foot nothing read it and the ring lit up over a character who never moved.
+
+// action buttons: independent pointer per button, so four-way multi-touch works
+function holdButton(el, on, off){
+  let id = null;
+  el.addEventListener('pointerdown', e => {
+    if (id !== null) return;
+    id = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.style.transform = 'translateY(1px)';
+    on();
+    e.preventDefault();
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    el.style.transform = '';
+    off();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+holdButton(document.getElementById('actGas'), () => { input.throttle = 1; window.__gasBtn = 1; }, () => { input.throttle = 0; window.__gasBtn = 0; });
+holdButton(document.getElementById('actBrake'), () => { input.brake = 1; window.__brakeBtn = 1; }, () => { input.brake = 0; window.__brakeBtn = 0; });
+
+// camera drag on the right half: orbits the chase camera, eases back only while moving
+const camzone = document.getElementById('camzone');
+let camId = null, camLastX = 0, camHeld = false;
+camzone.addEventListener('pointerdown', e => {
+  if (camId !== null) return;
+  camId = e.pointerId; camLastX = e.clientX; camHeld = true; input.camHeld = true;
+  try { camzone.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+});
+camzone.addEventListener('pointermove', e => {
+  if (e.pointerId !== camId) return;
+  const dx = e.clientX - camLastX;
+  camLastX = e.clientX;
+  e.stopPropagation();
+  if (world.input.drive === false && window.__foot) window.__foot.game.cam.drag(dx, 0);
+  else input.camYaw = Math.max(-1.1, Math.min(1.1, input.camYaw + dx * 0.006));
+  e.preventDefault();
+});
+function camEnd(e){
+  if (e.pointerId !== camId) return;
+  camId = null; camHeld = false; input.camHeld = false;
+}
+camzone.addEventListener('pointerup', camEnd);
+camzone.addEventListener('pointercancel', camEnd);
+
+document.getElementById('reset').addEventListener('click', () => world.reset());
+
+// ---------- sound (off until asked for) ----------
+let audio = null, audioOn = false;
+const sndBtn = document.getElementById('snd');
+function initAudio(){
+  if (audio) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const filt = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth'; osc2.type = 'square';
+  osc.frequency.value = 62; osc2.frequency.value = 31;
+  filt.type = 'lowpass'; filt.frequency.value = 420; filt.Q.value = 3;
+  gain.gain.value = 0.0;
+  osc.connect(filt); osc2.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+  osc.start(); osc2.start();
+  audio = {ctx, osc, osc2, filt, gain};
+}
+sndBtn.addEventListener('click', () => {
+  initAudio();
+  audioOn = !audioOn;
+  sndBtn.textContent = audioOn ? '🔊' : '🔈';
+  if (audioOn) audio.ctx.resume();
+  audio.gain.gain.setTargetAtTime(audioOn ? 0.05 : 0.0, audio.ctx.currentTime, 0.15);
+});
+
+// ---------- graphics context loss: say so, and give him a way back ----------
+// Android drops a WebGL context when a tab is backgrounded, and nothing used to be
+// listening for the restore: the page came back to a white canvas with working
+// buttons, which reads as the game being broken. The old handler also wrote into
+// #perf, which is display:none unless ?perf=1, so its message went nowhere visible.
+// Declared here, above the loop that reads them: frame() can run before a declaration
+// placed below it, because this module awaits before it reaches the bottom.
+let glDead = false, glCheckRestore = false;
+const glLostEl = document.getElementById('gllost');
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();                    // without this the context is never restorable
+  glDead = true;
+  if (glLostEl) glLostEl.classList.add('show');
+  perfEl.textContent = 'graphics context lost';
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  // three re-uploads its programs and textures on the next render, so resuming the
+  // loop is the whole recovery; the overlay comes down only once a frame has landed
+  glDead = false;
+  glCheckRestore = true;
+  last = performance.now();
+  requestAnimationFrame(frame);
+});
+{
+  const btn = document.getElementById('glreload');
+  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); location.reload(); });
+}
+
+// ---------- loop ----------
+let last = performance.now();
+let frames = 0, fpsAccum = 0, fps = 0, slowSeconds = 0, tierDropped = false, lastPerf = '';
+let perfFrames = 0, perfT0 = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const fps = perfFrames / Math.max(0.001, (now - perfT0) / 1000);
+  perfFrames = 0; perfT0 = now;
+  const info = renderer.info.render;
+  if (glDead) { perfEl.textContent = 'graphics context lost'; return; }
+  perfEl.innerHTML = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+}, 500);
+let BANDRA_CARDS = null;   // declared before the frame loop uses it
+function frame(now){
+  // a dead context stops the loop here and the restore handler starts it again;
+  // rendering into a lost context is a no-op that would only spin the phone
+  if (glDead) return;
+  // a harness can pause the render loop to step the sim without starving the page
+  if (window.__paused) { last = now; requestAnimationFrame(frame); return; }
+  const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
+  last = now;
+  world.tick(dt);
+  // the restore event is not proof the context works: wait for one frame that renders
+  // into a live context, then take the overlay down. If it is still lost, it stays up.
+  if (glCheckRestore){
+    glCheckRestore = false;
+    if (renderer && renderer.getContext && !renderer.getContext().isContextLost()){
+      if (glLostEl) glLostEl.classList.remove('show');
+      perfEl.textContent = '';
+    }
+  }
+  if (crowd) crowd.update(dt);
+  // the card reads the character system's own position, in tile metres, and dt in seconds
+  try {
+    if (BANDRA_CARDS && window.__foot) BANDRA_CARDS.frame(window.__foot.game.player.x, window.__foot.game.player.z, dt);
+  } catch (e) { BANDRA_CARDS = null; }
+  // the action button is owned by mount-world-touch: it sets the display and the label
+  // from the character's own prompt, so nothing here writes that button as well.
+
+  frames++; perfFrames++; fpsAccum += dt;
+  if (fpsAccum >= 0.5){
+    fps = frames / fpsAccum;
+    frames = 0; fpsAccum = 0;
+    const info = renderer.info.render;
+    lastPerf = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+    if (fps < 42 && !tierDropped){
+      slowSeconds += 0.5;
+      if (slowSeconds > 4){ tierDropped = true; pixelRatio = 1.0; renderer.setPixelRatio(1); }
+    }
+  }
+  // every control that does nothing in the current state is not drawn at all
+  const seated = world.input.drive !== false;
+  const speedBox = document.getElementById('speed');
+  if (speedBox) speedBox.style.display = seated ? '' : 'none';
+  for (const id of ['actGas', 'actBrake']){
+    const el = document.getElementById(id);
+    if (el) el.style.display = seated ? '' : 'none';
+  }
+
+  speedEl.textContent = Math.round(Math.abs(world.car.speed) * 3.6);
+  requestAnimationFrame(frame);
+}
+
+// ---------- start ----------
+function resize(){
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+
+world.reset();
+camera.position.set(world.car.x - Math.sin(world.car.heading) * 8, 3.3, world.car.z + Math.cos(world.car.heading) * 8);
+requestAnimationFrame(frame);
+
+// the crowd: street-life's module, mounted if present. Its own figures replace the
+// builder's standingFigures batch, which is hidden so there are never two crowds.
+let crowd = null;
+try {
+  const mod = await import('./crowd.mjs');
+  if (mod && mod.mountCrowd){
+    crowd = mod.mountCrowd({
+      scene: world.scene, world, camera: world.camera,
+      player: window.__foot ? window.__foot.game.player : null,
+      count: Number(new URLSearchParams(location.search).get('crowd') || 100),
+      seed: 7,
+    });
+    for (const n of ['standingFigures', 'figureBillboards']){
+      const m = world.scene.getObjectByName(n);
+      if (m) m.visible = false;
+    }
+    window.__crowd = crowd;
+    console.log('[crowd] mounted, count ' + (crowd.count || 'n/a'));
+  }
+} catch (e) { console.warn('[crowd] not mounted:', e.message); }
+
+// deterministic step hook for harnesses: advance the simulation by a number of fixed
+// steps without waiting for frames. Same path the frame loop takes, no rendering.
+window.__step = (count = 1, dt = 1 / 60) => { for (let i = 0; i < count; i++) world.tick(dt); };
+
+// ---------- the card block: one card at Masa Bakery on 36th Road ----------
+// everything is inside the try, and the frame call is guarded the same way, so a card
+// that fails leaves the game running rather than taking the page down
+try {
+  const [{ COLLECTION }, { createCollection }, { createSave, localStorageStore },
+         { createHandover }, { createPayoffScene }] = await Promise.all([
+    import('./collect/data.js'),
+    import('./collect/model.js'),
+    import('./collect/save.js'),
+    import('./collect/handover.js'),
+    import('./game/payoffscene.js')
+  ]);
+  const collection = createCollection(COLLECTION);
+  const save = createSave({ data: COLLECTION, store: localStorageStore(), collection });
+  const handover = createHandover({ collection, save });
+  const root = document.createElement('div');
+  root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6';
+  document.body.appendChild(root);
+  const card = createPayoffScene(root);
+  card.resize({ w: innerWidth, h: innerHeight });
+  addEventListener('resize', () => card.resize({ w: innerWidth, h: innerHeight }));
+  const DOOR = { id: 'BDR-113', at: [253.1, -203.7], fare: 10, radius: 7 };
+  let served = false;
+  BANDRA_CARDS = {
+    frame(px, pz, dt) {
+      if (!served && Math.hypot(px - DOOR.at[0], pz - DOOR.at[1]) <= DOOR.radius) {
+        served = true;
+        card.begin(handover.complete(DOOR.id, { fare: DOOR.fare }), { visits: 1, receiptAlways: true });
+      }
+      card.tick(dt);
+      card.drawOverlay();
+    }
+  };
+  console.log('[cards] in, door at ' + DOOR.at.join(', '));
+} catch (e) { console.warn('[cards] off tonight:', e); BANDRA_CARDS = null; }
+
+// capture hook: render and read the GL buffer in the same task, so it does not matter
+// that preserveDrawingBuffer is false. Returns a PNG data URL.
+window.__capture = () => {
+  renderer.render(world.scene, world.camera);
+  return renderer.domElement.toDataURL('image/png');
+};
+
+function goLandscape(){
+  // fire and forget: a fullscreen or orientation request that never settles must not
+  // block the page. Awaiting these is what leaves a canvas unsized and __world unset.
+  try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({navigationUI:'hide'}); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } catch (_) {}
+  document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth);
+}
+// the overlay follows matchMedia, not the viewport inside orientationchange: the event
+// fires before the viewport updates, so the class was computed from the orientation
+// the player had just left and the prompt inverted every time
+const portraitMQ = matchMedia('(orientation: portrait)');
+function applyOrientation(){ document.body.classList.toggle('portrait', portraitMQ.matches); }
+applyOrientation();
+if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', () => { applyOrientation(); setTimeout(resize, 250); });
+addEventListener('resize', applyOrientation);
+addEventListener('orientationchange', () => {
+  // screen.orientation.type is already committed when this fires; the dimensions are not
+  const t = (screen.orientation && screen.orientation.type) || '';
+  if (t) document.body.classList.toggle('portrait', t.indexOf('portrait') === 0);
+  setTimeout(() => { applyOrientation(); resize(); }, 250);
+});
+
+// no splash and no gate: the first touch anywhere is the start, and it is also where
+// the audio context unlocks, so it must not be a button that no longer exists
+let started = false;
+function beginFromFirstTouch(){
+  if (started) return;
+  started = true;
+  goLandscape();
+  if (window.__audio && window.__audio.start) { try { window.__audio.start(); } catch (_) {} }
+}
+addEventListener('pointerdown', beginFromFirstTouch, { passive: true });
+
+
+</script>
+
+</body>
+</html>
