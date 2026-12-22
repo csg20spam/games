@@ -15,10 +15,14 @@
 // point is that the crowd gets cheaper as it gets livelier.
 
 export const CLASSES = {
-  auto:    {len: 2.6, wid: 1.30, speed: [6.5, 10.5], accel: 2.2, brake: 5.0, gap: 3.2, lateral: 0.28, wander: 0.55, weight: 0.34},
-  bus:     {len: 10.8, wid: 2.55, speed: [5.0, 8.0], accel: 1.1, brake: 3.2, gap: 8.0, lateral: 0.05, wander: 0.10, weight: 0.10},
-  taxi:    {len: 4.3, wid: 1.75, speed: [7.5, 12.5], accel: 3.0, brake: 6.0, gap: 4.5, lateral: 0.12, wander: 0.22, weight: 0.26},
-  two:     {len: 1.9, wid: 0.75, speed: [8.0, 14.0], accel: 3.6, brake: 6.5, gap: 2.2, lateral: 0.42, wander: 1.10, weight: 0.30}
+  // weights are the measured mix per 100 m of street, both directions, morning
+  // commuter hour: autos 35%, cars 33%, two-wheelers 24%, and then the rarities.
+  auto:  {len: 2.6,  wid: 1.30, speed: [6.5, 10.5], accel: 2.2, brake: 5.0, gap: 1.8, lateral: 0.28, wander: 0.55, weight: 0.35},
+  car:   {len: 4.05, wid: 1.72, speed: [7.0, 12.0], accel: 2.6, brake: 5.5, gap: 2.2, lateral: 0.16, wander: 0.30, weight: 0.33},
+  two:   {len: 1.9,  wid: 0.75, speed: [8.0, 14.0], accel: 3.6, brake: 6.5, gap: 1.2, lateral: 0.42, wander: 1.10, weight: 0.24},
+  taxi:  {len: 4.3,  wid: 1.75, speed: [7.5, 12.5], accel: 3.0, brake: 6.0, gap: 2.2, lateral: 0.12, wander: 0.22, weight: 0.02},
+  bus:   {len: 10.8, wid: 2.55, speed: [5.0, 8.0],  accel: 1.1, brake: 3.2, gap: 4.0, lateral: 0.05, wander: 0.10, weight: 0.03},
+  truck: {len: 7.8,  wid: 2.42, speed: [5.5, 8.5],  accel: 1.3, brake: 3.4, gap: 3.5, lateral: 0.06, wander: 0.12, weight: 0.03}
 };
 
 function rng(seed){
@@ -67,7 +71,8 @@ function sampleLane(lane, t){
 export function createTrafficSim(opts){
   const o = Object.assign({
     lanes: [], pavementAt: null, nearestPavement: null, solid: null, groundHeight: null,
-    seed: 7, vehicleCount: 90, pedestrianCount: 260, staticPerMover: 6,
+    seed: 7, vehicleCount: null, vehiclesPer100m: 13.5, pedestrianCount: 260, staticPerMover: 6,
+    taxiCap: 2,
     busStopEvery: 130, crossingEvery: 95, attractors: [], figureTris: 118
   }, opts || {});
 
@@ -85,27 +90,87 @@ export function createTrafficSim(opts){
     return 'auto';
   }
 
-  function laneFor(i){
-    if (!lanes.length) return null;
-    return lanes[(i * 7 + 3) % lanes.length];
+  // Density is a rate, not a count: the world is 2 km and the stub is 600 m, and
+  // both should come out at the same 13.5 vehicles per 100 m.
+  const streetLen = lanes.reduce((m, l) => Math.max(m, l.total), 0);
+  const total = o.vehicleCount != null
+    ? o.vehicleCount
+    : Math.max(1, Math.round((streetLen / 100) * o.vehiclesPer100m));
+
+  // Placement is platoons, not even intervals: four to six nose to tail at the
+  // junction, then a long empty stretch with nothing or a single in it. Even
+  // spacing is what makes a street read as a motorway.
+  //
+  // The mix is dealt as a quota rather than sampled, so a short stretch still
+  // comes out at the measured proportions instead of whatever the dice gave.
+  const quota = {};
+  {
+    const names = Object.keys(CLASSES);
+    const wSum = names.reduce((a, k) => a + CLASSES[k].weight, 0);
+    let assigned = 0;
+    for (const k of names){
+      const n = Math.round((CLASSES[k].weight / wSum) * total);
+      quota[k] = n;
+      assigned += n;
+    }
+    // fix rounding drift on the commonest class
+    quota.auto = Math.max(0, quota.auto + (total - assigned));
+    // a taxi is a sighting, not a share: never more than taxiCap in the scene
+    if (quota.taxi > o.taxiCap){ quota.auto += quota.taxi - o.taxiCap; quota.taxi = o.taxiCap; }
+  }
+  const deal = [];
+  for (const k of Object.keys(quota)) for (let n = 0; n < quota[k]; n++) deal.push(k);
+  for (let n = deal.length - 1; n > 0; n--){ const m = Math.floor(rand() * (n + 1)); const t2 = deal[n]; deal[n] = deal[m]; deal[m] = t2; }
+
+  const spots = [];
+  if (lanes.length){
+    const perLane = new Array(lanes.length).fill(0);
+    for (let i2 = 0; i2 < total; i2++) perLane[i2 % lanes.length]++;
+    let dealAt = 0;
+    for (let li = 0; li < lanes.length; li++){
+      const lane = lanes[li];
+      let left = perLane[li];
+      let t = rand() * 25;
+      let guard = 0;
+      while (left > 0 && guard++ < 500){
+        if (t > lane.total - 20){ t = rand() * 20; }
+        const size = Math.min(left, 4 + Math.floor(rand() * 3));   // 4..6
+        for (let k = 0; k < size && left > 0; k++){
+          const kind = deal[dealAt++ % Math.max(1, deal.length)] || 'auto';
+          spots.push({lane, t: Math.min(lane.total - 1, t), kind});
+          t += CLASSES[kind].len + 1.0 + rand() * 1.2;             // nose to tail
+          left--;
+        }
+        t += 35 + rand() * 45;                                      // the empty stretch
+        const singles = Math.floor(rand() * 3);                     // 0..2 loose ones
+        for (let sN = 0; sN < singles && left > 0; sN++){
+          const kind = deal[dealAt++ % Math.max(1, deal.length)] || 'auto';
+          spots.push({lane, t: Math.min(lane.total - 1, Math.max(0, t - 12 - rand() * 20)), kind});
+          left--;
+        }
+      }
+      while (left > 0){
+        const kind = deal[dealAt++ % Math.max(1, deal.length)] || 'auto';
+        spots.push({lane, t: rand() * lane.total, kind});
+        left--;
+      }
+    }
   }
 
-  for (let i = 0; i < o.vehicleCount && lanes.length; i++){
-    const lane = laneFor(i);
-    const kind = pickClass();
+  for (let i2 = 0; i2 < spots.length; i2++){
+    const lane = spots[i2].lane;
+    const kind = spots[i2].kind;
     const spec = CLASSES[kind];
     vehicles.push({
-      id: i, kind, spec, lane,
-      t: (i / o.vehicleCount) * lane.total * 0.98 + rand() * 12,
+      id: i2, kind, spec, lane,
+      t: spots[i2].t,
       dir: lane.side >= 0 ? 1 : -1,
       v: spec.speed[0] + rand() * (spec.speed[1] - spec.speed[0]),
       target: spec.speed[0] + rand() * (spec.speed[1] - spec.speed[0]),
       lateral: (rand() - 0.5) * spec.lateral,
       phase: rand() * Math.PI * 2,
-      // a bus works its stops; everyone else just drives
       stopAt: kind === 'bus' ? Math.floor(rand() * o.busStopEvery) : -1,
       pulling: 0,
-      // two-wheelers take the wrong side for a stretch now and then
       wrongSide: kind === 'two' && rand() < 0.35 ? 6 + rand() * 10 : 0,
       x: 0, z: 0, ang: 0
     });
@@ -307,6 +372,38 @@ export function createTrafficSim(opts){
     separate();
   }
 
+  function gapStats(){
+    const perLane = new Map();
+    for (const v of vehicles){
+      let list = perLane.get(v.lane);
+      if (!list){ list = []; perLane.set(v.lane, list); }
+      list.push(v);
+    }
+    const gaps = [];
+    let platoons = 0, inPlatoon = 0, run = 0;
+    for (const list of perLane.values()){
+      list.sort((a, b) => a.t - b.t);
+      for (let i = 1; i < list.length; i++){
+        const gap = (list[i].t - list[i-1].t) - list[i-1].spec.len;
+        if (gap < -2) continue;              // overlapping spawn, ignore
+        gaps.push(gap);
+        if (gap < 3){ run++; } else { if (run >= 3) { platoons++; inPlatoon += run; } run = 0; }
+      }
+      if (run >= 3){ platoons++; inPlatoon += run; run = 0; }
+    }
+    gaps.sort((a, b) => a - b);
+    const mean = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
+    const tight = gaps.filter(g => g < 3).length;
+    const wide = gaps.filter(g => g > 20).length;
+    return {
+      meanGap: +mean.toFixed(1),
+      tightShare: +(tight / Math.max(1, gaps.length)).toFixed(2),
+      wideShare: +(wide / Math.max(1, gaps.length)).toFixed(2),
+      platoons, meanPlatoon: platoons ? +(inPlatoon / platoons).toFixed(1) : 0,
+      gaps: gaps.length
+    };
+  }
+
   function stats(){
     const byClass = {};
     for (const v of vehicles) byClass[v.kind] = (byClass[v.kind] || 0) + 1;
@@ -317,7 +414,10 @@ export function createTrafficSim(opts){
       pedestrians: people.length, walking, standing,
       // the cost rule, stated plainly
       staticRemoved: people.length * o.staticPerMover,
-      netFigures: people.length - people.length * o.staticPerMover
+      netFigures: people.length - people.length * o.staticPerMover,
+      streetLen: +streetLen.toFixed(0),
+      per100m: Object.fromEntries(Object.entries(byClass).map(([k, n]) => [k, +((n / Math.max(1, streetLen)) * 100).toFixed(2)])),
+      gaps: gapStats()
     };
   }
 
@@ -416,13 +516,19 @@ export function createTrafficRender(THREE, scene, sim, opts){
     auto: merge([{geo: boxGeo(1.28, 1.05, 2.3, 0.22), pos: [0, 0, 0]}, {geo: boxGeo(1.34, 0.35, 2.0, 1.2), pos: [0, 0, 0]}]),
     taxi: merge([{geo: boxGeo(1.72, 0.75, 4.1, 0.3), pos: [0, 0, 0]}, {geo: boxGeo(1.6, 0.6, 2.1, 1.0), pos: [0, 0, 0.1]}]),
     bus:  merge([{geo: boxGeo(2.5, 2.5, 10.4, 0.35), pos: [0, 0, 0]}, {geo: boxGeo(2.56, 0.5, 10.0, 2.1), pos: [0, 0, 0]}]),
-    two:  merge([{geo: boxGeo(0.55, 0.5, 1.7, 0.35), pos: [0, 0, 0]}, {geo: boxGeo(0.42, 0.55, 0.5, 1.0), pos: [0, 0, 0.2]}])
+    two:  merge([{geo: boxGeo(0.55, 0.5, 1.7, 0.35), pos: [0, 0, 0]}, {geo: boxGeo(0.42, 0.55, 0.5, 1.0), pos: [0, 0, 0.2]}]),
+    // the car is its own shape: a long low body with a cabin set back, not a
+    // scaled auto, which reads as a strange auto
+    car:  merge([{geo: boxGeo(1.70, 0.62, 4.00, 0.28), pos: [0, 0, 0]}, {geo: boxGeo(1.52, 0.52, 1.95, 0.90), pos: [0, 0, -0.15]}]),
+    truck: merge([{geo: boxGeo(2.40, 0.85, 7.60, 0.45), pos: [0, 0, 0]}, {geo: boxGeo(2.30, 1.55, 2.30, 1.30), pos: [0, 0, 2.55]}])
   };
   const palette = {
     auto: [0x1b1d20, 0x2b2e33, 0x111316],
     taxi: [0x1e1e1e, 0x2a2a2a, 0x4a3a1e],
     bus:  [0x8a1f1f, 0x1e3a5f, 0x2f5a2a],
-    two:  [0x3a3d40, 0x6b6f73, 0x5a4a42]
+    two:  [0x3a3d40, 0x6b6f73, 0x5a4a42],
+    car:  [0xb9bdc0, 0x2f3438, 0x8a1f1f, 0x1e3a5f, 0xd8d3c6, 0x3f4a2a],
+    truck:[0x2f5a2a, 0x5a4a2a, 0x3a3f4a]
   };
 
   const byClass = {};
