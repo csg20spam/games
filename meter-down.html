@@ -357,7 +357,7 @@ function drawRoad(){
   const g=ctx.createLinearGradient(r.x0,0,r.x1,0);
   g.addColorStop(0,"#2a3250");g.addColorStop(.5,"#333c5c");g.addColorStop(1,"#2a3250");
   ctx.fillStyle=g;ctx.fillRect(r.x0,0,r.x1-r.x0,H);
-  if(!roadTex)buildRoadTex();
+  if(!roadTex)roadTex=buildRoadTex();
   const toff=(G.dist*SCROLL)%roadTex.h;
   ctx.drawImage(roadTex.c,r.x0,toff-roadTex.h);ctx.drawImage(roadTex.c,r.x0,toff);
   /* lane dashes */
