@@ -1,0 +1,2233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101215">
+<title>Bandra Drive — feel test</title>
+<style>
+  :root{
+    --ink:#f4f1e8; --dim:#a8a49a; --accent:#f2c400; --bg:#101215;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;}
+  .hud{position:fixed;z-index:5;pointer-events:none;}
+
+  /* speed */
+  #speed{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));
+    display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;}
+  @media (orientation: landscape){
+    #speed b{font-size:36px;}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
+    #stick{width:76px;height:76px;left:calc(26px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));}
+    #actions{right:calc(14px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));}
+    #hint{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
+  }
+  #speed b{font-size:44px;line-height:1;font-weight:800;letter-spacing:-1px;
+    text-shadow:0 2px 12px rgba(0,0,0,.55);}
+  #speed span{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;}
+
+  /* perf + buttons */
+  /* above #camzone (z 5): the look area spans the right half of the screen, and at the
+     same z the later element won every tap, so sound and reset were drawn but unreachable.
+     They sat there looking live and started a camera drag instead. */
+  #topright{z-index:8;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+    display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+  /* THE ICON ROW AND THE PLATE ARE LAID OUT INDEPENDENTLY AND COLLIDE IN PORTRAIT.
+     The plate is fixed, left 50%, translateX(-50%) - 210 px wide, so on a 390-wide screen it
+     occupies x 90..300. The icon row is a fixed column at right 12 whose four buttons and the
+     perf box together run about 170 px wide, so it starts around x 208. The plate's right
+     hundred pixels sit under the buttons and its title is cut at "STOP AT THE CO". In
+     landscape the plate centres at 535..745 and the row starts past 1100, so there is no
+     overlap there and nothing about landscape needs to change.
+     The fix is the ROW's portrait position, not the plate's width: the plate is the one thing
+     on screen that must stay readable in full, and shrinking it to fit under a button would
+     trade a clipped title for a smaller one. Scoped to portrait so landscape cannot move. */
+  /* IN PORTRAIT THE PLATE DOES NOT SHARE A ROW. Measured on 12ap23 at 390x844: plate x 90..300,
+     #topright x 221..378 - 79 px of the plate under the icon row, which is where "GOH JIA TI"
+     stopped - and #speed x 14..106 overlapping the plate's left 16 px as well. Two independent
+     collisions with one centred plate, because a 210 px plate cannot fit between a 92 px speed
+     readout and a 157 px icon row on a 390 px screen. So the top row is speed on the left and
+     the icons on the right, and the PLATE takes its own row beneath them, full width minus the
+     safe insets. The plate is the most important thing on the screen; the icons are three
+     round buttons. Landscape is untouched - at 844 the plate is 317..527 with clear air either
+     side and nothing overlaps. */
+  @media (orientation: portrait){
+    #topright{top:calc(10px + env(safe-area-inset-top));}
+    #jobplate{
+      top:calc(56px + env(safe-area-inset-top)) !important;
+      left:calc(10px + env(safe-area-inset-left)) !important;
+      right:calc(10px + env(safe-area-inset-right)) !important;
+      transform:none !important;
+      max-width:none !important;
+    }
+  }
+  #perf{font-size:10.5px;line-height:1.35;color:#cfcabd;background:rgba(16,18,21,.5);
+    border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 8px;text-align:right;
+    font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);}
+  #perf i{color:var(--accent);font-style:normal;}
+  .btn{pointer-events:auto;border:1px solid rgba(255,255,255,.14);background:rgba(16,18,21,.55);
+    color:var(--ink);border-radius:11px;font-size:13px;padding:7px 10px;backdrop-filter:blur(6px);
+    font-family:inherit;}
+  .btn:active{background:rgba(255,255,255,.16);}
+
+  /* thumb joystick: 76 pt ring, 34 pt knob, re-centres where the thumb lands */
+  #stick{position:fixed;z-index:6;pointer-events:none;width:76px;height:76px;border-radius:50%;
+    left:calc(22px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));
+    background:rgba(10,12,15,.34);border:1.5px solid rgba(255,255,255,.22);
+    touch-action:none;transition:left .12s ease, top .12s ease;}
+  #stick.active{transition:none;background:rgba(10,12,15,.5);border-color:rgba(242,196,0,.55);}
+  #stickKnob{position:absolute;pointer-events:none;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border-radius:50%;background:rgba(242,196,0,.92);box-shadow:0 3px 12px rgba(0,0,0,.45);}
+  #stick .ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(255,255,255,.14);}
+
+  /* action arc around the right thumb: 72 filled, 56 and 48 outlined */
+  #actions{position:fixed;z-index:7;right:calc(10px + env(safe-area-inset-right));
+    bottom:calc(14px + env(safe-area-inset-bottom));width:190px;height:196px;}
+  .act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:inherit;font-weight:800;touch-action:none;color:#12140f;border:none;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);}
+  .act::before{content:"";position:absolute;inset:-11px;border-radius:50%;} /* invisible 44 pt halo */
+  #actGas{width:72px;height:72px;right:0;bottom:0;font-size:24px;
+    background:linear-gradient(#ffd83d,#e8b400);}
+  #actBrake{width:56px;height:56px;right:88px;bottom:10px;font-size:17px;
+    background:rgba(14,17,20,.55);border:2px solid rgba(246,242,230,.85);color:#f6f2e6;}
+  #actHorn{width:48px;height:48px;right:128px;bottom:92px;font-size:15px;
+    background:rgba(14,17,20,.5);border:1.5px solid rgba(246,242,230,.55);color:#f6f2e6;}
+  .act:active{filter:brightness(1.15);transform:translateY(1px);}
+
+  /* camera drag zone: right half, under the buttons */
+  #camzone{position:fixed;z-index:5;right:0;top:0;width:52%;height:100%;touch-action:none;}
+
+  /* splash */
+  #splash{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    padding:22px;background:radial-gradient(120% 90% at 50% 0%,rgba(18,22,28,.82),rgba(8,9,11,.95));
+    backdrop-filter:blur(3px);}
+  #card{max-width:420px;width:100%;border:1px solid rgba(255,255,255,.12);border-radius:20px;
+    padding:26px 22px 20px;background:rgba(14,16,19,.72);text-align:left;}
+  #card h1{margin:0 0 6px;font-size:30px;letter-spacing:-.8px;font-weight:800;}
+  #card h1 em{font-style:normal;color:var(--accent);}
+  #card p{margin:0 0 6px;font-size:13.5px;line-height:1.5;color:#d9d4c8;}
+  #card p.small{font-size:11.5px;color:var(--dim);line-height:1.55;}
+  #start{margin:16px 0 12px;width:100%;padding:15px;border-radius:13px;border:none;
+    background:linear-gradient(#ffd83d,#e8b400);color:#12140f;font-size:16px;font-weight:800;
+    letter-spacing:.02em;font-family:inherit;}
+  #start:active{filter:brightness(1.08);}
+  #card a{color:#cfc9b8;}
+  #loading{font-size:12px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;}
+
+  /* toast */
+  #rotate{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:#0c0e11;color:#f4f1e8;font-size:15px;text-align:center;padding:24px;line-height:1.6;}
+  /* PORTRAIT IS THE PRIMARY LAYOUT NOW (his answer, 00:55). The refusal is gone: a phone user
+     used to pay the whole 3 MB download to be told to rotate. What is NOT done is the layout -
+     the HUD below is still authored for a wide screen, so portrait runs with controls and a
+     plate sized for landscape. That pass is next; this change only stops the wall. */
+  body.portrait #rotate{display:none;}
+  /* FIRST PAINT IS NEVER A BLACK SCREEN WITH A LIVE HUD. This sits over everything from
+     the moment the document parses until the first rendered frame, and the watchdog turns
+     it into a failure with a retry if the 3 MB street file never arrives. */
+  /* THE WAIT IS PART OF THE GAME, NOT A DEBUG PANEL IN FRONT OF IT. The dark field with
+     "8 of 48 files" told the player we were counting assets; the reference spends the same
+     ten seconds behind a screen in its own palette. So: the paper card language of the
+     plate - cream ground, ink, the same corner - the city's name, one line in the game's
+     voice, and an indeterminate bar that cannot stall at 47 per cent. The file count still
+     exists, in the console, where it is useful and where nobody is watching it. */
+  #boot{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;background:#e9e3c6;color:#2a2a2a;text-align:center;padding:28px;
+    transition:opacity .35s ease}
+  #boot b{font-size:26px;font-weight:900;letter-spacing:.14em;color:#2a2a2a}
+  #boot span{color:#5c4b36;font-size:14px;line-height:1.5;max-width:34ch}
+  #bootbar{width:220px;height:4px;border-radius:2px;background:rgba(92,75,54,.22);overflow:hidden}
+  #bootbar i{display:block;height:100%;width:38%;border-radius:2px;background:#e3556a;
+    animation:bootslide 1.15s ease-in-out infinite}
+  @keyframes bootslide{0%{transform:translateX(-100%)}100%{transform:translateX(265%)}}
+  #boot.gone{opacity:0;pointer-events:none}
+  /* graphics context lost: an honest, tappable message instead of a white screen */
+  #gllost{position:fixed;inset:0;z-index:11;display:none;flex-direction:column;align-items:center;
+    justify-content:center;gap:12px;background:#0c0e11;color:#f4f1e8;text-align:center;padding:28px;
+    font-size:15px;line-height:1.6;}
+  #gllost b{font-size:19px;letter-spacing:-.2px;}
+  #gllost span{color:#c9c3b4;font-size:13.5px;max-width:32ch;}
+  #gllost.show{display:flex;}
+  #glreload{margin-top:8px;padding:15px 30px;border-radius:13px;border:none;font-family:inherit;
+    font-weight:800;font-size:16px;color:#12140f;background:linear-gradient(#ffd83d,#e8b400);}
+  #glreload:active{filter:brightness(1.08);}
+  #hint{position:fixed;z-index:7;left:50%;transform:translateX(-50%);
+    font-size:12.5px;color:#e9e4d6;
+    background:rgba(12,14,17,.62);border:1px solid rgba(255,255,255,.1);
+    padding:8px 14px;border-radius:999px;transition:opacity .6s;pointer-events:none;
+    width:max-content;max-width:min(92vw,620px);white-space:nowrap;}
+  @media (orientation: portrait){#hint{bottom:calc(190px + env(safe-area-inset-bottom));top:auto;}}
+  .hide{opacity:0 !important;}
+  .nofs #snd, .nofs #reset{display:none}
+  /* the card's own slot starts at y 10, which is inside the top-right button band: the
+     sound button cut the last word of "GURU KRIPA PANI PURI". The slip sits 50 px lower
+     here, where it measured clear on next11b (top 59.7), and the buttons stay top right. */
+  .gl-payoff .slip{top:56px !important;}
+  /* the chip is what he sees after every card, and it was sitting under the reset
+     button: it now clears both buttons instead of the other way round */
+  .gl-payoff .chip{right:140px !important;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="boot">
+  <b>BANDRA</b>
+  <span id="bootmsg">The city is laying itself out.</span>
+  <div id="bootbar"><i></i></div>
+</div>
+
+<div id="gllost">
+  <b>The street stopped drawing</b>
+  <span>that is not your fault. tap reload and it comes back.</span>
+  <button id="glreload">Reload</button>
+</div>
+
+<div id="speed" class="hud"><b>0</b><span>km/h</span></div>
+
+<div id="topright" class="hud">
+  <div id="perf" style="display:none">loading</div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="snd" title="engine sound">🔈</button>
+    <button class="btn" id="reset" title="reset">⟲</button>
+    <button class="btn" id="fs" title="fullscreen">⛶</button>
+  </div>
+</div>
+
+<div id="camzone"></div>
+
+<div id="stick"><div class="ring"></div><div id="stickKnob"></div></div>
+
+<div id="actions">
+  <button id="act" style="position:absolute;right:16px;bottom:150px;width:72px;height:72px;border-radius:50%;border:none;background:#f3c400;color:#1b1b1b;font-weight:700;font-size:13px;display:none;z-index:6">Get in</button>
+  <button class="act" id="actGas">▲</button>
+  <button class="act" id="actBrake">▼</button>
+</div>
+
+
+
+<!-- THE ROTATE PROMPT IS GONE FOR GOOD. He told us on 00:55 that the reference
+     "perfectly works in both mode", and this build still told him to turn his phone
+     sideways. A promise in writing that the build does not keep is worse than a missing
+     feature. Layout branches on orientation; REFUSALS do not. -->
+
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+import { createWorld, loadWorldData, PHASE } from './world-r1.mjs';
+import { createMinimap } from './game/minimap.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mountOnFoot } from './mount-world-touch.js';
+
+const canvas = document.getElementById('c');
+const perfEl = document.getElementById('perf');
+const PERF_ON = new URLSearchParams(location.search).has('perf');
+/* the build's own address, read from the page instead of typed: a rename of the folder
+   must not leave a share card pointing at an older build. */
+const SITE_URL = (location.host + location.pathname).replace(/index\.html$/, '');
+if (PERF_ON && perfEl) perfEl.style.display = '';
+const speedEl = document.querySelector('#speed b');
+const loadingEl = document.getElementById('loading');
+const hintEl = null;
+let hintState = null, hintHidden = false;
+
+function fail(msg){
+  console.error(msg);
+  const bootEl = document.getElementById('boot');
+  if (bootEl) bootEl.remove();
+  if (loadingEl){ loadingEl.textContent = msg; loadingEl.style.color = '#ff8a80'; return; }
+  let el = document.getElementById('loadfail');
+  if (!el){
+    el = document.createElement('div');
+    el.id = 'loadfail';
+    el.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;' +
+      'align-items:center;justify-content:center;gap:14px;background:#0c0e11;color:#f4f1e8;' +
+      'text-align:center;padding:28px;font-size:15px;line-height:1.6';
+    const b = document.createElement('b');
+    b.textContent = 'the street did not load';
+    const sp = document.createElement('span');
+    sp.textContent = msg;
+    sp.style.cssText = 'color:#c9c3b4;font-size:13.5px;max-width:32ch';
+    const btn = document.createElement('button');
+    btn.textContent = 'Retry';
+    btn.style.cssText = 'margin-top:6px;padding:15px 30px;border-radius:13px;border:none;' +
+      'font-weight:800;font-size:16px;color:#12140f;background:linear-gradient(#ffd83d,#e8b400)';
+    /* a retry has to RE-FETCH: a plain reload can hand back the same cached failure */
+    btn.addEventListener('click', () => { location.href = location.pathname + '?retry=' + Date.now(); });
+    el.appendChild(b); el.appendChild(sp); el.appendChild(btn);
+    document.body.appendChild(el);
+  }
+}
+
+/* TWO STAGES, because a fixed timeout lies. Measured on this harness: the 3 MB file took
+   32 s to land and a 25 s timer put an error over a page that was about to work. So at 15 s
+   the spinner says the truth - still loading, slow connection - and only at 60 s, which is a
+   hang rather than a slow link, does it become an error with a retry. */
+/* THE LOADER WATCHES FOR A STALL, NOT FOR ELAPSED TIME. A fixed 60 s ceiling painted "the
+   street did not load" over a world that was still arriving, and asked a player on slow
+   mobile data to press Retry for a page that was about to work. Failure is now declared on
+   SILENCE: no bytes for 20 s is a hang, two minutes of steady download is not. */
+const LOAD = { start: (typeof performance!=='undefined'?performance.now():Date.now()), last: 0, got: 0, total: 0, done: false };
+LOAD.last = LOAD.start;
+/* A RETRY IS NOT PROGRESS. The loader calls onProgress(got, total, attempt, 'retry') when it
+   gives up on an attempt and starts another, and this function used to treat that as bytes
+   arriving: it reset LOAD.last, so the twenty-second silence branch could never fire while
+   retries came every ten, and the one message written for a quiet connection was unreachable
+   in exactly the situation it was written for. A retry now sets a flag and leaves the silence
+   clock alone, so the player reads "Retrying the street..." instead of a frozen 0.0 MB. */
+const loadProgress = (got, total, attempt, why) => {
+  /* AND THE MESSAGE IS SET HERE, NOT BY THE NEXT INTERVAL TICK. A recoverable stall releases in
+     about a second, the retry's first chunk clears the flag, and the one-second interval can
+     tick entirely outside that window - so on 12ao the sentence written for a retry never
+     appeared in the common case, only in the terminal one. Writing it at the moment of the
+     retry cannot miss, and the interval branch still covers a retry that hangs. */
+  if (why === 'retry') { LOAD.retry = true; try { loadMsg('Retrying the street... ' + loadPct() + ' in.'); } catch (e) {} return; }
+  LOAD.retry = false;
+  LOAD.got = got; LOAD.total = total || LOAD.total;
+  LOAD.last = (typeof performance!=='undefined'?performance.now():Date.now());
+};
+const loadMsg = (t) => { const m = document.getElementById('bootmsg'); if (m) m.textContent = t; };
+const loadPct = () => LOAD.total ? Math.round(100*LOAD.got/LOAD.total)+'%' : (LOAD.got/1048576).toFixed(1)+' MB';
+/* THE WORLD IS ONE FILE OF FORTY-EIGHT. Progress was wired to the world alone, so once the
+   3 MB landed on a slow cell the sentence froze at "About 3 MB of street data" while forty-odd
+   modules trickled in behind it - the likeliest bad-cell case there is. The count comes from
+   what the browser has actually fetched (performance resource entries, unique by URL), not
+   from a promise about what should load, and build.json lists the same 48. */
+const BOOT_FILES = 48;
+const bootSeen = new Set();
+const bootFiles = () => {
+  try {
+    for (const e of performance.getEntriesByType('resource')) {
+      const n = String(e.name).split('?')[0];
+      if (n.indexOf(location.origin) === 0 && /\.(js|mjs|glb|gz)$/.test(n)) bootSeen.add(n);
+    }
+  } catch (err) {}
+  return Math.min(BOOT_FILES, bootSeen.size + 1);   /* +1 is the document itself */
+};
+setInterval(() => {
+  if (window.__booted) return;
+  const now = (typeof performance!=='undefined'?performance.now():Date.now());
+  if (LOAD.done) { console.log('[boot] ' + bootFiles() + ' of ' + BOOT_FILES + ' files'); return; }
+  if (LOAD.retry) loadMsg('Retrying the street... ' + loadPct() + ' in.');
+  else if (now - LOAD.last > 20000) loadMsg('The connection has gone quiet - still trying. ' + loadPct() + ' of the street data is in.');
+  else if (now - LOAD.start > 4000) console.log('[boot] ' + loadPct() + ' in');
+}, 1000);
+
+const DEVICE = (() => {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const phone = coarse && Math.min(screen.width, screen.height) < 900;
+  return {cls: phone ? 'phone' : 'laptop', pixelRatioCap: 2.0,
+          // a bounded view distance: the drawn set has a ceiling, which is what stops a
+          // phone losing its context on a heavy frame. 320 m on phone, 600 on laptop.
+          fogNear: 45, fogFar: 260};   /* the street he can see lives inside 120 m: a 150 m
+        near plane faded nothing where distance matters and then killed everything at once */
+})();
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+} catch (e) { fail('WebGL is not available in this browser'); throw e; }
+let pixelRatio = Math.min(window.devicePixelRatio || 1, DEVICE.pixelRatioCap);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+const input = {throttle:0, brake:0, steer:0, camYaw:0, camHeld:false, followCam:true, keys:new Set(), drive:true};
+// THE SPAWN IS A NAMED POINT NOW. chooseSpot moved the player 96 m off the declared
+// spawn into a block interior, so the opening frame was a vacant lot with the nearest
+// road behind a building. Linking Road at the Guru Kripa frontage: pavement underfoot,
+// carriageway in front, 99 props and seven cards inside 100 m.
+/* THE SPAWN IS ON A LANE NOW. The old point was 60.3 m from the nearest lane - the stretch
+   of street he started on is not in the lane network at all - so traffic.mjs, which seeds
+   its routes from the lanes nearest the anchor, had nothing to seed and the road was dead.
+   This point is a Waterfield Road lane centreline: 20.4 m from Bora Bora's stand and 22.6 m
+   from GOH JIA TING's, so the first dish is a twenty-metre drive instead of a 300 m deadhead,
+   and the heading is the lane's own direction, so he faces down the road he is on. */
+/* THE SPAWN MOVES 7 m SO THE FIRST INSTRUCTION IS TRUE IN THE FIRST SECOND. Measured by the
+   food map agent: from the old spawn (-2.73,-12.03) NO door in the map has a clear straight line
+   - zero of seventeen - so the plate's 17 m was a distance through a building and a player
+   holding the throttle drove into a wall. Every door is drivable, so the shops and the drops
+   stay exactly where they are; the spawn was the thing that was wrong. Within 30 m of the old
+   point there are 1,111 positions with a clear line to Bora Bora's stand, and this is the
+   nearest: 15.1 m straight, clear at both the 0.35 and 0.80 m radii, and GOH JIA TING's line is
+   clear from here too. Nothing in the chain moves, because every drop is placed from its stand. */
+const SPAWN_FIX = { x: -3.50, z: -16.90, heading: -1.5575 };
+// 0.120 rad = 6.9 degrees: the bearing of the Guru Kripa cart from the SNAPPED point.
+// 18.6 was the bearing from the unsnapped one, and it aimed him 11.7 degrees wide of it.
+let W;
+/* THE WORLD FILE IS NAMED BY ITS OWN HASH, so it can be served immutable and a stale
+   copy can never be mistaken for a fresh one. The hosting agent measured cold 3,145,712 B
+   in 3,190 ms and warm 0 B in 42 ms on the same name. */
+try { W = await loadWorldData('bandra-world-2km.d3a0e6bdfe7e.gz', { onProgress: loadProgress }); LOAD.done = true; }
+catch (e) { LOAD.done = true; fail('could not load the street data'); throw e; }
+const world = createWorld(THREE, {device: DEVICE, input, W, renderer});
+const {scene, camera, auto} = world;
+window.__renderer = renderer;
+window.__world = world;
+window.__THREE = THREE;
+
+world.addSystem('render', PHASE.render, () => renderer.render(scene, camera));
+
+// road surface dressing, mounted against the spawn he actually starts at. Static: it
+// builds once and does no per-frame work. A missing file must not take the page down.
+let road = null;
+try {
+  const { mountRoadDetail } = await import('./road-mumbai.mjs');
+  road = mountRoadDetail({ THREE, scene, world, W, options: { center: [SPAWN_FIX.x, SPAWN_FIX.z], radius: 995, hideBakedMarks: true }   /* out to the world bound at 992.8 m: at 700 the tarmac ended inside a 90-second drive */ });
+  console.log('[road] ' + JSON.stringify(road.stats));
+} catch (e) { console.warn('[road] not mounted:', e.message); }
+window.__road = () => road;
+
+// the named shopfront: GURU KRIPA PANI PURI, both faces dressed - the corner face he
+// walks past at spawn and the frontage he stands at when the card fires. One draw call.
+try {
+  /* v2 single-shop mount: the 1,867-shop module mounts cleanly but dressed 1 shop of the
+     1,872 rows with this plan, so the plan and the module disagree about something and
+     that is the module owner's to settle. The known-good mount stays until it is. */
+  const { mountShopfront } = await import('./shopfront.mjs');
+  const shop = mountShopfront({ THREE, scene, viewer: [SPAWN_FIX.x, SPAWN_FIX.z] });
+  window.__sf = shop;
+  console.log('[shopfront] ' + shop.stats.faces + ' faces, ' + shop.stats.triangles + ' triangles, ' +
+    shop.stats.metres + ' sqm, ' + shop.stats.drawCalls + ' draw call, ' + shop.stats.name);
+} catch (e) {
+  /* LOUD. If the shopfront does not mount, the street looks exactly like the previous
+     build and nobody knows why - the same class of bug as a card that fails silently.
+     So it says so on screen in red, where a tester cannot miss it, and it raises a real
+     uncaught error on the next task so it reaches error reporting instead of a console
+     line. It does not throw in place: that would abort the rest of this module and take
+     the card and the frame loop down with it, which is a worse failure than the one it
+     is reporting. */
+  console.error('[shopfront] NOT MOUNTED:', e && (e.stack || e.message));
+  const bad = document.createElement('div');
+  bad.id = 'shopfront-fail';
+  bad.textContent = 'shopfront failed: ' + ((e && e.message) || e);
+  bad.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:40;max-width:70vw;' +
+    'background:#c0102a;color:#fff;font:700 12px/1.35 system-ui,sans-serif;padding:6px 9px;border-radius:6px';
+  document.body.appendChild(bad);
+  setTimeout(() => { throw e; }, 0);
+}
+
+/* THE LEGACY MARKER SWEEP. The door markers were beams once and are ground pools now, but
+   a cyan column has been photographed on a deployed build whose file does not contain
+   one. Rather than argue with a page I cannot see, this removes any cylinder or ring
+   carrying a marker colour at startup, so no build can show one. */
+function sweepLegacyMarkers(){
+  const bad = [0x2fd8ff, 0xff5fc8, 0xf2c400, 0x35d0e0];
+  const doomed = [];
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || !o.material.color) return;
+    const hex = o.material.color.getHex();
+    const geo = o.geometry && o.geometry.type;
+    if (bad.indexOf(hex) >= 0 && (geo === 'CylinderGeometry' || geo === 'RingGeometry')) doomed.push(o);
+  });
+  for (const o of doomed){ if (o.parent) o.parent.remove(o); }
+  if (doomed.length) console.warn('[marks] removed ' + doomed.length + ' legacy marker meshes');
+  return doomed.length;
+}
+window.__sweepMarkers = sweepLegacyMarkers;
+sweepLegacyMarkers();
+
+// the street furniture: poles, the overhead wire net, boards, ground clutter, puddles.
+// Mounted after createWorld because it needs world.pavementAt and world.solid, and it
+// runs its own corridor audit at mount so a prop in the walkway says so in the log.
+try {
+  const { mountStreetDressing } = await import('./street-dressing.mjs');
+  const dress = mountStreetDressing({ THREE, scene, camera, world, seed: 11, viewer: [SPAWN_FIX.x, SPAWN_FIX.z] });
+  window.__dress = dress;
+  const st = dress.stats || {};
+  console.log('[dressing] ' + JSON.stringify(st).slice(0, 220));
+  if (dress.audit) console.log('[dressing audit] ' + JSON.stringify(dress.audit()).slice(0, 220));
+} catch (e) { console.warn('[dressing] not mounted:', e && e.message); }
+
+// facades: grilles, AC units, balcony cloth and painted ads on the upper floors, and
+// the strip above a named shop runs that shop's own board. Mounted after the dressing
+// and before the lighting, which walks the scene once at mount and would miss it.
+try {
+  const { mountFacades } = await import('./facades.mjs');
+  const facades = mountFacades({ THREE, scene, world, camera, seed: 1, viewer: [SPAWN_FIX.x, SPAWN_FIX.z] });
+  window.__facades = facades;
+  console.log('[facades] ' + JSON.stringify(facades.stats || {}).slice(0, 220));
+} catch (e) { console.warn('[facades] NOT MOUNTED:', e && e.message); }
+
+// lighting: a key light, a hemisphere and a tight fog, and the shadow map that was
+// never on - the caster filter excluded anything over 40 m and the engine bakes a
+// street into one mesh, so the whole city was excluded. Mounted after the dressing, the
+// shopfront and the facades, because it walks the scene once at mount to collect casters.
+try {
+  const { mountLighting } = await import('./lighting.mjs');
+  const light = mountLighting({ THREE, scene, camera, world, renderer });
+  window.__light = light;
+  console.log('[lighting] ' + JSON.stringify(light.stats || {}).slice(0, 220));
+} catch (e) { console.warn('[lighting] not mounted:', e && e.message); }
+
+// shop boards: one merged geometry, one material, one atlas, one draw call for the fifteen
+// board-ready doors. The import is guarded because the file arrives in the deployer's push:
+// a missing module must cost the boards and nothing else.
+try {
+  const { mountBoards } = await import('./boards.mjs');
+  const boards = mountBoards({ THREE, scene, world, camera, seed: 1 });
+  window.__boards = boards;
+  console.log('[boards] mounted ' + JSON.stringify((boards && boards.stats) || {}).slice(0, 160));
+} catch (e) { console.warn('[boards] not mounted:', e && e.message); }
+
+// wall grime: the bare walls at the spawn are MeshLambertMaterial with vertex colours and
+// NO texture and no UVs, so a patch keyed to an atlas never saw them. This one decides what
+// a wall is from its geometry. Mounted after the world and the dressing, before the loop.
+try {
+  const { mountWallGrime } = await import('./walls.mjs');
+  const walls = mountWallGrime({ THREE, scene, world, seed: 1 });
+  window.__walls = walls;
+  console.log('[walls] ' + JSON.stringify((walls && walls.stats) || {}));
+} catch (e) { console.warn('[walls] not mounted:', e && e.message); }
+
+// props: AC units, crates, hoardings, tanks and railings bound to the wall they sit on, so a
+// prop dies with its chunk instead of hanging in clear air when the wall streams out. Visual
+// fix only - the author's draw-call saving did not reproduce, so do not quote one.
+try {
+  const { mountProps } = await import('./props.mjs');
+  const props = mountProps({ THREE, scene, world, camera, seed: 0 });
+  window.__props = props;
+  console.log('[props] ' + JSON.stringify((props && props.stats) || {}));
+} catch (e) { console.warn('[props] not mounted:', e && e.message); }
+
+// door markers: a soft pool of light on the threshold, and nothing else. This used to
+// be a vertical beam and a ring; from the front the beam climbed the shopfront and cut
+// through the board, and a marker that covers the name it marks is worse than no marker.
+// A destination belongs flat on the ground at the door: an ellipse of warm light 1.2 m
+// across, fading out at the edges, no outline, nothing above knee height.
+const DOOR_MARKS = [];
+try {
+  const pool = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(64, 64, 1, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grd.addColorStop(0.42, 'rgba(255,255,255,0.52)');
+    grd.addColorStop(0.78, 'rgba(255,255,255,0.14)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  /* ONE POOL PER ARMED DOOR, READ FROM THE DOORS FILE. This was a literal list of two
+     points - a second copy of something doors-linking.js already knows - and it drifted
+     exactly the way every second copy here has: two pools for five doors, neither of
+     them on its door, and Persian Darbar, Dessertaria and Bademiya invisible on the
+     ground. The doors file is imported here rather than read from the cards block below,
+     because the block below does not exist yet when this runs. */
+  const { CARD_DOORS: MARK_DOORS } = await import('./collect/doors-linking.js');
+  const MARK_COLS = [0xffb066, 0x9fd8ff];
+  const MARK_POINTS = MARK_DOORS.map((d, i) => [d.stand[0], d.stand[1], MARK_COLS[i % MARK_COLS.length]]);
+  for (const [mx, mz, col] of MARK_POINTS){
+    const mat = new THREE.MeshBasicMaterial({ color: col, map: pool, transparent: true,
+      opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), mat);
+    disc.rotation.x = -Math.PI / 2;
+    const gy = (world.pavementAt && world.pavementAt(mx, mz));
+    disc.position.set(mx, (gy === null || gy === undefined ? 0.1 : gy) + 0.02, mz);
+    disc.renderOrder = 2;
+    scene.add(disc);
+    DOOR_MARKS.push({ x: mx, z: mz, disc, mat });
+  }
+  window.__marks = DOOR_MARKS;   /* the handle the next agent reads instead of guessing */
+  console.log('[marks] ' + DOOR_MARKS.length + ' door markers for ' + MARK_DOORS.length + ' armed doors');
+} catch (e) { console.warn('[marks] not drawn:', e.message); }
+
+// ---------- the person ----------
+const playerGltf = await new GLTFLoader().loadAsync('player.glb');
+// stand him on a footpath on the commercial side: pavement underfoot, a building
+// frontage a couple of metres to one side and open carriageway on the other
+function chooseSpot() {
+  const pts = [];
+  world.scene.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    const c = (o.userData && o.userData.count) || o.count;
+    if (!(c >= 20 && c <= 6000)) return;                            // street clutter, not facades or crowds
+    const a = o.instanceMatrix.array;
+    for (let i = 0; i < Math.min(200, c); i += 3) pts.push([a[i * 16 + 12], a[i * 16 + 14]]);
+  });
+  if (!pts.length) return null;
+  const all = [];
+  for (const [px, pz] of pts) {
+    for (let dx = -7; dx <= 7; dx += 3) {
+      for (let dz = -7; dz <= 7; dz += 3) {
+        const x = px + dx, z = pz + dz;
+        if (world.pavementAt(x, z) === null) continue;
+        if (world.solid(x, z, 0.45)) continue;
+        // which side has the frontage? shops sit 4 to 5 m back from the walking line
+        let sx = 0, sz = 0;
+        for (const d of [4.0, 4.5, 5.0, 5.5]) {
+          if (world.solid(x + d, z, 0.25)) { sx = 1; break; }
+          if (world.solid(x - d, z, 0.25)) { sx = -1; break; }
+          if (world.solid(x, z + d, 0.25)) { sz = 1; break; }
+          if (world.solid(x, z - d, 0.25)) { sz = -1; break; }
+        }
+        if (!sx && !sz) continue;
+        // and open carriageway on the other side, so this is a kerb and not a gap
+        if (world.pavementAt(x - sx * 7.0, z - sz * 7.0) !== null) continue;
+        if (world.solid(x - sx * 6.0, z - sz * 6.0, 0.3)) continue;
+        let near = 0;
+        for (const [qx, qz] of pts) if (Math.abs(qx - x) < 22 && Math.abs(qz - z) < 22) near++;
+        all.push({ x, z, near, sx, sz });
+      }
+    }
+  }
+  // heading so the shops sit on his right: forward is (sin h, -cos h), right is (cos h, sin h)
+  const headingFor = (c) => (c.sx === 1 ? 0 : c.sx === -1 ? Math.PI : c.sz === 1 ? Math.PI / 2 : -Math.PI / 2);
+  // the camera sits about 4.2 m behind him, so that ground has to be clear of walls and clutter
+  const rearClear = (x, z, h) => {
+    const bx = x - Math.sin(h) * 4.2, bz = z + Math.cos(h) * 4.2;
+    if (world.solid(bx, bz, 0.6)) return false;
+    for (const [qx, qz] of pts) if (Math.hypot(qx - bx, qz - bz) < 2.4) return false;
+    return true;
+  };
+  // the player must start where the auto starts. Choosing the densest footpath in the
+  // tile put him 1.5 km from the car, and the car was teleported to him behind the
+  // splash. Keep the candidates inside the builder's spawn neighbourhood instead.
+  const near0 = (c) => Math.hypot(c.x - world.car.x, c.z - world.car.z) <= 70;
+  let cands = [];
+  for (const c of all) {
+    const h = headingFor(c);
+    if (!rearClear(c.x, c.z, h)) continue;
+    if (!near0(c)) continue;
+    if (!world.solid(c.x, c.z, 6.0)) continue;   // a shopfront within 6 m: a footpath, not a divider
+    cands.push({ ...c, heading: h });
+  }
+  if (!cands.length) {
+    for (const c of all) {
+      const h = headingFor(c);
+      if (!rearClear(c.x, c.z, h)) continue;
+      cands.push({ ...c, heading: h });
+    }
+  }
+  if (!cands.length) return null;
+  // nearest clear footpath to the auto's own spawn, not the densest one in the tile:
+  // density alone put the player in an alley behind the shops with the road out of sight
+  cands.sort((a, b) => (Math.hypot(a.x - world.car.x, a.z - world.car.z) - Math.hypot(b.x - world.car.x, b.z - world.car.z)) || (b.near - a.near));
+  const win = cands[0];
+  return { x: win.x, z: win.z, heading: win.heading, sx: win.sx, sz: win.sz };
+}
+let spot = chooseSpot();
+if (SPAWN_FIX) spot = { x: SPAWN_FIX.x, z: SPAWN_FIX.z, heading: SPAWN_FIX.heading,
+  sx: -Math.sin(SPAWN_FIX.heading), sz: Math.cos(SPAWN_FIX.heading) };
+const autoPos0 = world.auto.position;
+const kerb0 = world.nearestPavement(autoPos0.x, autoPos0.z, 12);
+// the player stands on the footpath, never on the divider. A pavement cell with a
+// shopfront within 6 m is a footpath; the median has buildings 8 m away on both sides
+// and was what nearestPavement returned for the auto's spawn point.
+function footpathNear(x, z){
+  for (let r = 2; r <= 40; r += 1.5){
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 12){
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (world.pavementAt(px, pz) === null) continue;
+      if (world.solid(px, pz, 0.45)) continue;
+      if (!world.solid(px, pz, 6.0)) continue;
+      return { x: px, z: pz };
+    }
+  }
+  return null;
+}
+const fp0 = footpathNear(autoPos0.x, autoPos0.z);
+// stand next to the kerb, not in the middle of a 4 to 8 m pavement: walk out from the
+// shopfront side until the pavement ends, then come back 1.2 m. Facing the street.
+function toKerb(x, z){
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  let best = null;
+  for (const [dx, dz] of dirs){
+    let last = null;
+    for (let s = 0.4; s <= 9; s += 0.4){
+      const px = x + dx * s, pz = z + dz * s;
+      if (world.pavementAt(px, pz) === null) break;
+      if (world.solid(px, pz, 0.45)) break;
+      last = { x: px, z: pz, dx, dz, s };
+    }
+    if (last && (!best || last.s > best.s)) best = last;
+  }
+  if (!best) return null;
+  const back = Math.max(0.4, best.s - 1.2);
+  return { x: x + best.dx * back, z: z + best.dz * back, kerbDir: [best.dx, best.dz] };
+}
+const kerb0pt = fp0 ? toKerb(fp0.x, fp0.z) : null;
+const spawnPos0 = spot
+  ? { x: spot.x, z: spot.z, heading: spot.heading }
+  : { x: kerb0pt ? kerb0pt.x : (fp0 ? fp0.x : (kerb0 ? kerb0.x : autoPos0.x)),
+      z: kerb0pt ? kerb0pt.z : (fp0 ? fp0.z : (kerb0 ? kerb0.z : autoPos0.z)),
+      heading: autoPos0.heading };
+const spawnPos = (() => {
+  // a named spawn is used exactly as given: toKerb moved it 1.6 m and the snap point is
+  // the thing that was decoded from the tile
+  if (SPAWN_FIX) return { ...spawnPos0 };
+  const k = toKerb(spawnPos0.x, spawnPos0.z);
+  if (k && Math.hypot(k.x - spawnPos0.x, k.z - spawnPos0.z) < 9) return { ...spawnPos0, x: k.x, z: k.z };
+  return spawnPos0;
+})();
+console.log('[spawn] spot', spot ? 'found' : 'none', 'footpathNear', fp0 ? [fp0.x.toFixed(1), fp0.z.toFixed(1)] : 'none',
+  'kerb0', kerb0 ? [kerb0.x.toFixed(1), kerb0.z.toFixed(1)] : 'none');
+function parkAuto() {
+  if (!spot) return;
+  const f = foot.game;
+  const heading = spot.heading;
+  const fx = Math.sin(heading), fz = -Math.cos(heading);      // forward along the street
+  const rx = -spot.sx, rz = -spot.sz;                          // away from the shops, onto the carriageway
+  f.player.heading = heading;
+  f.player.sync();
+  f.cam.snap({ x: spot.x, y: f.player.y, z: spot.z }, heading);
+  f.cam.yaw = heading - 0.10;   // the auto in the centre third at second zero, not under the thumb                                  // three-quarter view down the footpath, shops to his right
+  // on the near carriageway, 6 to 9 m ahead and off to his right: in the first frame as
+  // the thing to drive, without covering the card he is facing
+  // 7 m ahead and 3.2 m to his right: on the near carriageway, in the first frame as
+  // the thing to drive, and clear of the card he is facing
+  /* 3.2 m ahead and 1.6 m toward the carriageway: 3.58 m from him, projected to NDC
+     (0.28, 0.03) with the real camera, so it is in the opening frame and inside the enter
+     radius. The first attempt used the wrong sign on the side offset and put the rickshaw
+     between the player and the camera, which is off the bottom of the screen. At 13 m
+     behind-left it read as scenery; dead ahead the canopy filled the near plane. */
+  placeAutoNearPlayer(heading);
+}
+/* THE AUTO IS PLACED FROM THE PLAYER'S REAL HEADING, AND AGAIN WHEN IT CHANGES. parkAuto runs
+   at boot before the spawn code writes the final heading, so it used to place the rickshaw
+   from a heading of 0 and leave it behind the player, off the left of the screen. 2.2 m
+   ahead and 0.5 m toward the carriageway is 2.26 m - inside the 2.6 m enter radius - and
+   near the camera's own forward axis, which is where the near plane cannot clip it. */
+function placeAutoNearPlayer(heading) {
+  if (!spot) return;
+  const f = foot.game;
+  const fx = Math.sin(heading), fz = -Math.cos(heading);
+  const px = spot.x + fx * 2.2 + Math.cos(heading) * 0.5;
+  const pz = spot.z + fz * 2.2 + Math.sin(heading) * 0.5;
+  world.car.x = px; world.car.z = pz; world.car.heading = heading; world.car.speed = 0;
+  f.auto.group.position.set(px, 0, pz);
+  f.auto.group.rotation.y = -heading;
+}
+window.__placeAuto = placeAutoNearPlayer;
+// no door zone. it sat 2.29 m from the auto's door with a 1.8 m radius, so its far side
+// fell outside the 2.6 m enter range and showed "Enter" over a tap that did nothing:
+// beginDoor calls onFade, and this page never sets onFade. A prompt has to share the
+// distance test that acts on it, or it is a dead button.
+const foot = await mountOnFoot({
+  THREE, world, playerGltf, spawn: spawnPos, doors: [],
+  dom: { canvas, stick: document.getElementById('stick'), knob: document.getElementById('stickKnob'), run: null, action: document.getElementById('act') },
+});
+/* 12ae/12af: THE FIRST FRAME IS THE DRIVER'S SEAT. The owner opened 12ad, saw a man on a
+   pavement and a "Get in" button he never found, and said the game was not even one per
+   cent. So the auto is no longer parked beside him - he is in it at second zero, in the
+   seat the enter animation would have put him in, with the gas and brake on screen.
+   ORDER MATTERS AND IT BIT ONCE: 12ae called startInSeat() synchronously and parkAuto() on
+   a zero timeout, so parkAuto ran afterwards and put the car back beside the pavement -
+   the state said DRIVING while the auto stood where it had been parked. Both now run in
+   one timeout, park first, seat second. */
+function startInSeat(){
+  const h = world.car.heading;
+  try {
+    foot.game.startSeated();
+    foot.game.cam.snap({ x: world.car.x, y: 0, z: world.car.z }, h);
+  } catch (e) { console.warn('[seat] not seated:', e && e.message); }
+}
+setTimeout(() => { parkAuto(); startInSeat(); }, 0);
+window.__startInSeat = startInSeat;
+/* HALF THE CITY WAS SHUT. Measured on 12ap3: 22,695 of 45,484 ground-storey faces - 49.9 per
+   cent - sampled an atlas cell the bake painted as a closed shutter, because all 16 shop wall
+   meshes carry a u window of exactly [0, 0.25], column 0 of a four-column atlas and nothing
+   else. The street could only ever show two of eight cells, alternating down every row.
+   mountOpenFronts walks those meshes once and rewrites each ground-storey face's u into a cell
+   painted open, keeping its v and its position inside the cell: no new geometry, no draw call,
+   idempotent, no per-frame cost. It is lit, not emissive - the warm interior is in the atlas
+   canvas, so an open shop brightens with the sun like the wall around it.
+   THIS IS A PATCH OVER A BAKE DEFECT, not the fix: the bake's per-face column assignment never
+   reaches drawn geometry and world-r1.mjs's parity line makes column 0's top cell a shutter.
+   Fix those and this mount becomes a no-op by construction. */
+/* THE LOADER POLL STARTS HERE, BEFORE THE MOUNT CHAIN, NOT AFTER IT. It used to be registered
+   below, which meant it could not even begin watching until open-fronts, the gait and every other
+   mount had finished - so the overlay outlived the fare by two to four seconds however early the
+   fare appeared. Measured: the plate paints at the people mount and the text waited for traffic
+   after that. Register the watch first, let it release on the fare, and let the mounts land on a
+   live screen - which is what the reference does. */
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  const drewAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  let __p1 = 0;
+  (function waitForFare(){
+    if (!__p1++) console.log('[boot] poll1 first ' + performance.now().toFixed(3) + ' jobReady=' + !!window.__jobReady);
+    if (window.__booted) return;
+    /* A FARE IS THE LINE, NOT THE METRES. job.plate() returns dist: st.dist, and st.dist is
+       null from retarget() until the first tick measures it - so gating on the distance left
+       the spinner up over a plate that already said DRIVE TO BORA BORA. The line is what a
+       player needs to start driving; the metres fill in a frame later. */
+    if (window.__jobReady) { takeDownBoot(); return; }
+    if (document.getElementById('loadfail')) { takeDownBoot(); return; }
+    setTimeout(waitForFare, 100);
+  })();
+}));
+try {
+  const { mountOpenFronts } = await import('./open-fronts.mjs');
+  const fronts = mountOpenFronts({ THREE, scene: world.scene });
+  window.__fronts = fronts;
+  console.log('[fronts] ' + JSON.stringify(fronts && fronts.stats ? fronts.stats : {}));
+} catch (e) { console.warn('[fronts] off:', e && e.message); }
+/* THE GAIT, MOUNTED BUT NOT PUBLISHED. The module walks the geometry at install time, welds
+   vertices by position and unions across triangles to find the separate solids, then gives leg
+   weight only to the components that reach the ground and end at the hip - so the torso cannot
+   shear because its vertices carry no leg weight at all. It animates legs, NOT position: the
+   figures still walk in place, which reads as walking from a moving auto at 10 m and is the
+   trade until placement moves the instance matrices. shadowMesh shares the same aPhase
+   attribute object rather than a copy, so the ellipse scales 0.88 to 1.0 with contact. */
+try {
+  const { installCrowdGait } = await import('./bandra-crowd-gait-4648aaeb418c.mjs');
+  const figMesh = world.scene.getObjectByName('standingFigures');
+  const shMesh = world.scene.getObjectByName('people-shadows');
+  if (figMesh) {
+    /* THE SHADOW IS ONLY COUPLED WHEN THE TWO SHEETS ARE THE SAME LIST. The module shares the
+       aPhase attribute OBJECT rather than copying it, so a count mismatch would put one figure's
+       phase on another figure's shadow - a bug that reads as a broken shadow rather than a
+       broken index. The build's own numbers say they are not the same list: standingFigures is
+       built from the figure list while people-shadows carries 121 instances (89 near + 29 mid +
+       3 far), so index i is only the same figure in the near tier. Counts are compared here and
+       the shadow is left uncoupled unless they match exactly. */
+    const nOf = (m) => (m && (m.count || (m.geometry && m.geometry.instanceCount))) || 0;
+    const figN = nOf(figMesh), shN = nOf(shMesh);
+    const sameList = !!(shMesh && figN > 0 && figN === shN);
+    window.__gait = installCrowdGait({ THREE, mesh: figMesh, shadowMesh: sameList ? shMesh : null, speed: 1.2 });
+    console.log('[gait] installed ' + JSON.stringify(window.__gait.stats || {}) +
+                ' figures=' + figN + ' shadows=' + shN + ' shadowCoupled=' + sameList);
+  } else console.warn('[gait] no standingFigures mesh');
+} catch (e) { console.warn('[gait] off:', e && e.message); }
+/* the boot overlay comes off on the first frame that actually drew the street, not when
+   the modules finish loading: a parsed world that has not rendered is still a black page */
+/* AND IT STAYS UP UNTIL THERE IS A JOB. Measured cold on 12ao: loader gone at 2.86 s, first
+   draw at 3.12 s, the plate and the hint only at 5.63 s - two and a half seconds of black
+   screen with a zero speedometer and a dead "Get in" on it. The gap's length is the world's
+   load but its EXISTENCE is this build's order: the plate belongs to the job and the job
+   arms after the world is ready. The loader is the only honest thing on screen during that
+   time and it already counts files, so it is the last thing that leaves, not the first.
+   AND THE WALL CLOCK IS GONE. There was an 8 s ceiling here measured from each poll's own
+   first rAF, and on a cold load it came within 508 ms of firing - 26,179 against a boot that
+   went off at 25,671. When it fired it took the loader off BEFORE THE FARE EXISTED, which is
+   the exact regression the comment above describes as fixed. A dead-job guard is not a clock:
+   #loadfail is created by the job's own error path, so that is the condition the loader tests,
+   and the two polls now wait for __jobReady or a real failure and nothing else. */
+function takeDownBoot(){
+  if (!window.__booted) console.log('[boot] OFF at ' + performance.now().toFixed(3) +
+    ' jobReady=' + !!window.__jobReady);
+  window.__booted = true;
+  const b = document.getElementById('boot');
+  if (b){ b.classList.add('gone'); setTimeout(() => { if (b.parentNode) b.remove(); }, 420); }
+  /* a page that was slow is not a page that failed: if the street lands after the error
+     went up, take the error down with it */
+  const f = document.getElementById('loadfail');
+  if (f) f.remove();
+}
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  const drewAt = (typeof performance!=='undefined' ? performance.now() : Date.now());
+  let __p2 = 0;
+  (function waitForJob(){
+    if (!__p2++) console.log('[boot] poll2 first ' + performance.now().toFixed(3));
+    /* THE LOADER WAS WAITING ON THE LAST SYSTEM, NOT ON THE FIRST FARE. __jobReady is set at the end
+       of a chain that mounts people and traffic, and those arrive at 9.7 s and 11.8 s while the
+       street is finished at 4.7 s and the car is drivable with the fare on the plate seconds
+       earlier. So a player watched loading text over a street he could already drive. The gate is
+       now the thing he needs: a fare painted on the plate. */
+    if (window.__jobReady) { takeDownBoot(); return; }
+    /* A FARE IS THE LINE, NOT THE METRES. job.plate() returns dist: st.dist, and st.dist is
+       null from retarget() until the first tick measures it - so gating on the distance left
+       the spinner up over a plate that already said DRIVE TO BORA BORA. The line is what a
+       player needs to start driving; the metres fill in a frame later. */
+    if (document.getElementById('loadfail')) { takeDownBoot(); return; }
+    setTimeout(waitForJob, 100);
+  })();
+}));
+window.__framesDrawn = 0;
+window.__parkAuto = parkAuto;
+window.__foot = foot;
+const BUILD_ID = 'bandra-next ' + ((window.WORLD && window.WORLD.build) || 'no-build-stamp');
+console.log('[build] ' + BUILD_ID);
+/* ONE LINE, BOTH HASHES. Read from the bytes the browser actually loaded, not from a
+   constant typed into the page: the failure this catches is the build carrying the
+   wrong crowd file, and a stamp copied from a handover would never catch it. */
+(async () => {
+  const sha = async (url) => {
+    /* ONE FETCH, NOT TWO. A cache-buster here downloaded people.mjs again - 34 KB and two
+       round trips in the middle of the critical path - because the import had already fetched
+       it. force-cache reads the bytes the import put in the cache: still the bytes the browser
+       actually loaded, which is the whole point of the check. */
+    const r = await fetch(url, { cache: 'force-cache' });
+    if (!r.ok) throw new Error(url + ' HTTP ' + r.status);
+    const buf = await r.arrayBuffer();
+    const h = await crypto.subtle.digest('SHA-256', buf);
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12) + ' (' + buf.byteLength + ' B)';
+  };
+  try {
+    const [ix, pp] = await Promise.all([sha(location.pathname), sha('./people.mjs')]);
+    console.log('[build] index ' + ix + ' · people ' + pp);
+  } catch (e) { console.warn('[build] stamp unavailable:', e.message); }
+})();
+document.title = 'Bandra Drive — ' + BUILD_ID;
+// the character loop lives in mount-world.js: one update per frame, driven by the
+// same controls the on-screen stick and buttons write to. Do not update it here as well.
+/* A FARE IS NOT INTERRUPTIBLE FROM THE SEAT. Pressing Get out mid-fare put him on the
+   pavement with a dish in his hand and the job still in 'carrying' - a strand the gameplay
+   layer has a GET BACK IN THE AUTO line to recover from, and a recovery is worse than a
+   button that is not offered. queueAction is the only path to the character's actionEdge
+   (mount-world-touch feeds it from this one handler), so gating here closes the whole
+   route, keyboard included. */
+/* declared here, assigned inside the job block where the job itself is in scope: the
+   page must never reach through a global before it is written */
+let fareLive = function(){ return false; };
+document.getElementById('act').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (fareLive()) return;
+  if (foot && foot.queueAction) foot.queueAction();
+});
+const bb = window.WORLD.bounds;
+// no splash to print the stats into any more: say it once in the console instead
+console.log(`[build] ${window.WORLD.stats.buildings} buildings · ${((bb[2]-bb[0])/1000).toFixed(0)} by ${((bb[3]-bb[1])/1000).toFixed(0)} km`);
+// ---------- touch input: joystick, action arc, camera drag, four-way multi-touch ----------
+const keys = input.keys;
+addEventListener('keydown', e => {
+  keys.add(e.key);
+  if (e.key === 'r' || e.key === 'R') world.reset();
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('blur', () => keys.clear());
+
+// the on-screen stick is owned by the character system (character.js bindControls).
+// index.html used to run a second stick here that wrote input.steer from dx and threw
+// dy away, so on foot nothing read it and the ring lit up over a character who never moved.
+
+// action buttons: independent pointer per button, so four-way multi-touch works
+/* A TAP MUST ANSWER. The up arrow is the biggest control on the screen and it is a hold control:
+   a tap released it in about a hundred milliseconds, the auto moved a few centimetres, and a
+   first-time player concluded the button was dead. A tap now keeps the input on for a minimum
+   burst - long enough to see the auto move, short enough that a hold still feels like a hold -
+   and the burst is cancelled the moment a new press starts, so a tap followed by a hold cannot
+   double-fire. */
+function holdButton(el, on, off, opts){
+  let id = null, burst = null, pressedAt = 0;
+  const MIN_BURST = (opts && opts.minBurstMs) || 420;
+  el.addEventListener('pointerdown', e => {
+    if (id !== null) return;
+    if (burst !== null) { clearTimeout(burst); burst = null; }   /* a hold cancels a pending burst */
+    pressedAt = performance.now();
+    id = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    el.style.transform = 'translateY(1px)';
+    on();
+    e.preventDefault();
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    el.style.transform = '';
+    const held = performance.now() - pressedAt;
+    if (held < MIN_BURST){
+      const mine = id;
+      burst = setTimeout(() => { burst = null; if (id === null) off(); }, MIN_BURST - held);
+    } else off();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+}
+holdButton(document.getElementById('actGas'), () => { input.throttle = 1; window.__gasBtn = 1; }, () => { input.throttle = 0; window.__gasBtn = 0; });
+holdButton(document.getElementById('actBrake'), () => { input.brake = 1; window.__brakeBtn = 1; }, () => { input.brake = 0; window.__brakeBtn = 0; });
+
+// camera drag on the right half: orbits the chase camera, eases back only while moving
+const camzone = document.getElementById('camzone');
+let camId = null, camLastX = 0, camHeld = false;
+camzone.addEventListener('pointerdown', e => {
+  if (camId !== null) return;
+  camId = e.pointerId; camLastX = e.clientX; camHeld = true; input.camHeld = true;
+  try { camzone.setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault();
+});
+camzone.addEventListener('pointermove', e => {
+  if (e.pointerId !== camId) return;
+  const dx = e.clientX - camLastX;
+  camLastX = e.clientX;
+  e.stopPropagation();
+  if (world.input.drive === false && window.__foot) window.__foot.game.cam.drag(dx, 0);
+  else input.camYaw = Math.max(-1.1, Math.min(1.1, input.camYaw + dx * 0.006));
+  e.preventDefault();
+});
+function camEnd(e){
+  if (e.pointerId !== camId) return;
+  camId = null; camHeld = false; input.camHeld = false;
+}
+camzone.addEventListener('pointerup', camEnd);
+camzone.addEventListener('pointercancel', camEnd);
+
+document.getElementById('reset').addEventListener('click', () => world.reset());
+
+// ---------- sound (off until asked for) ----------
+let audio = null, audioOn = false;
+/* FULLSCREEN, asked for by name. requestFullscreen needs a user gesture and the tap is
+   that gesture. Orientation is locked to landscape while it is up and released on the way
+   out. If the browser refuses, the fallback is to hide the page chrome rather than to do
+   nothing, because a button that does nothing is the thing he complained about. */
+const fsBtn = document.getElementById('fs');
+async function toggleFullscreen(){
+  try {
+    if (!document.fullscreenElement){
+      /* FULLSCREEN, AND NOTHING ELSE. The orientation lock that used to ride along here
+         forced the phone into landscape; the game works both ways and a fullscreen button
+         is not a licence to take the orientation away from the player. */
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch (e) {
+    /* only fall back when the screen really is not fullscreen: the orientation lock can
+       throw on its own after fullscreen has already engaged, and that must not hide the
+       chrome of a working fullscreen game */
+    if (!document.fullscreenElement) document.documentElement.classList.add('nofs');
+    console.warn('[fs] refused, hiding chrome instead:', e && e.message);
+  }
+}
+if (fsBtn){
+  fsBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    fsBtn.textContent = document.fullscreenElement ? '\u2922' : '\u26f6';
+    fsBtn.title = document.fullscreenElement ? 'leave fullscreen' : 'fullscreen';
+  });
+}
+
+const sndBtn = document.getElementById('snd');
+function initAudio(){
+  if (audio) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const filt = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth'; osc2.type = 'square';
+  osc.frequency.value = 62; osc2.frequency.value = 31;
+  filt.type = 'lowpass'; filt.frequency.value = 420; filt.Q.value = 3;
+  gain.gain.value = 0.0;
+  osc.connect(filt); osc2.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+  osc.start(); osc2.start();
+  audio = {ctx, osc, osc2, filt, gain};
+}
+sndBtn.addEventListener('click', () => {
+  initAudio();
+  audioOn = !audioOn;
+  sndBtn.textContent = audioOn ? '🔊' : '🔈';
+  if (audioOn) audio.ctx.resume();
+  audio.gain.gain.setTargetAtTime(audioOn ? 0.05 : 0.0, audio.ctx.currentTime, 0.15);
+});
+
+// ---------- graphics context loss: say so, and give him a way back ----------
+// Android drops a WebGL context when a tab is backgrounded, and nothing used to be
+// listening for the restore: the page came back to a white canvas with working
+// buttons, which reads as the game being broken. The old handler also wrote into
+// #perf, which is display:none unless ?perf=1, so its message went nowhere visible.
+// Declared here, above the loop that reads them: frame() can run before a declaration
+// placed below it, because this module awaits before it reaches the bottom.
+let glDead = false, glCheckRestore = false;
+const glLostEl = document.getElementById('gllost');
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();                    // without this the context is never restorable
+  glDead = true;
+  if (glLostEl) glLostEl.classList.add('show');
+  perfEl.textContent = 'graphics context lost';
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  /* A RESTORED CONTEXT IS NOT A RESTORED SCENE. Measured on the live build: after the
+     context comes back the road, the crowd, the props and the character render, and the
+     sky and every building facade are BLACK - the textured surfaces do not come back
+     with their maps. A half-lit black city is worse than an honest reload, so the
+     overlay STAYS UP and its button is the way out. */
+  glDead = false;
+  glCheckRestore = false;
+  last = performance.now();
+  if (glLostEl){
+    const b = glLostEl.querySelector('b'), sp = glLostEl.querySelector('span');
+    if (b) b.textContent = 'the street stopped drawing';
+    if (sp) sp.textContent = 'that is not your fault. tap reload and it comes back the way it was.';
+    glLostEl.classList.add('show');
+  }
+});
+{
+  const btn = document.getElementById('glreload');
+  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); location.reload(); });
+}
+
+// ---------- loop ----------
+let last = performance.now();
+let parkedOnce = false;
+let frames = 0, fpsAccum = 0, fps = 0, slowSeconds = 0, tierDropped = false, lastPerf = '';
+let perfFrames = 0, perfT0 = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const fps = perfFrames / Math.max(0.001, (now - perfT0) / 1000);
+  perfFrames = 0; perfT0 = now;
+  const info = renderer.info.render;
+  if (glDead) { perfEl.textContent = 'graphics context lost'; return; }
+  /* A LINE OF ZEROS IS WORSE THAN NO LINE. Until the renderer has drawn a frame info.calls is 0,
+     so the first half second of a ?perf load read "0 fps / 0 calls / 0k tri" - a real number
+     about nothing. The line keeps its previous text until there is a frame to describe. */
+  if (!info.calls) return;
+  perfEl.innerHTML = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+}, 500);
+/* ============================================================================
+   THE CARD BLOCK - two errands, two cards, Guru Kripa then Copper Chimney.
+
+   Paste as-is. Every line is inside the try, and the frame-loop call is guarded
+   the same way, so a card that fails leaves the game running rather than taking
+   the page down.
+
+   NOTHING IS IN THE DOM UNTIL A CARD BEGINS. The overlay root is created on the
+   first card, so before that there is no container, no empty slip and nothing at
+   opacity 1 for a tester, a screenshot or a player to misread as a card.
+
+   THE CARD RUNS ON ITS OWN LOOP. card.tick()/drawOverlay() are driven by the
+   scene's own requestAnimationFrame, not by the world's frame callback, so the
+   slip still fades in and lands when the GL context dies.
+
+   AGLA WORKS. onNext closes the card, so the button is never a dead end.
+   ========================================================================== */
+let BANDRA_CARDS = null;
+/* the atlas is its own layer: declared here, filled in below, and if it fails to load
+   the card run and the completion screen are untouched */
+let BANDRA_ATLAS = null;
+let streetDone = false;
+try {
+  const [{ COLLECTION }, { createCollection }, { createSave, localStorageStore },
+         { createHandover }, { createPayoffScene },
+         { CARD_DOORS, STREET, INSIDE_SQUARE, NEXT_ARMED, STREETS },
+         { createChain }, { createComplete }, { renderRunCard }] = await Promise.all([
+    import('./collect/data.js'),
+    import('./collect/model.js'),
+    import('./collect/save.js'),
+    import('./collect/handover.js'),
+    import('./game/payoffscene.js'),
+    import('./collect/doors-linking.js'),
+    import('./game/chain.js'),
+    import('./game/complete.js'),
+    import('./collect/share.js')
+  ]);
+  const collection = createCollection(COLLECTION);
+  const save = createSave({ data: COLLECTION, store: localStorageStore(), collection });
+  const handover = createHandover({ collection, save });
+  /* SEVEN DOORS, IN WALK ORDER FROM THE SPAWN. The doors, their stands, their faces and
+     their verified dishes live in collect/doors-linking.js, so the cards, the album page
+     and the run strip cannot disagree about what is on this street. */
+  const DOORS = CARD_DOORS;
+  /* the card itself, and it is declared HERE because the block it used to live in was
+     the two-door layer this port replaced: up() and the watchdog both read it, and a
+     missing declaration threw on every frame, which is why the card layer never
+     assigned window.__cards while the atlas and the run came up fine. */
+  let card = null;
+
+  /* built on the first card, never before: an empty overlay in the DOM reads as a card
+     that failed to draw. This is next11e's own openCard, restored with one addition -
+     the chip is wired to the album instead of to nothing. */
+  function openCard() {
+    const hint = document.getElementById('hint');
+    if (hint){ hint.classList.add('hide'); setTimeout(() => { if (hint.parentNode) hint.remove(); }, 700); }
+    if (card) return card;
+    const root = document.createElement('div');
+    root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6';
+    document.body.appendChild(root);
+    card = createPayoffScene(root, {
+      onNext: () => card.dismiss(),
+      /* the chip is not inert: tapping the card or the chip opens the album page of the
+         street it came from */
+      onExpand: () => { if (BANDRA_ATLAS) BANDRA_ATLAS.openStreet(STREET.id); }
+    });
+    card.resize({ w: innerWidth, h: innerHeight });
+    addEventListener('resize', () => card.resize({ w: innerWidth, h: innerHeight }));
+    /* AGLA UNDER A REAL THUMB - next11e's fix, unchanged: one listener on the ROOT, the
+       whole slip is the target, pointerup plus click as a fallback, and dismiss() is
+       idempotent so both arriving cannot close two cards. */
+    const agla = (e) => {
+      if (!card) return;
+      const ph = card.state.phase;
+      if (ph !== 'landing' && ph !== 'read') return;
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('.gl-payoff .slip')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      card.dismiss();
+    };
+    root.addEventListener('pointerup', agla, true);
+    root.addEventListener('click', agla, true);
+    return card;
+  }
+
+  const complete = createComplete(document.body);
+  const runCv = document.createElement('canvas');
+  /* the chain asks the card for its phase and asks it to begin a slip; the card does not
+     exist until the first door, so this port keeps the overlay out of the DOM until then */
+  const cardPort = {
+    get state() { return card ? card.state : { phase: 'idle' }; },
+    begin(res, opts) { return openCard().begin(res, opts); },
+    dismiss() { if (card) card.dismiss(); },
+    skip() { if (card) card.skip(); }
+  };
+  const chain = createChain({
+    doors: DOORS, handover, card: cardPort, save,
+    onServe: (door, res) => {
+      openCard();
+      /* the run counts the card the moment the door serves it: a player already turning
+         away has taken it */
+      try { if (BANDRA_CARDS && BANDRA_CARDS.onServed) BANDRA_CARDS.onServed(door, res); } catch (e) {}
+    },
+    onComplete: ({ served: ids, total }) => complete.show({
+      street: STREET.name, count: ids.length, total,
+      inside: INSIDE_SQUARE,
+      outside: DOORS.filter(d => !d.playable).length,
+      next: NEXT_ARMED
+    })
+  });
+
+  BANDRA_CARDS = {
+    /* is a card UP? Phase, not the existence of a node: a slip that is in the DOM but
+       dismissed is not a card, and a control hidden for it is a control the player
+       cannot press. */
+    up() {
+      const ph = card ? card.state.phase : 'idle';
+      return ph === 'handover' || ph === 'landing' || ph === 'read';
+    },
+    /* the page closes a card when a control it must not hide needs the screen */
+    close() { if (card) card.dismiss(); },
+    served() { return chain.count(); },
+    total: DOORS.length,
+    /* the completion screen has replaced the toast; the toast's own test checks this so
+       the two never fire together */
+    doneScreen: true,
+    /* called from the world's frame loop. px, pz are the player's world position in
+       tile metres - the pair the camera follows on foot, not screen pixels and not the
+       auto's position after he steps out. */
+    frame(px, pz) {
+      /* a door does not serve a card from inside the auto: the character system's own
+         mode is the truth */
+      const mode = window.__foot && window.__foot.state && window.__foot.state.mode;
+      if (mode && mode !== 'ON_FOOT') return null;
+      /* and nothing is served behind the run card. The card is proximity, not a tap, so
+         a player standing at a door when the clock ran out would otherwise be handed the
+         next card through a screen he cannot see past. */
+      if (window.__runEndUp && window.__runEndUp()) return null;
+      return chain.frame(px, pz);
+    },
+    get chain() { return chain; },
+    get card() { return card; },
+    /* the album is the save; the atlas reads it and nothing else */
+    get save() { return save; },
+    /* the way back to the page: the sentence on the completion screen opens it, and only
+       when a page exists to open */
+    setAlbumDoor(open) { complete.onOpenStreet = open ? () => open(STREET.id) : null; },
+    coldStamp() { if (card && card.stampCold) card.stampCold(); },
+    onServed: null
+  };
+  complete.onShare = () => renderRunCard(runCv, {
+    cards: chain.collectedCards(), street: STREET.name, total: DOORS.length,
+    url: SITE_URL
+  }).png;
+  /* THE WATCHDOG. A card that is created and never fades in is the worst failure this
+     build has: intermittent, and it looks like a design choice. skip() already forces
+     the read state - transform, opacity 1, the read class, a redraw - so the watchdog
+     can only make a stuck card appear and cannot disturb a working one. It fires on a
+     card whose own clock has stopped, not on one that is merely slow: state.t frozen
+     for 1.5 s, sampled every 250 ms. Fourth time tonight a control has depended on an
+     animation loop reaching a usable state; this is the guard against the class. */
+  let wdT = -1, wdAt = 0;
+  setInterval(() => {
+    if (!card) return;
+    const ph = card.state.phase, t = card.state.t || 0;
+    if (ph !== 'handover' && ph !== 'landing'){ wdT = -1; return; }
+    const now = performance.now();
+    if (wdT < 0 || Math.abs(t - wdT) > 0.01){ wdT = t; wdAt = now; return; }
+    if (now - wdAt > 1500){ wdT = -1; try { card.skip(); } catch (e) {} }
+  }, 250);
+  /* the handle the page, the atlas and the run all read. It was assigned at the end of
+     the two-door block this port replaced, and that line went with it: the card layer
+     armed and nothing could see it. */
+  window.__cards = BANDRA_CARDS;
+  console.log('[cards] armed: ' + DOORS.length + ' doors, ' + STREET.name);
+} catch (e) { console.warn('[cards] off tonight:', e); BANDRA_CARDS = null; }
+
+/* ==========================================================================
+   THE ATLAS - the album as paper he can open.
+   Later-apply: it rides on top of the seven doors and the completion screen and changes
+   neither. If this block throws, everything above still runs.
+   ========================================================================== */
+try {
+  const NUM_WORD = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+    'eight', 'nine', 'ten'][n] || String(n);
+  const [{ CARD_DOORS: ATLAS_DOORS, STREETS: ATLAS_STREETS }, { createAtlas }, { COLLECTION }] = await Promise.all([
+    import('./collect/doors-linking.js'),
+    import('./collect/atlasview.js'),
+    import('./collect/data.js')
+  ]);
+  /* THE COUNT A LOCKED STREET SHOWS IS THE DATASET'S. doors-linking carried three typed
+     counts (3, 7, 5) and the collection this build ships says 7, 11, 5 - two of three
+     wrong, with no record of which card ids were excluded, so neither could be
+     reproduced. Keyed by name: the two files do not share ids for Swami Vivekanand Road
+     ('sv-road' there, 'swami-vivekanand-road' here). */
+  const PLACES = {};
+  for (const s of (COLLECTION.streets || [])) PLACES[s.street] = s.card_count;
+  BANDRA_ATLAS = createAtlas(document.body, {
+    /* THE OPEN STREET COUNTS THE DOORS IT ARMS; A LOCKED STREET COUNTS THE DATASET'S
+       PLACES, so it can never pad today's denominator and never has to be typed. A
+       street is locked when this build arms no doors on it. */
+    streets: ATLAS_STREETS.map(s => ({
+      id: s.id, name: s.name,
+      locked: !s.doors,
+      places: PLACES[s.name] || 0
+    })),
+    doors: ATLAS_DOORS,
+    save: window.__cards ? window.__cards.save : null,
+    notes: {
+      /* the distance was typed - "600 m end to end" - and nothing in this build
+         measures it: the five armed doors span 8.8 m to 111.1 m from the spawn. Dropped
+         rather than replaced with another number nobody measured. */
+      'linking-road': NUM_WORD(ATLAS_DOORS.length) + ' places to find.',
+      'sv-road': 'Sit-down places, 70 m to 104 m up the road.'
+    },
+    url: SITE_URL
+  });
+  /* the tab: a page corner in the top-right row, beside sound and reset - the row that
+     already holds them, not #topright's first div (the perf readout clears its children) */
+  const ATLAS_ROW = document.querySelector('#snd') && document.querySelector('#snd').parentElement;
+  BANDRA_ATLAS.mountTab(ATLAS_ROW);
+  if (window.__cards && window.__cards.setAlbumDoor) {
+    window.__cards.setAlbumDoor((streetId) => BANDRA_ATLAS.openStreet(streetId));
+  }
+  window.__atlas = BANDRA_ATLAS;
+  console.log('[atlas] ready: ' + BANDRA_ATLAS.rows.length + ' streets');
+} catch (e) { console.warn('[atlas] off tonight:', e); BANDRA_ATLAS = null; }
+
+/* ==========================================================================
+   THE RUN - one clock, one album.
+   Three minutes of real time, started by the first card he takes rather than a button.
+   The album is permanent; the run is what he replays. The denominator is the doors this
+   build arms, never a number typed here.
+   ========================================================================== */
+try {
+  const [{ CARD_DOORS: RUN_DOORS, STREETS: RUN_STREETS }, { createRun }, { createRunHud }, { createRunEnd }] = await Promise.all([
+    import('./collect/doors-linking.js'),
+    import('./game/run.js'),
+    import('./game/runhud.js'),
+    import('./game/runendview.js')
+  ]);
+  const RUN_SAVE = window.__cards ? window.__cards.save : null;
+  /* A STREET WITH NO DOORS IS NOT A PLACE HE CAN MISS. The cover refuses the promise
+     with NOT YET; the run card used to make it anyway ("3 places still out there" on a
+     road with none), which is a promise this build cannot keep. `doors` is what this
+     build arms, so a street without one is marked, not counted. */
+  const STREETS = RUN_STREETS.map(s => s.id === 'linking-road'
+    ? { name: s.name, doors: RUN_DOORS }
+    : { name: s.name, locked: true });
+  /* THE DENOMINATOR IS WHAT THIS BUILD ARMS. Not the dataset, not the next build. A
+     count that includes cards he cannot reach is a lie he works out inside three
+     minutes, and it makes every other number suspect. */
+  const TOTAL_PLACES = RUN_DOORS.length;
+  const RUN_MINUTES = 3;
+  const seen = id => (RUN_SAVE && RUN_SAVE.state.seen[id]) || 0;
+  const when = id => {
+    const rec = RUN_SAVE && RUN_SAVE.state.collectedAs && RUN_SAVE.state.collectedAs[id];
+    if (!rec || !rec.at) return '';
+    const d = new Date(rec.at);
+    return String(d.getDate()).padStart(2, '0') + ' ' + ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()];
+  };
+  const inAlbum = () => RUN_DOORS.filter(d => seen(d.id) > 0).length;
+  /* the nearest place still out there, in the player's own metres, with its dish: the
+     strip says what he is about to collect, not only where to walk */
+  function nextPlace() {
+    const p = window.__foot && window.__foot.game && window.__foot.game.player;
+    if (!p) return null;
+    let best = null;
+    for (const d of RUN_DOORS) {
+      if (seen(d.id) > 0) continue;
+      const m = Math.hypot(p.x - d.stand[0], p.z - d.stand[1]);
+      if (!best || m < best.m) best = { name: d.name, dish: d.dish, m };
+    }
+    return best;
+  }
+
+  const hud = createRunHud(document.body);
+  const endView = createRunEnd(document.body, { onAnother: () => startRun() });
+  /* the card layer asks this before it serves: no card behind the run card */
+  window.__runEndUp = () => endView.visible;
+  const run = createRun({
+    duration: RUN_MINUTES * 60,
+    onTick: () => hud.update(run.left, inAlbum(), TOTAL_PLACES, nextPlace()),
+    onEnd: (end) => {
+      hud.hide();
+      const got = run.state.got.map(id => {
+        const d = RUN_DOORS.find(x => x.id === id) || {};
+        return { name: d.name || '', dish: d.dish || '', street: d.street || '', on: when(id) };
+      });
+      const streets = STREETS.map(s => {
+        if (!s.doors) return { name: s.name, total: 0, left: 0, locked: true };
+        const total = s.doors.length;
+        const have = s.doors.filter(d => seen(d.id) > 0).length;
+        return { name: s.name, total, left: Math.max(0, total - have) };
+      });
+      /* the card derives the near miss from these same streets - one source, no drift.
+         The duration is the one the run actually took, not the one it was allowed. */
+      endView.show({ got, seconds: end.seconds, streets });
+    }
+  });
+  function startRun() {
+    run.start();
+    hud.show();
+    hud.update(run.left, inAlbum(), TOTAL_PLACES, nextPlace());
+  }
+  BANDRA_CARDS.onServed = (door) => {
+    if (!run.live) startRun();
+    run.add(door.id);
+    hud.update(run.left, inAlbum(), TOTAL_PLACES, nextPlace());
+  };
+  window.__run = run;
+  window.__runhud = hud;
+  window.__runstart = startRun;
+  console.log('[run] ready: ' + RUN_MINUTES + ' minutes, ' + TOTAL_PLACES + ' places');
+} catch (e) { console.warn('[run] off tonight:', e); }
+
+
+/* ==========================================================================
+   THE JOB - one foodie job in the shape of the reference game's job.
+   Walk to the counter (a live distance on a plate), hold to order (effort, and you
+   can let go and lose it), the dish is in your hand and the clock starts, carry it to
+   the table, hold to hand it over, and the bill names what you lost.
+   ========================================================================== */
+/* the frame loop below lives outside this block, so the id it needs is declared out here:
+   a const inside the try is invisible to it, and a ReferenceError in the frame loop is
+   caught by the cards' own catch, which switches the whole card layer off. */
+/* THE FIRST FARE IS A DRIVE, NOT A WALK. The drop is 251 m from Copper Chimney's stand on
+   Linking Road: a walk route of about 260 m is 163 s at 1.6 m/s and 70 s at 3.7 m/s, both
+   over the 60 s clock, so the auto is the only way to finish it. FARE1_DROP_M stays 300 as
+   the nominal; the measured distance is 251 m and they do not pretend to agree.
+   THE FIRST DROP POINT WAS IN A VOID. (465.21, 154.10) came from a breadth-first flood over
+   the walkable grid that tested reachability and never tested what was UNDER it: seventeen
+   downward rays there - the point plus eight directions at 8 m and again at 20 m - all hit
+   the bare base plane at y -0.06, with the nearest standable ground 92 m west. A drop point
+   is now checked for standing on, not only for being reachable. */
+const FARE1_DOOR = 'BDR-068';
+const FARE1_DROP_M = 300;
+const FARE1_DROP = { x: 90.9, z: -106.5 };   /* 251 m from Copper Chimney's stand, on the paved road (ray down hits y 0) */
+const isFareOne = (id) => id === FARE1_DOOR;
+let JOB_SHOP_ID = null;
+try {
+  const [{ createJob, patienceFor: dishPatience }, { createPlate }, { createBill }, { createMarker }, { createShift }, { createLost }, { CARD_DOORS: JOB_DOORS }] = await Promise.all([
+    import('./game/job.js'),
+    import('./game/plate.js'),
+    import('./game/bill.js'),
+    import('./game/marker.js'),
+    import('./game/shift.js'),
+    import('./game/lost.js'),
+    import('./collect/doors-linking.js')
+  ]);
+  /* THE JOB IS THE LONGEST WALK STILL OPEN. On a fresh album that is Bademiya, 103 m out;
+     on a reload it is whatever is still uncollected and farthest from the corner, so the
+     job never sends him to a door the chain is not going to serve. The chain's own order
+     is then reordered to put that door next - the card is what says the dish is in his
+     hand, so the card has to be the one at the shop he ordered from. */
+  /* ONE SPAWN, ONE SOURCE. This was a second hardcoded corner (202.32, 134.78) - the old
+     one - while the player actually spawns at SPAWN_FIX. That is why the chain named the
+     door 38 m away and the plate named one 304 m away: two numbers, two sources, and the
+     job read the stale one. The job's door, the drop direction and the log all measure
+     from the same point the player is put on. */
+  const SPAWN = { x: SPAWN_FIX.x, z: SPAWN_FIX.z };
+  window.__doors = JOB_DOORS;      /* the frame loop cannot see this const: the same scope trap */
+  const open = JOB_DOORS.filter(d => (BANDRA_CARDS.chain.served || []).indexOf(d.id) < 0);
+  /* THE FIRST JOB IS THE NEAREST DOOR, NOT THE FARTHEST. The first version sent him 106 m
+     to Bademiya, which is 70 s of walking before anything happens in the game, and the
+     shop's own board does not read past 10-15 m, so the walk taught him nothing. Nearest
+     first: the first pickup is a nine-metre walk and the marker hands him over to the sign
+     at the distance the sign actually works. */
+  /* THE COUNTER'S OWN LINE, one per shop, in the voice of the man behind it. Read in order
+     they sort the street without describing it: two counters ask what you want, one stall
+     tells you to talk faster, one restaurant quotes half an hour and means it, one says sir
+     and offers you a chair. */
+  const ORDER_LINE = {
+    'BDR-067': 'Kitna teekha? Kam ya zyada?',      /* Guru Kripa Pani Puri */
+    'BDR-094': 'Raan ka? Aadha ghanta.',           /* Persian Darbar */
+    'BDR-098': 'Baida? Bol kitne.',                /* Bademiya */
+    'BDR-068': 'Sir, ready. Table\'s up the road - auto lagega.',/* Copper Chimney */
+    'BDR-055': 'Cup ya cone?'                      /* Dessertaria */
+  };
+  /* the ice cream does not go cold, it melts */
+  const DISH_VERB = { 'BDR-055': 'melted' };
+  /* ONE POINT PER DOOR, AND IT IS THE FASCIA. The plate measured to the stand and the chain
+     served at the fascia, and for Bora Bora those are 5.64 m apart - so the pin sat 0.36 m
+     inside the serve radius and a player walking to the shop's own door, one metre past the
+     pin, held a full ring and nothing happened. The job, the plate, the marker and the chain
+     now all measure the same point. */
+  /* THE POINT HE STOPS ON, NOT THE POINT THE BOARD HANGS ON. doorPoint handed out the
+     fascia, so the job's 7 m band and the chain's serve radius were both measured to a
+     wall 4.27 to 5.64 m behind the pavement he stops on - the plate settled at 4 M and the
+     card could fire while he was still rolling. The stand is the anchor now; the fascia
+     stays the geometry anchor for the board and the awning, which is what it is for. */
+  const doorPoint = (d) => (d.stand && d.stand.length === 2 ? d.stand : (d.fascia || d.stand));
+  const shopSpec = (d) => ({ name: d.name, dish: d.dish, street: d.street, x: doorPoint(d)[0], z: doorPoint(d)[1],
+                             fare: d.fare || 12, orderLine: ORDER_LINE[d.id] || '',
+                             verb: DISH_VERB[d.id] || 'cold' });
+  /* THE HOT BOX. Five fares buy it, it lives in the save so it survives a reload, and it
+     doubles the limit on hot food only: a hot box keeps things hot, it does not stop a
+     kulfi melting, so Dessertaria keeps its minute and stays the job where the box does
+     not save you. */
+  const LIMIT = 60, LIMIT_BOX = 120;
+  /* A SHIFT IS FIVE FARES, and it is not the same number as the street's doors. When the
+     armed set grew from five to seventeen, the shift-done panel stopped ever appearing -
+     it fired only when every door on the street had been served - so the payoff, the hot
+     box and KEEP DELIVERING became unreachable. The shift is the unit of play; the street
+     is the unit of collection. */
+  const SHIFT_LEN = 5;
+  const S = () => BANDRA_CARDS.save.state;
+  const hasBox = () => !!S().hotbox;
+  /* the per-dish table lives in job.js now: a 30 s pani puri is not a 60 s biryani */
+  /* patienceFor IS A MODULE FUNCTION, NOT A METHOD ON THE JOB. It is exported by job.js and
+     createJob() returns an object with state, tick, onCard, take, handOver, cardMayServe,
+     target, setCustomer, carryMetres, setPatience, retarget, holding, plate, loss and bill -
+     and nothing called patienceFor. Both earlier versions of this line were wrong for that
+     reason: 12aa read it off window.__job (undefined at the time) and 12ac read it off the
+     job object (no such method). The per-dish table is imported at the top of this block
+     and wrapped here only to supply the hot box. publish.sh now instantiates createJob()
+     in node and refuses a build whose index.html calls a method the job does not have. */
+  const patienceFor = (id) => dishPatience(id, 0, hasBox());
+  /* NOT state.fares. That name is the SAVE'S WALLET - a number that only goes up, and the
+     loader coerces anything that is not a number back to 0, so writing the shift ledger
+     there would have wiped his money on the next reload. The ledger is state.shift. */
+  const ledger = () => { const st = S(); if (!Array.isArray(st.shift)) st.shift = []; return st.shift; };
+  /* the frame loop lives outside this block and cannot see a const declared here - the same
+     scope trap that killed the card layer and the marker. It gets a window handle. */
+  window.__ledger = ledger;
+  /* THE JOB TAKES ITS DOOR FROM THE CHAIN'S OWN RULE - nearest unserved by fascia distance -
+     so there is one source of truth. The stand distance and the fascia distance disagree by
+     metres on the shared clusters, and the chain serves the fascia. */
+  /* THE FIRST FARE IS THE NEAREST ARMED DOOR, NOT A HARDCODED ONE. FARE1_DOOR pinned the
+     first pickup to Copper Chimney, so the first thing the game asked for was a 300 m drive
+     past two armed doors - GOH JIA TING and Bora Bora, both inside 45 m - while the code's
+     own comment said the first pickup was a nine-metre walk. The short-circuit is gone: the
+     chain's own nearest-by-fascia rule picks it, and it is the same rule every later fare
+     uses, so there is one rule and no exception. */
+  const JOB_SHOP = (open.length ? open : JOB_DOORS).slice().sort((a, b) =>
+      BANDRA_CARDS.chain.faceDist(a, SPAWN.x, SPAWN.z) -
+      BANDRA_CARDS.chain.faceDist(b, SPAWN.x, SPAWN.z))[0];
+  /* THE FIRST FRAME FACES THE FIRST FARE. heading 0.0 pointed the camera at the one dead
+     quadrant of the spawn - an empty apron with shutters both sides - while the other three
+     headings had a crowd, a lit shopfront and a queue. The heading is now derived from the
+     door the chain just picked, so it cannot go stale when the armed set or the spawn moves. */
+  { const pl0 = window.__foot.game.player;
+    const dx = JOB_SHOP.stand[0] - pl0.x, dz = JOB_SHOP.stand[1] - pl0.z;
+    /* forward is (sin h, -cos h) - the same convention the spawn uses at line 557 - so the
+       heading that looks at the door is atan2(dx, -dz). Setting the camera's yaw was not
+       enough: the chase rig re-derives it from the body's heading every frame and put it
+       straight back to 0. */
+    const h0 = Math.atan2(dx, -dz);
+    /* DEFERRED, because this block can run BEFORE the boot places the player: the spawn
+       code sets player.heading and cam.yaw from SPAWN_FIX.heading, and when the job block
+       wins that race it writes the heading and then the spawn writes 0 straight back over
+       it. Measured: yaw stayed at the boot value -0.1 and the shop projected to x -1825.
+       Two frames of deferral puts this after the spawn, and yaw is not recomputed per
+       frame (setting it to 1.0 by hand sticks), so one write is enough. */
+    /* NO TIMER. The heading is published here and applied by the frame loop on its first
+       tick - and the frame loop only runs once the world is up, which is the ordering the
+       deferral was guessing at. A retry on a timer would be a timing assumption, and a
+       timing assumption is what the clamped step already cost us tonight. */
+    window.__faceHeading = h0; }
+  BANDRA_CARDS.chain.setNext(JOB_SHOP.id);
+  JOB_SHOP_ID = JOB_SHOP.id;
+  BANDRA_CARDS.chain.blockDoor(JOB_SHOP_ID);   /* it serves when the order is placed, not on arrival */
+  /* THE DROP IS NOT THE CORNER HE STARTED ON. It was, and that made every job a there and
+     back up the same street: he walked out to Bademiya and then retraced his own steps.
+     The drop is now 112 m on past the shop, round the bend, 73 m off the line he walked -
+     pavement, and a denser street than the corner he started on (9 of 24 samples inside a
+     building at 20 m, against 6 at the spawn and 8 at the shop). The straight route from
+     the counter clips 3 of 112 steps inside a wall, so he walks round one corner, which is
+     what a delivery is. Same distance range as before, so the clock still bites: 112 m at a
+     walk (1.6 m/s) is 70 s against a 60 s patience, so the dish goes cold on the player who
+     walks and survives the one who runs (30 s). */
+  /* THE DROP IS SIZED TO THE CLOCK, NOT TO A MAP COORDINATE. The carry was a fixed point
+     192 m from Guru Kripa, and at the measured walk of 1.3-1.6 m/s that is two minutes
+     against a one-minute limit - a timer that cannot be met unless he runs the whole way.
+     The drop is now placed on pavement at 70 per cent of what the limit can be walked:
+     60 s x 1.6 m/s x 0.7 = 67 m. The hot box doubles the limit and leaves the carry alone,
+     which is exactly what an upgrade should do. */
+  const WALK_MPS = 1.6;
+  function dropFor(shop, patience) {
+    const want = Math.max(40, Math.round(patience * WALK_MPS * 0.7));
+    const w = window.__foot.game.world;
+    const SPAWN_DIR = { x: SPAWN.x - shop.x, z: SPAWN.z - shop.z };
+    const L = Math.hypot(SPAWN_DIR.x, SPAWN_DIR.z) || 1;
+    const ux = SPAWN_DIR.x / L, uz = SPAWN_DIR.z / L;
+    let best = null;
+    for (let a = -80; a <= 80; a += 10) {           /* around the way he came, never back at it */
+      const r = a * Math.PI / 180;
+      const dx = ux * Math.cos(r) - uz * Math.sin(r), dz = ux * Math.sin(r) + uz * Math.cos(r);
+      for (let d = want - 8; d <= want + 8; d += 2) {
+        const x = shop.x + dx * d, z = shop.z + dz * d;
+        if (w.pavementAt(x, z) === null) continue;
+        if (w.solid(x, z, 0.5)) continue;
+        const err = Math.abs(d - want);
+        if (!best || err < best.err) best = { x: x, z: z, err: err, d: d };
+      }
+    }
+    return best ? { x: Math.round(best.x * 10) / 10, z: Math.round(best.z * 10) / 10, d: best.d } : null;
+  }
+  let JOB_CUSTOMER = { x: 71.4, z: -18.3 };
+  const job = createJob({
+    shop: shopSpec(JOB_SHOP),
+    customer: JOB_CUSTOMER,
+    patience: 60,               /* baida roti, fried: a minute out of the pan */
+    fare: JOB_SHOP.fare || 12
+  });
+  /* THE JOB OWNS THE CLOCK NOW. index used to push a patience in from a carry of ZERO while the
+     job recomputed it from the real carry when the drop was set, so the plate counted down from
+     85 s and the bill printed limit 60 for the same fare. index no longer computes patience at
+     all: it hands the job the one thing index knows and the job does not - whether he has the hot
+     box - and the job's applyPatience() is the only place a limit is ever calculated. */
+  try { job.setBox(hasBox()); } catch (e) { console.warn('[job] setBox:', e && e.message); }
+  { const dp = isFareOne(JOB_SHOP.id) ? FARE1_DROP
+      : dropFor({ x: JOB_SHOP.stand[0], z: JOB_SHOP.stand[1] }, patienceFor(JOB_SHOP.id));
+    JOB_CUSTOMER = dp; job.setCustomer(dp); }
+  /* the fare gate the Get out button reads, bound to this job's own state */
+  fareLive = function(){
+    try {
+      const ph = job && job.state ? job.state.phase : '';
+      return ph === 'toShop' || ph === 'ordering' || ph === 'carrying' || ph === 'handing';
+    } catch (e) { return false; }
+  };
+  const plate = createPlate(document.body);
+  /* WHAT THE PLATE PRINTS WHEN THE LINE IS BLOCKED, NOW. The paragraph that used to sit here
+     described a wrapper that replaced the distance with THE DISTANCE TO THE CORNER and the words
+     AROUND THE CORNER. That wrapper is deleted and the paragraph outlived it, describing a
+     mechanism that exists in none of the three places it named. The current design is one line
+     further down and it is job.js's: plate() returns dist: routedMetres or null, and dir from the
+     route's own turn word or BLOCKED or UNMEASURED. plate.js prints nothing at all for a null -
+     `(p.dist == null) ? '' : ...` - so a blocked or unjudged leg shows no number rather than a
+     wrong one, and the wrapper that printed 12 M on a 247 m leg is gone with its premise. */
+  /* THE PLATE COUNTS TO THE STAND, NOT TO THE WALL. The job, the chain's serve radius and the
+     pin all measure from the FASCIA, which is right - they have to agree. But the player stops
+     on the pavement, a shopfront's depth short of it, so the number used to settle at 4 M on
+     Copper Chimney and the same on every door. This subtracts that door's own shopfront_m from
+     the DISPLAYED distance only, so the plate reaches 0 exactly where he stops and no trigger
+     moves. Safe for all 17 doors today: the largest shopfront is Bora Bora's 5.64 m against a
+     7.0 m stop radius, so every plate reaches 0 inside the band with 1.36 m to spare. RE-CHECK
+     THAT if a stand ever moves farther from its fascia than the band, because that is the one
+     condition under which this number becomes a lie. */
+  /* THE SUBTRACTION IS GONE WITH THE FASCIA. While doorPoint handed the job the fascia,
+     the plate subtracted that door's shopfront_m so the number reached 0 where he stops.
+     Now the job measures to the stand, so subtracting again would show 0 M five metres out
+     - the same "0 M beside a plate that says 15 m" defect in a new place. One measurement,
+     printed as it is. */
+  /* the minimap mounts with the plate: it reads the job's own target each frame, so it and
+     the plate cannot name different destinations. */
+  try { window.__minimap = createMinimap(document.body); } catch (e) { console.warn('[minimap] off:', e && e.message); }
+  const marker = createMarker(document.body);
+  /* THE SPEED DIAL REPLACES THE TEXT READOUT, WHICH IS DELETED RATHER THAN MOVED. Two speed
+     instruments is the same defect as two marking meshes: whichever one is stale is the one
+     the player believes. The dial reads the world's own car speed on rAF, so it cannot go
+     stale, and it anchors itself under the disc. */
+  /* THE SHIFT LOOP'S MOUNT. One file, no imports: it replaces phase2-mount.js, whose three
+     imports never existed in this tree. Mounted here, after the job, the chain and the marker
+     are all live, because it calls replan -> retarget -> setCustomer -> setPatience against
+     them and every one of those has to exist first. It polls for __doors itself, so this does
+     not race the door layer. */
+  try {
+    const { mountPhase2 } = await import('./game/phase2.js');
+    window.__phase2 = mountPhase2({});
+    console.log('[phase2] mounted ' + (window.__phase2 ? 'ok' : 'null'));
+  } catch (e) {
+    /* LOUD, NOT QUIET. A swallowed import is the failure shape this build has produced four
+       times tonight: the feature silently does not exist and nothing goes looking for it. */
+    window.__phase2Error = String(e && e.message || e);
+    console.error('[phase2] OFF:', e && e.message);
+  }
+  try {
+    const { createSpeedRing } = await import('./game/speedring.js');
+    window.__speedring = createSpeedRing(document.body, {});
+    const oldSpeed = document.getElementById('speed');
+    if (oldSpeed) oldSpeed.remove();
+  } catch (e) {
+    window.__speedringError = String(e && e.message || e);
+    console.error('[speedring] OFF:', e && e.message);
+  }
+  /* the scene, for any module that needs to hang something on it without being handed it */
+  try { window.__scene = world.scene; } catch (_) {}
+  window.__marker = marker;
+  const bill = createBill(document.body, {
+    /* NEXT JOB starts the next job where he is standing. A reload walked him back to the
+       corner and reloaded the street to hand him a job he had not moved for. */
+    onNext: () => {
+      const done = (BANDRA_CARDS.chain.served || []);
+      /* NOT THE DOORWAY HE JUST LEFT. Serving a door and then being sent to the shop next
+         door - the two on the shared stand are 4 m apart - is the same interaction twice
+         with a different name on the wall. Anything within 15 m of the door just served is
+         out of the pool, so the next fare is a different part of the street; and the pool
+         is ordered from WHERE HE STANDS when the bill closes, not from spawn, so a long
+         carry is followed by a short one. */
+      const lastDoor = JOB_DOORS.find(d => d.id === JOB_SHOP_ID) || null;
+      const nearLast = (d) => lastDoor &&
+        Math.hypot(d.stand[0] - lastDoor.stand[0], d.stand[1] - lastDoor.stand[1]) < 15;
+      const left = JOB_DOORS.filter(d => done.indexOf(d.id) < 0);
+      /* THE FIFTH FARE IS THE END OF THE SHIFT. There is no next door, so the payoff is the
+         shift-done panel - and its total is the ledger, not a printed number. */
+      /* a lost fare is on the ledger but is not a fare served */
+      if (ledger().filter(e => e && !e.lost).length >= SHIFT_LEN || !left.length) { shift.show({ fares: ledger() }); return; }
+      const away = left.filter(d => !nearLast(d));
+      const pool = (away.length ? away : left).length ? (away.length ? away : left) : JOB_DOORS;
+      /* short hops: the next door is the nearest uncollected one from where he is standing */
+      const px0 = window.__foot.game.player.x, pz0 = window.__foot.game.player.z;
+      const next = pool.slice().sort((a, b) =>
+        BANDRA_CARDS.chain.faceDist(a, px0, pz0) -
+        BANDRA_CARDS.chain.faceDist(b, px0, pz0))[0];
+      JOB_SHOP_ID = next.id;
+      BANDRA_CARDS.chain.setNext(next.id);
+      BANDRA_CARDS.chain.blockDoor(next.id);
+      job.retarget(shopSpec(next));
+      { const dp = isFareOne(next.id) ? FARE1_DROP
+          : dropFor({ x: next.stand[0], z: next.stand[1] }, patienceFor(next.id));
+        JOB_CUSTOMER = dp; job.setCustomer(dp); }
+      window.__plate.show(job.plate());
+    },
+    onFree: () => {}
+  });
+  /* one thumb does the holding: the same press that walks him also fills the ring when
+     he is standing at the counter or at the table */
+  addEventListener('pointerdown', () => { job.holding = true; }, { passive: true });
+  addEventListener('pointerup', () => { job.holding = false; }, { passive: true });
+  addEventListener('pointercancel', () => { job.holding = false; }, { passive: true });
+  /* the card is the collection, not the job: it fires when the order is placed, so the
+     dish is in his hand before its clock starts */
+  BANDRA_CARDS.onServed = () => { job.onCard(); };
+  const shift = createShift(document.body, {
+    onKeep: () => {
+      /* the box is bought: it goes in the save, the limit doubles, the chain reopens from
+         where he stands, and the next shift starts at the nearest door */
+      const st = S(); st.hotbox = true; st.shift = []; BANDRA_CARDS.save.write();
+      /* the box is the job's fact too: it is the one input to patience index still owns */
+      try { job.setBox(true); } catch (e) { console.warn('[job] setBox:', e && e.message); }
+      const pl = window.__foot.game.player;
+      BANDRA_CARDS.chain.reopen({ x: pl.x, z: pl.z });
+      const next = JOB_DOORS.slice().sort((a, b) =>
+        Math.hypot(a.stand[0] - pl.x, a.stand[1] - pl.z) - Math.hypot(b.stand[0] - pl.x, b.stand[1] - pl.z))[0];
+      JOB_SHOP_ID = next.id;
+      BANDRA_CARDS.chain.setNext(next.id);
+      BANDRA_CARDS.chain.blockDoor(next.id);
+      job.retarget(shopSpec(next));
+      { const dp = isFareOne(next.id) ? FARE1_DROP
+          : dropFor({ x: next.stand[0], z: next.stand[1] }, patienceFor(next.id));
+        JOB_CUSTOMER = dp; job.setCustomer(dp); }
+      window.__plate.show(job.plate());
+    },
+    onFree: () => {}
+  });
+  window.__shift = shift;
+  /* THE LOST FARE. The first screen in this build that can appear while a job is live, so
+     it hangs off a phase of its own rather than off the bill. TRY IT AGAIN re-arms the same
+     shop; NEXT FARE moves on, and a lost fare does not count as served - the district stays
+     one short, and the clock ran through the attempt. */
+  const lost = createLost(document.body, {
+    onRetry: () => { window.__lostShown = false; job.retarget(shopSpec(JOB_SHOP));
+      /* THE RETRY NEEDS A DROP AS WELL AS A SHOP. retarget() alone left customer null, and
+         a fare with no drop is honest now but unplayable - the plate says THIS FARE HAS NO
+         DROP and there is nowhere to hand over. setCustomer is called unconditionally: job.js
+         takes the null and refuses the fare itself rather than this file guessing. */
+      const dp = dropFor({ x: JOB_SHOP.stand[0], z: JOB_SHOP.stand[1] }, patienceFor(JOB_SHOP.id));
+      JOB_CUSTOMER = dp; job.setCustomer(dp);
+      window.__plate.show(job.plate()); },
+    onNext: () => { window.__lostShown = false; window.__bill.onNext && document.querySelector('.next') && (() => {})();
+      const done = (BANDRA_CARDS.chain.served || []);
+      const lastDoor = JOB_DOORS.find(d => d.id === JOB_SHOP_ID) || null;
+      const nearLast = (d) => lastDoor && Math.hypot(d.stand[0] - lastDoor.stand[0], d.stand[1] - lastDoor.stand[1]) < 15;
+      const left = JOB_DOORS.filter(d => done.indexOf(d.id) < 0 && !nearLast(d));
+      const pool = left.length ? left : JOB_DOORS;
+      const pl = window.__foot.game.player;
+      const next = pool.slice().sort((a, b) => BANDRA_CARDS.chain.faceDist(a, pl.x, pl.z) - BANDRA_CARDS.chain.faceDist(b, pl.x, pl.z))[0];
+      JOB_SHOP_ID = next.id; BANDRA_CARDS.chain.setNext(next.id); BANDRA_CARDS.chain.blockDoor(next.id);
+      job.retarget(shopSpec(next));
+      const dp = dropFor({ x: next.stand[0], z: next.stand[1] }, patienceFor(next.id));
+      JOB_CUSTOMER = dp; job.setCustomer(dp);
+      window.__plate.show(job.plate()); }
+  });
+  window.__lost = lost;
+  window.__job = job;
+  window.__jobReady = true;
+  /* WHAT THE PLATE ACTUALLY RETURNED AT THE ARM. The last four loader reports inferred this
+     value; here it is, in the console, once. */
+  try { const _p0 = job.plate(); console.log('[plate] armed at ' + performance.now().toFixed(3) +
+    ' line=' + JSON.stringify(_p0 && _p0.line) + ' dist=' + JSON.stringify(_p0 && _p0.dist)); } catch (_) {}
+  window.__plate = plate;
+  window.__bill = bill;
+  /* THE PLATE REPLACES THE HINT. "Walk to a shop. The card comes up. Tap it to collect"
+     is a tutorial for a loop we no longer have, and it sat in the same place as the
+     plate - two things at the top centre, one of them wrong. */
+  { const h = document.getElementById('hint'); if (h) h.remove(); }
+  plate.show(job.plate());
+  /* ONE LINE OF ONBOARDING, AND IT NAMES NOTHING THE PLATE ALREADY SAYS. It used to repeat the
+     shop and the distance the plate was printing two centimetres above it; the teaching line is
+     the only thing here the plate cannot say, which is what to do when you arrive. There is no #hint in the
+     document - every reference to it removes it - so the first instruction this game ever
+     gave was none. The plate carries the same words; this repeats them for twelve seconds
+     because the first second is where 12ad was abandoned. It says what to do, not which
+     control does it. */
+  {
+    /* ONE NUMBER, PRINTED TWICE. This line used to measure the stand itself while the plate
+       measured the fascia, so the same frame said 15 m and 17 M. It now reads the job's own
+       distance, through the same max(0, dist - shopfront_m) the plate uses. */
+    /* ONE NUMBER, AND IT IS THE PLATE'S. Reading job.state.dist here gave 0 M because the line is
+       built before the first tick has run; job.plate() is the same call the plate renders from, so
+       the two can never disagree, whatever order they are created in. */
+    /* AND IT WAS STILL A ONE-SHOT. job.plate() fixed WHICH number, not WHEN it is read: the div's
+       text was written once, in the same expression that created it, before the first world tick,
+       so on 12an the line read "0 M" for its whole twelve seconds while the plate beside it read
+       15 m. Same defect as the one 12am was meant to fix, one layer down. The line now repaints
+       from the plate's own value every 200 ms until it is removed, and it applies the same
+       max(0, dist - shopfront_m) the plate applies, so the two cannot disagree in any frame. */
+    /* THE TOAST NEVER CARRIES A DESTINATION. It had two states and only one was ever a problem:
+       a teaching line, and a "DRIVE TO <shop> - N M" line that duplicated the plate standing two
+       centimetres above it at full width. The destination state is gone - the plate IS the
+       destination and it is readable now - and the teaching line stays, once, for twelve
+       seconds, saying the one thing the plate cannot: what to do when you get there. The
+       repaint interval, the shopfront subtraction and the zero-is-not-a-distance guard all went
+       with it: a line that never changes cannot go stale, and both of this toast's hardest bugs
+       were about it trying to agree with a number. */
+    const ONBOARD_LINE = 'Drive to a shop. The card comes up. Tap to collect.';
+    const d = document.createElement('div');
+    d.id = 'onboard';
+    const onboardPaint = function(){ d.textContent = ONBOARD_LINE; };
+    onboardPaint();
+    /* RIGHT-ALIGNED UNDER THE PLATE, NOT CENTRED. Centred at 412 wide it measured left 125, top 124,
+       250 x 50, and the minimap canvas is left 18, top 129, 168 x 168 - right edge x 186 - so the
+       box cut the ring's top-right arc, the corner the north badge stands in, by 42 x 26 px. It
+       cleared the plate by 3 px and landed on the thing underneath it. At right 10 and max-width
+       200 the left edge is 202, sixteen clear of 186. */
+    d.style.cssText = 'position:fixed;right:10px;left:auto;top:calc(124px + env(safe-area-inset-top));z-index:9;max-width:200px;' +
+      'background:rgba(10,12,12,.82);color:#f4efe2;border-radius:9px;padding:8px 12px;' +
+      'font:700 13px/1.3 system-ui,sans-serif;pointer-events:none;letter-spacing:.02em';
+    document.body.appendChild(d);
+    /* TWELVE SECONDS ON SCREEN, NOT TWELVE SECONDS FROM CREATION. Measured on 56 with a
+       MutationObserver: the div is added at 3,459 ms while #boot still covers the screen and
+       removed at 15,886 ms - a 12,427 ms lifetime of which the player could read 10,151. A hint
+       timed from creation loses a quarter of its life to a loader he is already staring at, and
+       on a slow connection it lost more. The clock starts when the boot overlay goes. */
+    const hideToast = () => setTimeout(() => { if (d.parentNode) d.remove(); }, 12000);
+    if (document.getElementById('boot')) {
+      const mo = new MutationObserver(() => {
+        if (!document.getElementById('boot')) { mo.disconnect(); hideToast(); }
+      });
+      mo.observe(document.body, { childList: true });
+    } else { hideToast(); }
+  }
+  console.log('[job] armed: ' + JOB_SHOP.name + ', ' + JOB_SHOP.dish + ', ' + Math.round(Math.hypot(JOB_SHOP.stand[0] - SPAWN.x, JOB_SHOP.stand[1] - SPAWN.z)) + ' m out, chain next ' + (BANDRA_CARDS.chain.next && BANDRA_CARDS.chain.next.id));
+} catch (e) {
+  /* A DEAD JOB LAYER MUST NOT LOOK LIKE A HEALTHY BUILD. On 12aa this catch printed one
+     warn line and everything else on the page still worked, so a link went out to a game
+     with nothing to do in it. Every failure now leaves window.__jobError for the build
+     check, and a TypeError - which is a code bug, not missing data - is re-thrown on the
+     next tick so it lands as a red uncaught error instead of a grey warning. */
+  window.__jobError = { message: e && e.message, stack: e && e.stack, at: Date.now() };
+  console.error('[job] DEAD:', e && e.message);
+  if (e instanceof TypeError) setTimeout(function(){ throw e; }, 0);
+}
+
+/* the one line in the frame loop: */
+// try { BANDRA_CARDS && BANDRA_CARDS.frame(window.__foot.game.player.x, window.__foot.game.player.z, dt); } catch (e) { BANDRA_CARDS = null; }
+function frame(now){
+  // a dead context stops the loop here and the restore handler starts it again;
+  // rendering into a lost context is a no-op that would only spin the phone
+  /* DELIBERATE: with the context dead the loop stops before the card check, so no card
+     can be CREATED while it is dead. The card is DOM and 2D and would work, but a card
+     raised out of a frozen street is worse than no card - he reloads first. Do not
+     "fix" this into the frame path without also deciding what a card over a dead
+     canvas should look like. */
+  if (glDead) return;
+  // a harness can pause the render loop to step the sim without starving the page
+  if (window.__paused) { last = now; requestAnimationFrame(frame); return; }
+  const dt = Math.min(0.05, (now - last) / 1000) || 0.016;
+  last = now;
+  /* the button is drawn by the character system during the tick, so the hide has to come
+     after it and every frame: one writer for the label, one for the fare gate */
+  world.tick(dt);
+  if (window.__gait) { try { window.__gait.update(dt); } catch (e) { window.__gait = null; } }
+  { const a = document.getElementById('act');
+    if (a && fareLive() && foot && foot.game && foot.game.state === 'DRIVING'){ a.style.display = 'none'; } }
+  // the world places the auto from the tile on its first tick, so the park has to land
+  // after that: one park, on the first frame, not before the loop starts
+  if (!parkedOnce){ parkedOnce = true; parkAuto(); }
+  // markers fade between 45 and 60 m and are switched off outside that, with no
+  // allocation per frame
+  for (let i = 0; i < DOOR_MARKS.length; i++){
+    const m = DOOR_MARKS[i];
+    const px = window.__foot ? window.__foot.game.player.x : 1e9;
+    const pz = window.__foot ? window.__foot.game.player.z : 1e9;
+    const d = Math.hypot(px - m.x, pz - m.z);
+    const on = d < 60;
+    if (m.disc.visible !== on) m.disc.visible = on;
+    const k = d <= 45 ? 1 : Math.max(0, 1 - (d - 45) / 15);
+    if (on) m.mat.opacity = 0.55 * k;
+  }
+  // the restore event is not proof the context works: wait for one frame that renders
+  // into a live context, then take the overlay down. If it is still lost, it stays up.
+  /* the restore overlay comes down on a reload, not on a frame: see the handler */
+  /* the run's clock: real seconds off the build's own frame loop */
+  try { if (window.__run) window.__run.tick(dt); } catch (e) {}
+  if (crowd) crowd.update(dt);
+  // the card reads the character system's own position, in tile metres, and dt in seconds
+  try {
+    if (BANDRA_CARDS && window.__foot) {
+      const px = window.__foot.game.player.x, pz = window.__foot.game.player.z;
+      /* THE FIRST FRAME FACES THE FIRST FARE. Applied here, on the first frame after the
+         job publishes the bearing, because this loop only runs when the world is up - so
+         the spawn has already placed the player and cannot overwrite it. One shot. */
+      /* HELD FOR THE FIRST FEW SECONDS, not written once: the chase camera eases into place
+         over several frames, and a single write measured with the shop at x 1005 - just off
+         the right edge - because the camera had not settled behind the new heading yet.
+         Frame-driven, not timer-driven, so it needs no assumption about how fast the boot is. */
+      if (window.__faceHeading != null && (window.__faceHold || 0) < 180
+          && Math.hypot(px - SPAWN_FIX.x, pz - SPAWN_FIX.z) < 0.5) {   /* he has started walking: his thumb wins */
+        window.__faceHold = (window.__faceHold || 0) + 1;
+        try { const f = window.__foot.game; f.player.heading = window.__faceHeading;
+          if (f.player.sync) f.player.sync();
+          if (f.world && f.world.car) f.world.car.heading = window.__faceHeading;
+          if (f.cam) f.cam.yaw = window.__faceHeading;
+          try { window.__placeAuto && window.__placeAuto(window.__faceHeading); } catch (e) {}
+          SPAWN_FIX.heading = window.__faceHeading; } catch (e) {}
+      }
+      if (window.__job) {
+        const job = window.__job;
+        job.tick(px, pz, dt);   /* the dish clock runs on the world's own clamped step; the thumb on real time */
+        /* the which way: a pin over the target while it is on screen, an edge arrow while it
+           is not, and never both */
+        /* window.__marker, not the const: the const lives inside the job block's try and
+           the frame loop cannot see it - the same scope trap that killed the card layer
+           once tonight, so this one is named the way the loop can reach it */
+        try { window.__marker.update(window.__foot.game.cam.camera, px, pz, job.target()); } catch (e) {}
+        /* THE DOOR THE JOB SENT HIM TO IS HELD SHUT UNTIL HE ORDERS. The chain serves a
+           door on approach, so without the hold the card would arrive at the counter
+           before the dish was in his hand - the clock would start on arrival, which is
+           the one thing the reference does not do. The hold lifts on the frame the order
+           hold reaches the top, and the card fires on that frame. */
+        /* THE STOP IS THE COLLECT. take() is a PREDICATE - it reports that the player has been
+           stopped at the door for STOP_HOLD_S - and the phase only advances in onCard(), which
+           until now was reached only through the card layer's onServed. So from the seat the
+           loop stopped dead at 'ordering': measured on 12aj, stopHeld 16.3 s, stopReady() true,
+           take() true, and the phase still 'ordering' 600 ms later. A card that is never served
+           is a card that gates the whole game. Calling onCard() here is the drive-only rule the
+           owner asked for: stop at the shop and the dish is yours, no tap, no card. */
+        if (job.state.phase === 'ordering' && job.take()) { job.onCard(); BANDRA_CARDS.chain.unblockDoor(JOB_SHOP_ID); }
+        /* the chain still gets every frame: it owns the arming that stops a card firing
+           before he has walked, and gating this call on the job is what left the street
+           unarmed the first time this was wired */
+        BANDRA_CARDS.frame(px, pz, dt);
+        /* the paper in his hand carries the fact the moment it becomes true */
+        if (job.state.cold && !window.__coldStamped) {
+          window.__coldStamped = true;
+          try { if (BANDRA_CARDS && BANDRA_CARDS.coldStamp) BANDRA_CARDS.coldStamp(); } catch (e) {}
+        }
+        if (job.state.phase === 'lost' && !window.__lostShown) {
+          window.__lostShown = true;
+          /* A LOST FARE IS RECORDED AND DOES NOT COUNT AS SERVED. It goes in the ledger so
+             the shift bill can print one line naming what went over - and it is marked, so
+             the five-fare count and the total both ignore it. The penalty was the clock;
+             there is no second penalty. */
+          try { const L = window.__ledger(); const ls = job.loss();
+            if (!L.some(e => e && e.lost && e.at === job.state.startedAt && e.dish === ls.dish)) {
+              L.push({ lost: true, shop: ls.shop, dish: ls.dish, paid: 0, cold: false,
+                       spillAt: ls.fare === 0 ? (job.state.spillAt || 0) : 0, kind: ls.kind });
+              try { BANDRA_CARDS.save.write(); } catch (e) {} } } catch (e) {}
+          try { window.__plate.hide(); } catch (e) {}
+          try { window.__lost.show(job.loss()); } catch (e) {}
+        }
+        if (job.state.phase === 'handing' && job.handOver()) {
+          window.__plate.hide();
+          /* the street counter on the bill is the album's own, the same one the card prints */
+          /* the ledger the payoff sums: what he was actually paid, cold or not */
+          { const bb = job.bill(); const L = window.__ledger();
+            if (L.length < (window.__doors || []).length) { L.push({ shop: bb.shop, dish: bb.dish, paid: bb.paid, cold: bb.cold }); try { BANDRA_CARDS.save.write(); } catch (e) {} } }
+          window.__bill.show(Object.assign(job.bill(), {
+            street: 'linking road',
+            found: BANDRA_CARDS.chain.collectedCards().length,
+            total: BANDRA_CARDS.total
+          }));
+        } else if (!window.__bill.visible) {
+          window.__plate.show(job.plate());
+        }
+      } else {
+        BANDRA_CARDS.frame(px, pz, dt);
+      }
+    }
+  } catch (e) { console.warn("[cards] frame threw:", e && e.message); BANDRA_CARDS = null; }
+  // a card and the action cluster never share the screen: the slip is drawn where that
+  // cluster sits. Gated on the card's PHASE, never on whether a node exists - a slip in
+  // the DOM that is not up must not hide a control the player needs on foot.
+  {
+    let up = !!(BANDRA_CARDS && BANDRA_CARDS.up && BANDRA_CARDS.up());
+    /* THE DEADLOCK: a card raised at a door stayed up while he walked to the auto, the
+       cluster stayed hidden behind it, and Get In measured 0x0 with the prompt reading
+       "Get in". Reaching the auto now closes the card - the driving half must never be
+       gated on a receipt he has already read. */
+    {
+      const actEl = document.getElementById('act');
+      /* the PROMPT is the truth, not the button's display: with a card up the button is
+         inside a hidden cluster, so its own display reads none and testing it is how the
+         deadlock survived the first fix. The text only says "Get in" when the character
+         system's own range test passes. */
+      /* and the DISTANCE is the truth, not only the prompt: the auto parks 3.2 m from
+         door one, so closing on the prompt alone killed the card the moment it appeared.
+         At 2.2 m of the auto the errand is over and the driving takes the screen. */
+      const pl = window.__foot && window.__foot.game.player;
+      const carNear = !!(pl && world.car) && Math.hypot(pl.x - world.car.x, pl.z - world.car.z) < 2.2;
+      const wantIn = !!actEl && carNear && /get\s*in/i.test(actEl.textContent || '');
+      if (wantIn && up && BANDRA_CARDS.close){ BANDRA_CARDS.close(); up = BANDRA_CARDS.up(); }
+      if (wantIn && !up && actEl){ actEl.style.display = ''; }
+    }
+    /* the seventh card ends the street, and the build used to go quiet instead of
+       saying so. One line, once, after the last card is closed. */
+    if (!streetDone && BANDRA_CARDS && BANDRA_CARDS.served && !BANDRA_CARDS.doneScreen && BANDRA_CARDS.served() >= BANDRA_CARDS.total && !up){
+      streetDone = true;
+      const d = document.createElement('div');
+      d.id = 'streetdone';
+      /* the next street THAT HAS DOORS. There is none tonight, so the toast stops at the
+         street it just finished instead of sending him 70 m to a road with nothing on it. */
+      d.textContent = NEXT_ARMED
+        ? 'Linking Road done. ' + NEXT_ARMED.name + ' is next, ' + NEXT_ARMED.at_m + ' m on.'
+        : 'Linking Road done. Nothing else on this street tonight.';
+      d.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9;' +
+        'background:rgba(10,12,12,.78);color:#f4efe2;border-radius:9px;padding:9px 13px;' +
+        'font:700 13px/1.35 system-ui,sans-serif;pointer-events:none';
+      document.body.appendChild(d);
+    }
+    /* he is in a vehicle: "walk to a shop" is advice the driving half cannot take */
+    {
+      const h = document.getElementById('hint');
+      if (h && world.input && world.input.drive !== false) h.classList.add('hide');
+    }
+    const cluster = document.getElementById('actions');
+    if (cluster){
+      const want = up ? 'none' : '';
+      if (cluster.style.display !== want) cluster.style.display = want;
+    }
+    // sound and reset sat on top of the card's header strip: the same phase gate takes
+    // them off the screen while a card is up, and puts them back when it is closed
+    for (const id of ['snd', 'reset']){
+      const el = document.getElementById(id);
+      if (el){
+        const want = up ? 'none' : '';
+        if (el.style.display !== want) el.style.display = want;
+      }
+    }
+  }
+  // the action button is owned by mount-world-touch: it sets the display and the label
+  // from the character's own prompt, so nothing here writes that button as well.
+
+  frames++; perfFrames++; fpsAccum += dt;
+  if (fpsAccum >= 0.5){
+    fps = frames / fpsAccum;
+    frames = 0; fpsAccum = 0;
+    const info = renderer.info.render;
+    lastPerf = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles/1000).toFixed(0)}k tri · dpr ${pixelRatio}`;
+    if (fps < 42 && !tierDropped){
+      slowSeconds += 0.5;
+      if (slowSeconds > 4){ tierDropped = true; pixelRatio = 1.0; renderer.setPixelRatio(1); }
+    }
+  }
+  // every control that does nothing in the current state is not drawn at all
+  const seated = world.input.drive !== false;
+  const speedBox = document.getElementById('speed');
+  if (speedBox) speedBox.style.display = seated ? '' : 'none';
+  for (const id of ['actGas', 'actBrake']){
+    const el = document.getElementById(id);
+    if (el) el.style.display = seated ? '' : 'none';
+  }
+
+  /* world.car.speed is METRES PER SECOND, always, everywhere in this file. The x3.6 here is
+     the only conversion to km/h and this element is the only place it is displayed. Two
+     reports in one night read the raw m/s value as km/h and one of them sent the build
+     after a gearbox bug that did not exist: 12 on this element is 3.33 m/s, and the auto's
+     real ceiling of 12.2 m/s prints 44 here. If you are about to compare a number from
+     car.speed against a speed on screen, multiply by 3.6 first. */
+  speedEl.textContent = Math.round(Math.abs(world.car.speed) * 3.6);
+  requestAnimationFrame(frame);
+}
+
+// ---------- start ----------
+function resize(){
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+
+world.reset();
+parkAuto();   // reset() puts the car back at the tile's declared spawn, so the park
+              // has to run after it; a setTimeout before the reset lost the race
+camera.position.set(world.car.x - Math.sin(world.car.heading) * 8, 3.3, world.car.z + Math.cos(world.car.heading) * 8);
+requestAnimationFrame(frame);
+
+// the crowd: street-life's module, mounted if present. Its own figures replace the
+// builder's standingFigures batch, which is hidden so there are never two crowds.
+let crowd = null;
+try {
+  const mod = await import('./people.mjs');
+  if (mod && mod.mountPeople){
+    /* people.mjs replaces crowd.mjs: it owns the crowd AND the player's own figure, and
+       it hides the GLTF player's group and shadow itself so there are never two of him.
+       Its signature is different from crowd's on purpose - it wants THREE and stats. */
+    crowd = mod.mountPeople({
+      scene: world.scene, world, camera: world.camera, THREE,
+      player: window.__foot ? window.__foot.game.player : null,
+      stats: window.__stats,
+      count: Number(new URLSearchParams(location.search).get('crowd') || 120),
+      seed: 7,
+    });
+    for (const n of ['standingFigures', 'figureBillboards']){
+      const m = world.scene.getObjectByName(n);
+      if (m) m.visible = false;
+    }
+    window.__crowd = crowd;
+    console.log('[crowd] mounted, count ' + (crowd.count || 'n/a'));
+  }
+} catch (e) { console.warn('[crowd] not mounted:', e.message); }
+
+// traffic: street-life's moving vehicles, mounted after the crowd. Guarded the same way,
+// so a traffic failure leaves a still street rather than a dead build.
+let traffic = null;
+try {
+  traffic = (await import('./traffic.mjs')).mountTraffic({ THREE, scene: world.scene, camera: world.camera, world, seed: 11 });
+  window.__traffic = traffic;
+  console.log('[traffic] mounted');
+} catch (e) { console.warn('[traffic] not mounted:', e.message); }
+
+// deterministic step hook for harnesses: advance the simulation by a number of fixed
+// steps without waiting for frames. Same path the frame loop takes, no rendering.
+window.__step = (count = 1, dt = 1 / 60) => { for (let i = 0; i < count; i++) world.tick(dt); };
+
+
+// capture hook: render and read the GL buffer in the same task, so it does not matter
+// that preserveDrawingBuffer is false. Returns a PNG data URL.
+window.__capture = () => {
+  renderer.render(world.scene, world.camera);
+  /* THE CURTAIN COMES OFF WHEN THERE IS A STREET BEHIND IT, NOT WHEN THE LAST FILE ARRIVES.
+     Measured by hiding the overlay by hand: the full street is drawn at 11.0 s and the plate
+     already reads JOB 1 BORA BORA at 13 m, while __booted did not fire until 16.7 s - seven
+     and a half seconds of curtain over a playable game. This runs INSIDE the frame loop, after
+     the draw, so a frame that lifts it has already put pixels on the canvas; and it waits for
+     the plate's line, so the player is never shown a street with nothing to do on it. Traffic
+     arriving later is normal - a black screen with a HUD is not. */
+  /* THE CURTAIN IS ON THE RENDER, NOT ON THE PLATE. Measured on 12ap24: first drawn street
+     frame at 6.18 s median, curtain at 12.85 s - and the difference is the plate, which arms
+     about 2.8 s after the street is finished. A street with its HUD still to come is a game
+     finishing its load; a finished street behind a curtain is the game lying about how fast
+     it is. Three rendered frames is the guard: the world is in the scene before this loop
+     starts, so by the third frame there is something to look at. */
+  if (!window.__booted && (++window.__framesDrawn) > 3){
+    try { takeDownBoot(); } catch (_) {}
+  }
+  return renderer.domElement.toDataURL('image/png');
+};
+
+function goLandscape(){
+  // fire and forget: a fullscreen or orientation request that never settles must not
+  // block the page. Awaiting these is what leaves a canvas unsized and __world unset.
+  try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({navigationUI:'hide'}); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  /* NO ORIENTATION LOCK. It is called goLandscape for historical reasons; what it does now
+     is ask for fullscreen and set the layout class. Which way round the phone is held is
+     the player's decision, and the build lays out for both. */
+  document.body.classList.toggle('portrait', window.innerHeight > window.innerWidth);
+}
+// the overlay follows matchMedia, not the viewport inside orientationchange: the event
+// fires before the viewport updates, so the class was computed from the orientation
+// the player had just left and the prompt inverted every time
+const portraitMQ = matchMedia('(orientation: portrait)');
+function applyOrientation(){ document.body.classList.toggle('portrait', portraitMQ.matches); }
+applyOrientation();
+if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', () => { applyOrientation(); setTimeout(resize, 250); });
+addEventListener('resize', applyOrientation);
+addEventListener('orientationchange', () => {
+  // screen.orientation.type is already committed when this fires; the dimensions are not
+  const t = (screen.orientation && screen.orientation.type) || '';
+  if (t) document.body.classList.toggle('portrait', t.indexOf('portrait') === 0);
+  setTimeout(() => { applyOrientation(); resize(); }, 250);
+});
+
+// no splash and no gate: the first touch anywhere is the start, and it is also where
+// the audio context unlocks, so it must not be a button that no longer exists
+let started = false;
+function beginFromFirstTouch(){
+  if (started) return;
+  started = true;
+  goLandscape();
+  /* __audio was a read of a global nothing publishes: the audio module exposes
+     window.__bandraAudio. Nothing was lost - it arms itself on the first gesture - but a dead
+     read in a gesture handler is the kind of line that later gets "fixed" by adding a publisher
+     for a name nobody meant. */
+  if (window.__bandraAudio && window.__bandraAudio.start) { try { window.__bandraAudio.start(); } catch (_) {} }
+}
+addEventListener('pointerdown', beginFromFirstTouch, { passive: true });
+
+
+</script>
+
+<!-- SOUND, MOUNTED ON A COPY OF next11g. One appended script: waits for the game's own
+     objects, imports the module, mounts it. Everything is inside a try, and the mount
+     is a dynamic import, so a missing file or a refused AudioContext leaves the game
+     exactly as it was. -->
+<script type="module">
+  window.__soundStatus = 'waiting';
+  const Q = new URLSearchParams(location.search);
+  if (Q.has('noaudio')) {
+    window.AudioContext = function () { throw new Error('AudioContext refused for the test'); };
+    window.webkitAudioContext = window.AudioContext;
+  }
+  const waitFor = (ms) => new Promise(res => {
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if ((window.__foot && window.__world) || Date.now() - t0 > ms) { clearInterval(iv); res(!!(window.__foot && window.__world)); }
+    }, 150);
+  });
+  try {
+    if (Q.has('nosound')) throw new Error('skipped for the control run');
+    /* IMPORT FIRST, ALWAYS. This waited up to twenty seconds for the world before it even
+       fetched the module, and on a phone over data three megabytes of street takes longer
+       than that - so the module was never requested and the game came up silent with no
+       error and no second attempt. The module mounts itself on import and retries, and
+       mountAudio hands back the api already on window if it is there. */
+    const mod = await import('./bandra-audio.mjs');   /* import FIRST, always */
+    const ok = await waitFor(20000);                  /* no longer fatal, just a hint */
+    const api = mod.mountAudio({
+      THREE: window.__THREE,
+      scene: window.__world && window.__world.scene,
+      camera: window.__world && window.__world.camera,
+      world: window.__world || null
+    });
+    window.__soundStatus = 'mounted ready=' + api.ready;
+    console.log('[sound] mounted, ready=' + api.ready);
+    /* ONE SOUND CONTROL. The module ships its own floating button at left 22 px over the
+       pavement; the HUD already has one at the top right. Two identical controls, one of
+       them in the world at eye level, is the clearest unfinished tell in the build. Hide
+       the module's, replace the HUD node so the old engine-hum handler goes with it, and
+       drive the module's own toggle from the HUD button. */
+    const modBtn = document.getElementById('bandra-audio-btn');
+    if (modBtn) modBtn.style.display = 'none';
+    const hudSnd = document.getElementById('snd');
+    if (hudSnd){
+      const fresh = hudSnd.cloneNode(true);
+      hudSnd.replaceWith(fresh);
+      const paintSnd = () => { fresh.textContent = api.muted ? '\u{1F507}' : '\u{1F50A}'; };
+      fresh.addEventListener('click', (e) => { e.stopPropagation(); if (modBtn) modBtn.click(); paintSnd(); });
+      paintSnd();
+    }
+    if (Q.has('gesture')) {
+      window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 400));
+      window.__soundStatus = 'gesture ready=' + api.ready + ' err=' + (api.error || 'none') + ' ctx=' + (api.ctx ? api.ctx.state : 'none');
+      console.log('[sound] ' + window.__soundStatus);
+    }
+  } catch (e) {
+    window.__soundStatus = 'off: ' + (e && e.message);
+    console.warn('[sound] off:', e && e.message);
+  }
+  setInterval(() => { document.documentElement.setAttribute('data-sound', window.__soundStatus + ' | game=' + (window.__foot ? 'up' : 'down') + ' | cards=' + (window.__cards ? 'up' : 'down')); }, 400);
+</script>
+</body>
+</html>
