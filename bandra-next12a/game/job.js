@@ -1,0 +1,147 @@
+/* job.js - one foodie job, in the shape of the reference game's job.
+ *
+ * THE SHAPE, copied from the reading of Vice Streets job one: an objective with a live
+ * distance on a plate from the first frame, a verb that changes, a clock that starts when
+ * the thing is in your hand, and a receipt at the end. Ours is food, so:
+ *
+ *   toShop    walk to the counter          verb: walk          plate: "PICK UP THE ... 103 M"
+ *   ordering  hold to order, 1.2 s         verb: hold          a ring fills; let go and it
+ *                                                              drains back - effort, and
+ *                                                              you can get it wrong
+ *   carrying  the dish is in your hand     verb: walk + the clock starts NOW, not on
+ *                                                              arrival and not on the run
+ *   handing   hold to hand it over, 0.8 s  verb: hold
+ *   done      the bill
+ *
+ * THE DISH CAN BE LOST. Its clock runs only while it is in your hand, and if it reaches
+ * zero the dish is cold: still deliverable, still on the bill, named as a line item. That
+ * is the whole of what makes this a game rather than a walk, and it is the one thing the
+ * reference does that we did not.
+ */
+export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder = 1.2, holdGive = 0.8 }) {
+  const st = {
+    phase: 'toShop',
+    t: 0,
+    dist: 0,
+    hold: 0,          /* 0..1 of the current hold */
+    left: patience,   /* the dish's clock, only running in 'carrying' */
+    patience,
+    cold: false,
+    carriedFor: 0,
+    startedAt: 0,
+    lostAt: 0
+  };
+
+  const d = (px, pz, q) => Math.hypot(px - q.x, pz - q.z);
+
+  /* THE CLOCK IS THE WALL'S, NOT THE FRAME LOOP'S. index.html clamps dt to 50 ms a frame,
+     so a hold measured in dt takes 1.2 s on a phone at 60 fps and eight seconds on one
+     dropping to 8 fps, and a dish measured in dt never goes cold on a slow frame at all.
+     Both of those are the same defect the run clock had. Every duration here is read off
+     performance.now(), and the frame's dt is not used. */
+  const nowS = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) / 1000;
+  const t0 = nowS();
+  let last = t0;         /* the previous tick, so a hold is measured in real seconds */
+  let holdSec = 0;       /* how long the thumb has been down in this phase */
+  let pickedAt = 0;      /* when the dish came into his hand: the only clock that matters */
+
+  let pressAt = 0, pressHold = 0, releaseAt = 0;   /* the hold is measured from the press */
+
+  function holdValue(span) {
+    const now = nowS();
+    if (st.holding) return pressHold + Math.max(0, now - pressAt);
+    const base = Math.min(span, pressHold + Math.max(0, releaseAt - pressAt));
+    return base - Math.max(0, now - releaseAt);        /* letting go costs you */
+  }
+  function setHold(sec, span) {
+    holdSec = Math.max(0, Math.min(span, sec));
+    st.hold = holdSec / span;
+  }
+  function dropHold() {
+    holdSec = 0; st.hold = 0; pressHold = 0;
+    if (st.holding) pressAt = nowS();      /* a press already down starts this hold at zero */
+  }
+
+  function tick(px, pz) {
+    const now = nowS();
+    const el = Math.max(0, now - last);      /* real elapsed seconds, not the clamped dt */
+    last = now;
+    st.t = now - t0;
+    if (st.phase === 'toShop' || st.phase === 'ordering') {
+      st.dist = d(px, pz, shop);
+      if (st.phase === 'toShop' && st.dist <= 7) {
+        st.phase = 'ordering';
+        dropHold();
+        /* THE VERB CHANGES. The thumb is already down because it was walking him here;
+           the order is a press of its own, or the hold is a thing the stick does. */
+        st.holding = false;
+      }
+      if (st.phase === 'ordering' && st.dist > 7.5) { st.phase = 'toShop'; dropHold(); }
+      if (st.phase === 'ordering') setHold(holdValue(holdOrder), holdOrder);
+    } else if (st.phase === 'carrying' || st.phase === 'handing') {
+      st.dist = d(px, pz, customer);
+      st.carriedFor = now - pickedAt;
+      st.left = st.cold ? 0 : Math.max(0, patience - st.carriedFor);
+      if (!st.cold && st.left <= 0) { st.cold = true; st.lostAt = st.carriedFor; }
+      if (st.phase === 'carrying' && st.dist <= 5) { st.phase = 'handing'; dropHold(); st.holding = false; }
+      if (st.phase === 'handing' && st.dist > 6) { st.phase = 'carrying'; dropHold(); }
+      if (st.phase === 'handing') setHold(holdValue(holdGive), holdGive);
+    }
+  }
+
+  /* the card fires only once the order is placed, so the dish is in his hand before the
+     clock starts - the whole point of the reference's pickup timer */
+  function cardMayServe() { return st.phase === 'carrying' || st.phase === 'handing' || st.phase === 'done'; }
+
+  function onCard() {
+    if (st.phase !== 'ordering') return;
+    st.phase = 'carrying';
+    pickedAt = nowS();          /* the clock starts here: the dish is in his hand */
+    st.left = patience;
+    st.carriedFor = 0;
+    st.startedAt = st.t;
+    dropHold();
+  }
+
+  function take() {                       /* the order hold reached 1 */
+    if (st.phase !== 'ordering' || st.hold < 1) return false;
+    return true;                          /* the caller asks the chain to serve */
+  }
+  function handOver() {                   /* the give hold reached 1 */
+    if (st.phase !== 'handing' || st.hold < 1) return false;
+    st.phase = 'done';
+    return true;
+  }
+
+  return {
+    state: st,
+    tick, onCard, take, handOver, cardMayServe,
+    set holding(v) {
+      v = !!v;
+      if (v === !!st.holding) return;
+      if (v) { pressAt = nowS(); pressHold = holdSec; }
+      else { releaseAt = nowS(); }
+      st.holding = v;
+    },
+    get holding() { return !!st.holding; },
+    /* what the plate says, in one object, so nothing else has to know the phases */
+    plate() {
+      if (st.phase === 'toShop') return { title: 'JOB 1', line: 'PICK UP THE ' + shop.dish.toUpperCase(), dist: st.dist, clock: null };
+      if (st.phase === 'ordering') return { title: 'JOB 1', line: 'HOLD TO ORDER', dist: 0, hold: st.hold, clock: null };
+      if (st.phase === 'carrying' || st.phase === 'handing') return {
+        title: 'JOB 1', line: st.cold ? 'COLD - STILL DELIVER IT' : 'TAKE IT TO THE TABLE',
+        dist: st.dist, clock: st.left, cold: st.cold,
+        hold: st.phase === 'handing' ? st.hold : null
+      };
+      return { title: 'JOB 1', line: 'DONE', dist: 0, clock: null };
+    },
+    bill() {
+      return {
+        dish: shop.dish, shop: shop.name,
+        carried: Math.round(st.carriedFor), cold: st.cold,
+        lostAfter: st.cold ? Math.round(st.lostAt) : 0,
+        fare, paid: st.cold ? Math.round(fare * 0.5) : fare
+      };
+    }
+  };
+}
