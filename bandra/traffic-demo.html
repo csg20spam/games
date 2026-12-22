@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bandra street life — traffic and pedestrians (stub world)</title>
+<style>
+  :root{--ink:#171c30;--cream:#fbf5e6;--yellow:#ffc93c}
+  html,body{margin:0;height:100%;background:var(--ink);color:var(--cream);font:13px/1.45 system-ui,sans-serif;overflow:hidden}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #hud{position:absolute;left:12px;top:10px;background:rgba(15,19,33,.78);border:1px solid #39426a;border-radius:10px;padding:8px 12px;font-size:12px;line-height:1.5;pointer-events:none}
+  #hud b{color:var(--yellow)}
+  #note{position:absolute;left:12px;bottom:10px;right:12px;font-size:11px;color:#9aa3bd}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud"></div>
+<div id="note">Stub world: a straight 600 m street with footpaths, stalls, a junction and two crossings. Behaviour only — the engine build renders this with the instanced meshes in traffic.js.</div>
+<script type="module">
+import {createTrafficSim} from './traffic.js';
+
+// ---------- stub world ----------
+const ROAD = 18, FOOT = 4, HALF = ROAD/2, ZLEN = 600;
+const stalls = [
+  {x: HALF+2.2, z: 120}, {x: HALF+2.6, z: 240}, {x: -(HALF+2.4), z: 330},
+  {x: HALF+2.0, z: 460}, {x: -(HALF+2.2), z: 520}
+];
+const crossings = [{x: 0, z: 150}, {x: 0, z: 380}];
+
+function pavementAt(x, z){
+  if (z < 0 || z > ZLEN) return null;
+  const ax = Math.abs(x);
+  if (ax >= HALF && ax <= HALF + FOOT) return 0.16;
+  return null;
+}
+function nearestPavement(x, z, maxR){
+  if (pavementAt(x, z) !== null) return {x, z, y: 0.16};
+  const sign = x >= 0 ? 1 : -1;
+  for (let r = 0.4; r <= (maxR || 12); r += 0.4){
+    const tx = x + sign * r;
+    if (pavementAt(tx, z) !== null) return {x: tx, z, y: 0.16};
+  }
+  return null;
+}
+function solid(x, z, r){
+  const ax = Math.abs(x);
+  if (ax > HALF + FOOT - r) return {x: Math.sign(x) * (HALF + FOOT - r), z, nx: -Math.sign(x), nz: 0};
+  return null;
+}
+function groundHeight(x, z){ return pavementAt(x, z) || 0; }
+
+const lanes = [];
+for (const [x, side] of [[-6.2, 1], [-2.4, 1], [2.4, -1], [6.2, -1]]){
+  lanes.push({name: 'linking-' + x, side, pts: [[x, 0], [x, ZLEN]]});
+}
+
+const sim = createTrafficSim({
+  lanes, pavementAt, nearestPavement, solid, groundHeight,
+  attractors: stalls, crossings,
+  seed: 11, vehicleCount: 70, pedestrianCount: 220, staticPerMover: 6
+});
+
+// ---------- draw ----------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, scale = 1, camZ = 60;
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  scale = Math.min(W / 44, H / 150);   // about 44 m across, 150 m of street down
+}
+addEventListener('resize', resize); resize();
+
+const toS = (x, z) => [W/2 + x * scale, (z - camZ) * scale + 40];
+const sz = m => m * scale;
+
+function draw(){
+  ctx.fillStyle = '#0f1424'; ctx.fillRect(0, 0, W, H);
+  // footpaths
+  ctx.fillStyle = '#2b3350';
+  for (const s of [-1, 1]){
+    const [x0, y0] = toS(s * HALF, 0), [x1] = toS(s * (HALF + FOOT), 0);
+    ctx.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), H);
+  }
+  // carriageway
+  const [rx0] = toS(-HALF, 0), [rx1] = toS(HALF, 0);
+  ctx.fillStyle = '#1b2138'; ctx.fillRect(rx0, 0, rx1 - rx0, H);
+  // lane lines
+  ctx.strokeStyle = 'rgba(251,245,230,.28)'; ctx.lineWidth = 1; ctx.setLineDash([8, 10]);
+  for (const x of [-4.3, 0, 4.3]){
+    const [sx] = toS(x, 0);
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // crossings
+  ctx.fillStyle = 'rgba(251,245,230,.5)';
+  for (const c of crossings){
+    const [, sy] = toS(0, c.z);
+    for (let i = -4; i <= 4; i++){
+      const [sx] = toS(i * 1.9, 0);
+      ctx.fillRect(sx - sz(0.45), sy - sz(1.4), sz(0.9), sz(2.8));
+    }
+  }
+  // stalls
+  for (const s of stalls){
+    const [sx, sy] = toS(s.x, s.z);
+    ctx.fillStyle = '#8a7452'; ctx.fillRect(sx - sz(1.1), sy - sz(0.8), sz(2.2), sz(1.6));
+    ctx.fillStyle = '#b26a3c'; ctx.fillRect(sx - sz(1.3), sy - sz(1.0), sz(2.6), sz(0.5));
+  }
+  // pedestrians
+  for (const p of sim.people){
+    const [sx, sy] = toS(p.x, p.z);
+    if (sy < -20 || sy > H + 20) continue;
+    ctx.fillStyle = p.state === 'walk' ? '#ffc93c' : 'rgba(255,201,60,.55)';
+    ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.2, sz(0.22)), 0, 7); ctx.fill();
+  }
+  // vehicles
+  const col = {auto: '#f3c400', taxi: '#dfe3e6', bus: '#c2352a', two: '#7fd1ff'};
+  for (const v of sim.vehicles){
+    const [sx, sy] = toS(v.x, v.z);
+    if (sy < -40 || sy > H + 40) continue;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(-v.ang);
+    ctx.fillStyle = col[v.kind];
+    ctx.fillRect(-sz(v.spec.wid/2), -sz(v.spec.len/2), sz(v.spec.wid), sz(v.spec.len));
+    if (v.kind === 'bus'){ ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-sz(v.spec.wid/2)+2, -sz(v.spec.len/2)+4, sz(v.spec.wid)-4, sz(v.spec.len)-8); }
+    ctx.restore();
+  }
+}
+
+let last = performance.now(), fps = 60, frames = 0, acc = 0;
+const hud = document.getElementById('hud');
+function loop(now){
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  sim.step(dt);
+  camZ += dt * 9; if (camZ > ZLEN - 140) camZ = 20;
+  draw();
+  frames++; acc += dt;
+  if (acc > 0.5){ fps = frames / acc; frames = 0; acc = 0;
+    const s = sim.stats();
+    hud.innerHTML = '<b>' + fps.toFixed(0) + '</b> fps · ' + s.vehicles + ' vehicles (' +
+      Object.entries(s.byClass).map(([k, n]) => k + ' ' + n).join(', ') + ')<br>' +
+      s.pedestrians + ' moving people (' + s.walking + ' walking, ' + s.standing + ' at stalls) · ' +
+      'replaces <b>' + s.staticRemoved + '</b> static figures';
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

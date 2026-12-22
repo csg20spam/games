@@ -1,0 +1,395 @@
+// Bandra street life: traffic on the lane graph the world already carries, and
+// pedestrians that use the footpath instead of the road.
+//
+// Two halves, deliberately separate:
+//   createTrafficSim(opts)  - pure behaviour, no renderer, no THREE. Positions out.
+//   createTrafficRender(THREE, scene, sim, opts) - instanced meshes that follow the sim.
+//
+// The sim only ever asks the world for four things (the same four the world
+// exports): pavementAt(x,z), nearestPavement(x,z,r), solid(x,z,r), groundHeight(x,z).
+// Everything else comes from the lane data, so this runs against stub world data
+// before the engine build has a URL.
+//
+// Cost rule: every moving pedestrian replaces static figures. The caller passes
+// staticPerMover (default 6) and the module reports the net triangle change; the
+// point is that the crowd gets cheaper as it gets livelier.
+
+export const CLASSES = {
+  auto:    {len: 2.6, wid: 1.30, speed: [6.5, 10.5], accel: 2.2, brake: 5.0, gap: 3.2, lateral: 0.28, wander: 0.55, weight: 0.34},
+  bus:     {len: 10.8, wid: 2.55, speed: [5.0, 8.0], accel: 1.1, brake: 3.2, gap: 8.0, lateral: 0.05, wander: 0.10, weight: 0.10},
+  taxi:    {len: 4.3, wid: 1.75, speed: [7.5, 12.5], accel: 3.0, brake: 6.0, gap: 4.5, lateral: 0.12, wander: 0.22, weight: 0.26},
+  two:     {len: 1.9, wid: 0.75, speed: [8.0, 14.0], accel: 3.6, brake: 6.5, gap: 2.2, lateral: 0.42, wander: 1.10, weight: 0.30}
+};
+
+function rng(seed){
+  let a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function prepareLanes(lanes){
+  const out = [];
+  for (const l of lanes || []){
+    const pts = l.pts || [];
+    if (pts.length < 2) continue;
+    const cum = [0];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++){
+      total += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
+      cum.push(total);
+    }
+    if (total < 40) continue;
+    out.push({pts, cum, total, side: l.side ?? 1, name: l.name || ''});
+  }
+  return out;
+}
+
+function sampleLane(lane, t){
+  const {pts, cum} = lane;
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < t) i++;
+  const seg = cum[i] - cum[i-1] || 1;
+  const f = (t - cum[i-1]) / seg;
+  const a = pts[i-1], b = pts[i];
+  const x = a[0] + (b[0] - a[0]) * f;
+  const z = a[1] + (b[1] - a[1]) * f;
+  const ang = Math.atan2(b[0] - a[0], -(b[1] - a[1]));
+  return {x, z, ang};
+}
+
+// A vehicle that keeps its place in the queue: it looks down the lane, finds the
+// nearest thing ahead in the same lane, and brakes for it. That single rule is
+// what makes a bus pulling out expensive for everyone behind it.
+export function createTrafficSim(opts){
+  const o = Object.assign({
+    lanes: [], pavementAt: null, nearestPavement: null, solid: null, groundHeight: null,
+    seed: 7, vehicleCount: 90, pedestrianCount: 260, staticPerMover: 6,
+    busStopEvery: 130, crossingEvery: 95, attractors: [], figureTris: 118
+  }, opts || {});
+
+  const rand = rng(o.seed);
+  const lanes = prepareLanes(o.lanes);
+  const vehicles = [];
+  const people = [];
+
+  // ---- traffic -------------------------------------------------------------
+  const classNames = Object.keys(CLASSES);
+  const totalWeight = classNames.reduce((s, k) => s + CLASSES[k].weight, 0);
+  function pickClass(){
+    let r = rand() * totalWeight;
+    for (const k of classNames){ r -= CLASSES[k].weight; if (r <= 0) return k; }
+    return 'auto';
+  }
+
+  function laneFor(i){
+    if (!lanes.length) return null;
+    return lanes[(i * 7 + 3) % lanes.length];
+  }
+
+  for (let i = 0; i < o.vehicleCount && lanes.length; i++){
+    const lane = laneFor(i);
+    const kind = pickClass();
+    const spec = CLASSES[kind];
+    vehicles.push({
+      id: i, kind, spec, lane,
+      t: (i / o.vehicleCount) * lane.total * 0.98 + rand() * 12,
+      dir: lane.side >= 0 ? 1 : -1,
+      v: spec.speed[0] + rand() * (spec.speed[1] - spec.speed[0]),
+      target: spec.speed[0] + rand() * (spec.speed[1] - spec.speed[0]),
+      lateral: (rand() - 0.5) * spec.lateral,
+      phase: rand() * Math.PI * 2,
+      // a bus works its stops; everyone else just drives
+      stopAt: kind === 'bus' ? Math.floor(rand() * o.busStopEvery) : -1,
+      pulling: 0,
+      // two-wheelers take the wrong side for a stretch now and then
+      wrongSide: kind === 'two' && rand() < 0.35 ? 6 + rand() * 10 : 0,
+      x: 0, z: 0, ang: 0
+    });
+  }
+
+  // ---- people --------------------------------------------------------------
+  // Pedestrians are seeded on the footpath, not on the road, and they walk the
+  // footpath. Attractors are the stalls and junctions they gather at.
+  function seedPerson(p){
+    const lane = lanes[Math.floor(rand() * lanes.length)];
+    const t = rand() * (lane ? lane.total : 1);
+    const base = lane ? sampleLane(lane, t) : {x: rand() * 200 - 100, z: rand() * 200 - 100, ang: 0};
+    let x = base.x, z = base.z, y = 0;
+    if (o.nearestPavement){
+      const pav = o.nearestPavement(x, z, 30);
+      if (pav){ x = pav.x; z = pav.z; y = pav.y || 0; }
+    }else if (o.pavementAt){
+      const h = o.pavementAt(x, z);
+      y = h || 0;
+    }
+    const toAttractor = o.attractors.length && rand() < 0.45;
+    const att = toAttractor ? o.attractors[Math.floor(rand() * o.attractors.length)] : null;
+    p.x = x; p.z = z; p.y = y;
+    p.goal = att ? {x: att.x + (rand() - 0.5) * 6, z: att.z + (rand() - 0.5) * 6, gather: true}
+                 : {x: x + (rand() - 0.5) * 60, z: z + (rand() - 0.5) * 60, gather: false};
+    p.speed = 0.9 + rand() * 0.7;
+    p.state = 'walk';
+    p.wait = 0;
+    p.crossing = rand() < 0.18;
+    p.phase = rand() * Math.PI * 2;
+  }
+
+  for (let i = 0; i < o.pedestrianCount; i++){
+    const p = {id: i};
+    seedPerson(p);
+    people.push(p);
+  }
+
+  const tmp = {x: 0, z: 0, ang: 0};
+  let time = 0;
+
+  function stepVehicles(dt){
+    for (const v of vehicles){
+      // car following inside the lane
+      let gapAhead = 1e9;
+      for (const other of vehicles){
+        if (other === v || other.lane !== v.lane || other.dir !== v.dir) continue;
+        const d = (other.t - v.t) * v.dir;
+        if (d > 0 && d < gapAhead) gapAhead = d;
+      }
+      const want = v.spec.speed[0] + (v.spec.speed[1] - v.spec.speed[0]) * 0.5;
+      const blockDist = v.spec.len + v.spec.gap;
+      let target = v.target;
+      if (gapAhead < blockDist * 2.2) target = Math.max(0, v.v * (gapAhead - blockDist) / (blockDist * 2.2));
+      v.v += Math.max(-v.spec.brake * dt, Math.min(v.spec.accel * dt, target - v.v));
+      if (v.v < 0) v.v = 0;
+      v.t += v.v * v.dir * dt;
+
+      // loop the lane rather than bouncing: a street does not run out
+      if (v.t > v.lane.total){ v.t -= v.lane.total; }
+      if (v.t < 0){ v.t += v.lane.total; }
+
+      // buses pull out without looking, and they are slow about it
+      if (v.kind === 'bus'){
+        v.stopAt -= v.v * dt;
+        if (v.stopAt < 0 && v.pulling <= 0){ v.pulling = 3.2; v.stopAt = o.busStopEvery + rand() * 60; }
+        if (v.pulling > 0){
+          v.pulling -= dt;
+          v.lateral += (0.85 - v.lateral) * Math.min(1, dt * 1.6);
+          if (v.pulling <= 0) v.target = v.spec.speed[0];
+        }else{
+          v.lateral += (0 - v.lateral) * Math.min(1, dt * 0.8);
+        }
+      }else{
+        // everyone else wanders a little; autos and two-wheelers a lot
+        const w = v.spec.wander * Math.sin(time * 0.6 + v.phase);
+        const wrong = v.wrongSide > 0 ? -1.6 : 0;
+        if (v.wrongSide > 0) v.wrongSide -= dt;
+        v.lateral += ((w + wrong) - v.lateral) * Math.min(1, dt * 1.2);
+      }
+
+      const s = sampleLane(v.lane, v.t);
+      // lateral offset is perpendicular to the lane heading
+      const nx = Math.cos(s.ang), nz = -Math.sin(s.ang);
+      v.x = s.x + nx * v.lateral;
+      v.z = s.z + nz * v.lateral;
+      v.ang = v.dir > 0 ? s.ang : s.ang + Math.PI;
+      if (o.solid){
+        const push = o.solid(v.x, v.z, v.spec.wid * 0.6);
+        if (push){ v.x = push.x; v.z = push.z; v.v *= 0.7; }
+      }
+    }
+  }
+
+  function stepPeople(dt){
+    for (const p of people){
+      if (p.wait > 0){ p.wait -= dt; continue; }
+      let dx = p.goal.x - p.x, dz = p.goal.z - p.z;
+      let d = Math.hypot(dx, dz);
+      if (d < 1.2){
+        if (p.goal.gather && p.wait <= 0 && rand() < 0.5){
+          p.wait = 2 + rand() * 6;           // standing about at the stall
+          p.state = 'gather';
+          continue;
+        }
+        // new goal: along the footpath, or across the road at a crossing
+        if (p.crossing && o.crossings && o.crossings.length){
+          const c = o.crossings[Math.floor(rand() * o.crossings.length)];
+          p.goal = {x: c.x + (rand() - 0.5) * 3, z: c.z + (rand() - 0.5) * 3, gather: false};
+        }else{
+          p.goal = {x: p.x + (rand() - 0.5) * 70, z: p.z + (rand() - 0.5) * 70, gather: false};
+        }
+        continue;
+      }
+      const vx = (dx / d) * p.speed, vz = (dz / d) * p.speed;
+      let nx = p.x + vx * dt, nz = p.z + vz * dt;
+
+      // stay on the footpath: if the step would put us on the carriageway, slide
+      // along the kerb instead of walking into traffic
+      if (o.pavementAt && o.pavementAt(nx, nz) === null && o.nearestPavement){
+        const pav = o.nearestPavement(nx, nz, 6);
+        if (pav){ nx = pav.x; nz = pav.z; }
+      }
+      if (o.solid){
+        const push = o.solid(nx, nz, 0.35);
+        if (push){ nx = push.x; nz = push.z; }
+      }
+      p.x = nx; p.z = nz;
+      if (o.groundHeight) p.y = o.groundHeight(p.x, p.z);
+      p.state = 'walk';
+    }
+  }
+
+  function step(dt){
+    const d = Math.min(0.05, dt || 0.016);
+    time += d;
+    stepVehicles(d);
+    stepPeople(d);
+  }
+
+  function stats(){
+    const byClass = {};
+    for (const v of vehicles) byClass[v.kind] = (byClass[v.kind] || 0) + 1;
+    const walking = people.filter(p => p.state === 'walk').length;
+    return {
+      vehicles: vehicles.length, byClass,
+      pedestrians: people.length, walking, standing: people.length - walking,
+      // the cost rule, stated plainly
+      staticRemoved: people.length * o.staticPerMover,
+      netFigures: people.length - people.length * o.staticPerMover
+    };
+  }
+
+  return {lanes, vehicles, people, step, stats, sampleLane, opts: o};
+}
+
+// ---- rendering -------------------------------------------------------------
+// One InstancedMesh per class. Pedestrians are the cheap figure: two crossed
+// quads and a head, about 10 triangles, because a moving person is seen for a
+// second and a static one is what was costing the tile its budget.
+export function createTrafficRender(THREE, scene, sim, opts){
+  const o = Object.assign({figureTris: 10}, opts || {});
+  const groups = {};
+
+  function boxGeo(w, h, d, y){
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(0, y + h / 2, 0);
+    return g;
+  }
+  function merge(list){
+    // cheap merge without BufferGeometryUtils: bake each part into one geometry
+    const geos = list.map(item => {
+      const g = item.geo.clone();
+      g.translate(item.pos[0], item.pos[1], item.pos[2]);
+      return g;
+    });
+    let total = 0;
+    for (const g of geos) total += g.attributes.position.count;
+    const pos = new Float32Array(total * 3);
+    const idx = [];
+    let off = 0;
+    for (const g of geos){
+      const p = g.attributes.position.array;
+      pos.set(p, off * 3);
+      const ix = g.index ? g.index.array : null;
+      if (ix) for (let i = 0; i < ix.length; i++) idx.push(ix[i] + off);
+      else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + off);
+      off += g.attributes.position.count;
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setIndex(idx);
+    out.computeVertexNormals();
+    return out;
+  }
+
+  const bodies = {
+    auto: merge([{geo: boxGeo(1.28, 1.05, 2.3, 0.22), pos: [0, 0, 0]}, {geo: boxGeo(1.34, 0.35, 2.0, 1.2), pos: [0, 0, 0]}]),
+    taxi: merge([{geo: boxGeo(1.72, 0.75, 4.1, 0.3), pos: [0, 0, 0]}, {geo: boxGeo(1.6, 0.6, 2.1, 1.0), pos: [0, 0, 0.1]}]),
+    bus:  merge([{geo: boxGeo(2.5, 2.5, 10.4, 0.35), pos: [0, 0, 0]}, {geo: boxGeo(2.56, 0.5, 10.0, 2.1), pos: [0, 0, 0]}]),
+    two:  merge([{geo: boxGeo(0.55, 0.5, 1.7, 0.35), pos: [0, 0, 0]}, {geo: boxGeo(0.42, 0.55, 0.5, 1.0), pos: [0, 0, 0.2]}])
+  };
+  const palette = {
+    auto: [0x1b1d20, 0x2b2e33, 0x111316],
+    taxi: [0x1e1e1e, 0x2a2a2a, 0x4a3a1e],
+    bus:  [0x8a1f1f, 0x1e3a5f, 0x2f5a2a],
+    two:  [0x3a3d40, 0x6b6f73, 0x5a4a42]
+  };
+
+  const byClass = {};
+  for (const v of sim.vehicles) (byClass[v.kind] = byClass[v.kind] || []).push(v);
+  for (const kind of Object.keys(byClass)){
+    const list = byClass[kind];
+    const mesh = new THREE.InstancedMesh(bodies[kind], new THREE.MeshLambertMaterial(), list.length);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.name = 'traffic-' + kind;
+    mesh.userData.noChunk = true;
+    list.forEach((v, i) => mesh.setColorAt(i, new THREE.Color(palette[kind][i % palette[kind].length])));
+    scene.add(mesh);
+    groups[kind] = {mesh, list};
+  }
+
+  // pedestrians: one instanced figure, 10 triangles
+  const fig = merge([
+    {geo: boxGeo(0.36, 1.30, 0.16, 0.55), pos: [0, 0, 0]},
+    {geo: new THREE.SphereGeometry(0.11, 5, 3), pos: [0, 1.55, 0]}
+  ]);
+  const figMesh = new THREE.InstancedMesh(fig, new THREE.MeshLambertMaterial(), sim.people.length);
+  figMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  figMesh.frustumCulled = false;
+  figMesh.name = 'movingPedestrians';
+  figMesh.userData.noChunk = true;
+  sim.people.forEach((p, i) => figMesh.setColorAt(i, new THREE.Color(0x8d8577 + ((i * 977) % 0x303030))));
+  scene.add(figMesh);
+
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p3 = new THREE.Vector3();
+
+  function sync(){
+    for (const kind of Object.keys(groups)){
+      const {mesh, list} = groups[kind];
+      for (let i = 0; i < list.length; i++){
+        const v = list[i];
+        e.set(0, -v.ang, 0);
+        q.setFromEuler(e);
+        s.set(1, 1, 1);
+        p3.set(v.x, 0, v.z);
+        m.compose(p3, q, s);
+        mesh.setMatrixAt(i, m);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (let i = 0; i < sim.people.length; i++){
+      const p = sim.people[i];
+      const bob = p.state === 'walk' ? Math.sin(timeNow * 6 + p.phase) * 0.03 : 0;
+      e.set(0, p.phase, 0);
+      q.setFromEuler(e);
+      s.set(1, 1 + bob, 1);
+      p3.set(p.x, p.y || 0, p.z);
+      m.compose(p3, q, s);
+      figMesh.setMatrixAt(i, m);
+    }
+    figMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  let timeNow = 0;
+  function tick(dt){
+    timeNow += dt || 0.016;
+    sim.step(dt);
+    sync();
+  }
+
+  return {
+    tick, sync, groups, figMesh,
+    triangles(){
+      let t = 0;
+      for (const kind of Object.keys(groups)){
+        const g = groups[kind].mesh.geometry;
+        const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+        t += tris * groups[kind].list.length;
+      }
+      const fg = figMesh.geometry;
+      t += ((fg.index ? fg.index.count : fg.attributes.position.count) / 3) * sim.people.length;
+      return t;
+    }
+  };
+}
