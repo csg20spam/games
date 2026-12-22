@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Meter Down — the auto rickshaw free-run</title>
+<meta name="description" content="Weave through traffic, hold to boost, and let near misses pay the fare before the meter runs out. Every route brings its own curse." />
+<meta name="theme-color" content="#171c30" />
+<style>
+  :root{--ink:#171c30;--ink2:#222a45;--yellow:#ffc93c;--cream:#fbf5e6;--red:#e8503a;--line:#39426a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--ink);color:var(--cream);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+  body{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow:hidden}
+  #app{position:fixed;inset:0;overflow:hidden}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:absolute;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 14px 0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .hud b{display:block;font-size:20px;letter-spacing:0;text-transform:none;color:var(--yellow)}
+  .hud .r{text-align:right}
+  #meterbar{position:absolute;left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));height:8px;border-radius:99px;background:#2b3350;overflow:hidden;pointer-events:none}
+  #meterbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--yellow),#ff9d3c);transition:width .12s linear}
+  #boost{position:absolute;right:16px;bottom:calc(34px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;border:2px solid var(--yellow);background:rgba(255,201,60,.14);color:var(--yellow);font:600 13px/1.1 system-ui;letter-spacing:.08em;touch-action:none;-webkit-user-select:none;user-select:none}
+  #boost:active,#boost.on{background:var(--yellow);color:var(--ink)}
+  #toast{position:absolute;left:0;right:0;top:38%;text-align:center;font:700 22px/1.25 system-ui;color:var(--red);text-shadow:0 2px 12px #000;opacity:0;transition:opacity .18s;pointer-events:none;padding:0 18px}
+  #toast.on{opacity:1}
+  .panel{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;gap:12px;padding:24px 20px calc(24px + env(safe-area-inset-bottom));background:rgba(15,19,33,.93);overflow-y:auto}
+  .panel.on{display:flex}
+  .panel h1{font:700 30px/1.05 system-ui;margin:0;letter-spacing:-.02em}
+  .panel h1 span{color:var(--yellow)}
+  .panel p{margin:0;font-size:14px;line-height:1.5;color:#c9cfe2}
+  .btn{display:block;width:100%;min-height:52px;border-radius:12px;border:0;background:var(--yellow);color:var(--ink);font:600 16px system-ui;padding:14px}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--cream)}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .routes{display:flex;flex-direction:column;gap:8px}
+  .route{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;border:1px solid var(--line);border-radius:12px;background:#1c2338;color:var(--cream);padding:10px 14px;font:500 15px system-ui;text-align:left}
+  .route[aria-pressed="true"]{border-color:var(--yellow);background:#26304d}
+  .route small{display:block;font-size:12px;color:#9aa3bd;font-weight:400}
+  .shop{display:flex;flex-direction:column;gap:8px}
+  .up{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:52px;background:#1c2338}
+  .up button{min-height:44px;min-width:88px;border-radius:10px;border:1px solid var(--yellow);background:transparent;color:var(--yellow);font:600 14px system-ui}
+  .up button:disabled{opacity:.4}
+  .up small{display:block;color:#9aa3bd;font-size:12px}
+  .foot{font-size:11px;color:#7d86a3;text-align:center;line-height:1.6;margin-top:6px}
+  .foot a{color:#9aa3bd}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div>Fare<b id="hFare">₹0</b></div>
+    <div class="r">Multiplier<b id="hMult">1.0×</b></div>
+  </div>
+  <div id="toast"></div>
+  <button id="boost" aria-label="Hold to boost">BOOST</button>
+  <div id="meterbar"><i id="meterfill"></i></div>
+
+  <div class="panel on" id="pStart">
+    <h1>Meter <span>Down</span></h1>
+    <p>Weave through the traffic. Every near miss pays the fare and buys you a little more meter. The meter runs out, the shift ends.</p>
+    <div class="routes" id="routeList"></div>
+    <button class="btn" id="bGo">Start the shift</button>
+    <button class="btn ghost" id="bGarage">Garage</button>
+    <p class="foot">Drag to steer, hold BOOST to fly. Parody. Fictional. Not affiliated with anyone.</p>
+  </div>
+
+  <div class="panel" id="pOver">
+    <h1 id="oTitle">Shift over</h1>
+    <p id="oBody"></p>
+    <button class="btn" id="bAgain">Another shift</button>
+    <button class="btn ghost" id="bGarage2">Garage</button>
+    <button class="btn ghost" id="bHome">Change route</button>
+  </div>
+
+  <div class="panel" id="pGarage">
+    <h1>Garage</h1>
+    <p>Fare you banked buys the upgrades. Everything here stays.</p>
+    <div class="shop" id="shop"></div>
+    <button class="btn" id="bBack">Back</button>
+    <p class="foot">Banked: <b id="gBank">₹0</b></p>
+  </div>
+</div>
+<script>
+"use strict";
+/* ---------- seed ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function daySeed(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
+/* ---------- storage ---------- */
+const KEY="meterdown.v1";
+let save={bank:0,best:{},up:{speed:0,grip:0,meter:0}};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&typeof s==="object")save=Object.assign(save,s,{up:Object.assign({speed:0,grip:0,meter:0},s.up||{})})}catch(e){}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
+/* ---------- routes ---------- */
+const ROUTES=[
+  {id:"malleshwaram",name:"Malleshwaram",hint:"Curse of the reversed wheel",curse:"reverse",accent:"#ffc93c"},
+  {id:"toll",name:"Toll Road",hint:"Plazas, and a lot of lorries",curse:"toll",accent:"#7fd1ff"},
+  {id:"night",name:"Night Shift",hint:"Headlights only",curse:"fog",accent:"#b18cff"}
+];
+let routeIdx=0;
+/* ---------- canvas ---------- */
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener("resize",resize);resize();
+/* ---------- state ---------- */
+const G={
+  on:false,over:false,fare:0,mult:1,meter:1,shield:2,t:0,dist:0,speed:0,
+  cars:[],pickups:[],fx:[],nextCar:0,nextCurse:0,curse:null,curseT:0,
+  px:0,ptx:0,boost:false,rand:mulberry32(daySeed()),shake:0,best:0
+};
+const P={w:34,h:56};
+function road(){return {x0:Math.max(18,W*0.06),x1:Math.min(W-18,W*0.94)}}
+function playerY(){return H-Math.max(150,H*0.24)}
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._h);toast._h=setTimeout(()=>t.classList.remove("on"),ms||1400)}
+function laneX(i){const r=road(),n=4,w=(r.x1-r.x0)/n;return r.x0+w*(i+0.5)}
+function upv(k){return save.up[k]||0}
+function maxSpeed(){return 430+upv("speed")*55}
+function grip(){return 6.2+upv("grip")*1.1}
+function meterDrain(){return 0.052-upv("meter")*0.005}
+/* ---------- run control ---------- */
+function startRun(){
+  G.on=true;G.over=false;G.fare=0;G.mult=1;G.meter=1;G.shield=2;G.t=0;G.dist=0;G.speed=190;
+  G.cars=[];G.pickups=[];G.fx=[];G.nextCar=0;G.nextCurse=14;G.curse=null;G.curseT=0;G.shake=0;
+  G.rand=mulberry32(daySeed()*31+routeIdx*977);
+  G.px=W/2;G.ptx=W/2;G.best=save.best[ROUTES[routeIdx].id]||0;
+  $("pStart").classList.remove("on");$("pOver").classList.remove("on");$("pGarage").classList.remove("on");
+  last=performance.now();
+}
+function endRun(reason){
+  G.on=false;G.over=true;
+  const r=ROUTES[routeIdx],earned=Math.round(G.fare);
+  save.bank+=earned;
+  const id=r.id;if(earned>(save.best[id]||0))save.best[id]=earned;
+  persist();
+  $("oTitle").textContent=reason==="crash"?"Crash. Shift over.":"Meter empty.";
+  $("oBody").textContent=(reason==="crash"?"Two shields gone and the third one gone with them. ":"The meter hit zero before the fare did. ")+
+    "Fare earned ₹"+earned+" over "+Math.round(G.dist)+" m. Best on this route ₹"+(save.best[id]||0)+". Banked total ₹"+save.bank+".";
+  $("pOver").classList.add("on");
+  if(earned>0)toast("Banked ₹"+earned,1800);
+}
+/* ---------- spawn ---------- */
+function spawnCar(){
+  const r=road(),w=26+G.rand()*22,h=w*1.6;
+  const lanes=4,li=Math.floor(G.rand()*lanes);
+  const x=laneX(li)+(G.rand()-0.5)*(w*0.2);
+  const lorries=r.id==="toll"?0.45:0.16;
+  const big=G.rand()<lorries;
+  G.cars.push({x:x,y:-90,w:big?w*1.5:w,h:big?h*1.5:h,vy:(60+G.rand()*70)*(1+G.dist/2600),big:big,passed:false,near:false,sway:big?0:(G.rand()<0.3?(G.rand()-0.5)*22:0)});
+}
+function spawnPickup(){
+  const r=road();
+  G.pickups.push({x:r.x0+20+G.rand()*(r.x1-r.x0-40),y:-40,r:11,got:false});
+}
+/* ---------- input ---------- */
+let dragging=false;
+cv.addEventListener("pointerdown",e=>{dragging=true;cv.setPointerCapture(e.pointerId);G.ptx=e.clientX});
+cv.addEventListener("pointermove",e=>{if(dragging)G.ptx=e.clientX});
+cv.addEventListener("pointerup",()=>{dragging=false});
+cv.addEventListener("pointercancel",()=>{dragging=false});
+const boostBtn=$("boost");
+function setBoost(v){G.boost=v;boostBtn.classList.toggle("on",v)}
+boostBtn.addEventListener("pointerdown",e=>{e.preventDefault();setBoost(true)});
+boostBtn.addEventListener("pointerup",e=>{e.preventDefault();setBoost(false)});
+boostBtn.addEventListener("pointercancel",()=>setBoost(false));
+boostBtn.addEventListener("pointerleave",()=>setBoost(false));
+addEventListener("keydown",e=>{if(e.code==="Space"||e.code==="ArrowUp"){e.preventDefault();setBoost(true)}if(e.code==="ArrowLeft"||e.code==="ArrowRight"){e.preventDefault();G.ptx=clamp(G.px+(e.code==="ArrowLeft"?-60:60),road().x0,road().x1)}});
+addEventListener("keyup",e=>{if(e.code==="Space"||e.code==="ArrowUp")setBoost(false)});
+/* ---------- update ---------- */
+let last=0;
+function update(dt){
+  const r=road(),rt=ROUTES[routeIdx];
+  G.t+=dt;G.dist+=G.speed*dt*0.05;
+  G.meter-=meterDrain()*dt;
+  if(G.meter<=0){G.meter=0;return endRun("meter")}
+  const boosting=G.boost;
+  const target=boosting?maxSpeed()*1.55:maxSpeed();
+  G.speed+=(target-G.speed)*Math.min(1,dt*2.2);
+  /* steer */
+  let tx=clamp(G.ptx,r.x0+8,r.x1-8);
+  if(G.curse==="reverse")tx=r.x0+r.x1-tx;
+  const k=grip();
+  G.px+=(tx-G.px)*Math.min(1,dt*k);
+  G.px=clamp(G.px,r.x0+P.w/2,r.x1-P.w/2);
+  /* curses */
+  if(G.curseT>0){G.curseT-=dt;if(G.curseT<=0){G.curse=null;toast("Wheel is yours again",900)}}
+  G.nextCurse-=dt;
+  if(G.nextCurse<=0&&!G.curse){
+    G.nextCurse=18+G.rand()*10;
+    G.curse=rt.curse;G.curseT=rt.curse==="reverse"?1.8:6;
+    toast(rt.curse==="reverse"?"YELLAMMA'S CURSE — STEERING REVERSED":rt.curse==="toll"?"TOLL PLAZA AHEAD 500m":"FOG BANK — HEADLIGHTS ONLY",2200);
+  }
+  /* traffic */
+  G.nextCar-=dt;
+  if(G.nextCar<=0){spawnCar();G.nextCar=Math.max(0.26,0.78-G.dist/2200)+G.rand()*0.3}
+  if(G.rand()<dt*0.28)spawnPickup();
+  const py=playerY();
+  for(const c of G.cars){
+    c.y+=(G.speed*0.55+c.vy)*dt;
+    if(c.sway)c.x+=Math.sin((G.t+c.y*0.01)*1.7)*c.sway*dt;
+    const dx=Math.abs(c.x-G.px),dy=Math.abs(c.y-py);
+    if(dx<(c.w+P.w)/2-6&&dy<(c.h+P.h)/2-6){
+      if(!c.passed){
+        c.passed=true;
+        G.shield--;
+        G.mult=1;G.speed*=0.55;G.shake=14;
+        G.fx.push({x:G.px,y:py,t:0.5,type:"hit"});
+        if(G.shield<=0)return endRun("crash");
+        toast("SHIELD LOST",1000);
+      }
+    }else if(!c.passed&&c.y>py+P.h/2+4){
+      c.passed=true;
+      if(dx<(c.w+P.w)/2+26&&dx>(c.w+P.w)/2-8){
+        G.mult=Math.min(23,+(G.mult+0.35).toFixed(2));
+        const pay=Math.round(9*G.mult);
+        G.fare+=pay;G.meter=Math.min(1,G.meter+0.035);
+        G.fx.push({x:c.x,y:c.y,t:0.6,type:"near",txt:"+"+pay});
+      }
+    }
+  }
+  G.cars=G.cars.filter(c=>c.y<H+140);
+  for(const p of G.pickups){
+    p.y+=G.speed*0.62*dt;
+    if(!p.got&&Math.abs(p.x-G.px)<26&&Math.abs(p.y-py)<34){
+      p.got=true;G.fare+=Math.round(14*G.mult);G.meter=Math.min(1,G.meter+0.06);
+      G.fx.push({x:p.x,y:p.y,t:0.6,type:"coin",txt:"+"+Math.round(14*G.mult)});
+    }
+  }
+  G.pickups=G.pickups.filter(p=>p.y<H+60&&!p.got);
+  for(const f of G.fx)f.t-=dt;
+  G.fx=G.fx.filter(f=>f.t>0);
+  if(G.shake>0)G.shake=Math.max(0,G.shake-dt*30);
+  $("hFare").textContent="₹"+Math.round(G.fare);
+  $("hMult").textContent=G.mult.toFixed(1)+"×";
+  $("meterfill").style.width=(G.meter*100).toFixed(1)+"%";
+}
+
+/* ---------- draw ---------- */
+function drawRoad(){
+  const r=road(),rt=ROUTES[routeIdx];
+  ctx.fillStyle=G.curse==="fog"?"#0e1220":"#1b2138";
+  ctx.fillRect(0,0,W,H);
+  /* verge */
+  ctx.fillStyle="#141a2c";ctx.fillRect(0,0,r.x0,H);ctx.fillRect(r.x1,0,W-r.x1,H);
+  /* asphalt */
+  const g=ctx.createLinearGradient(r.x0,0,r.x1,0);
+  g.addColorStop(0,"#2a3250");g.addColorStop(.5,"#333c5c");g.addColorStop(1,"#2a3250");
+  ctx.fillStyle=g;ctx.fillRect(r.x0,0,r.x1-r.x0,H);
+  /* lane dashes */
+  const n=4,lw=(r.x1-r.x0)/n,off=(G.dist*4)%64;
+  ctx.strokeStyle="rgba(251,245,230,.5)";ctx.lineWidth=4;ctx.setLineDash([26,38]);ctx.lineDashOffset=-off;
+  for(let i=1;i<n;i++){ctx.beginPath();ctx.moveTo(r.x0+lw*i,0);ctx.lineTo(r.x0+lw*i,H);ctx.stroke()}
+  ctx.setLineDash([]);
+  /* roadside blocks */
+  const bh=70,boff=(G.dist*2)%(bh*2);
+  ctx.fillStyle="#0f1424";
+  for(let y=-bh*2+boff;y<H+bh;y+=bh*2){
+    ctx.fillRect(0,y+6,r.x0-8,bh);ctx.fillRect(r.x1+8,y+30,W-r.x1-8,bh*0.7);
+  }
+  /* signage on the verge */
+  ctx.save();ctx.fillStyle=rt.accent;ctx.globalAlpha=.55;
+  for(let y=-200+boff*1.4;y<H+200;y+=420){
+    ctx.fillRect(r.x0-14,y,10,54);ctx.fillRect(r.x1+4,y+120,10,54);
+  }
+  ctx.restore();
+  /* toll plaza */
+  if(G.curse==="toll"){
+    ctx.fillStyle="rgba(232,80,58,.85)";ctx.fillRect(r.x0,0,r.x1-r.x0,10);
+  }
+}
+function drawCar(c){
+  ctx.save();ctx.translate(c.x,c.y);
+  const col=c.big?"#5a6b96":"#8b93ad";
+  ctx.fillStyle="#0b0f1c";ctx.fillRect(-c.w/2-1,-c.h/2+4,c.w+2,c.h-8);
+  ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(-c.w/2,-c.h/2,c.w,c.h,6);ctx.fill();
+  ctx.fillStyle="#20263c";ctx.fillRect(-c.w/2+4,-c.h/2+8,c.w-8,c.h*0.28);
+  ctx.fillStyle="#20263c";ctx.fillRect(-c.w/2+4,c.h/2-c.h*0.34,c.w-8,c.h*0.22);
+  ctx.fillStyle="rgba(255,201,60,.9)";ctx.fillRect(-c.w/2+3,c.h/2-4,6,4);ctx.fillRect(c.w/2-9,c.h/2-4,6,4);
+  ctx.restore();
+}
+function drawPlayer(){
+  const y=playerY();
+  ctx.save();ctx.translate(G.px,y);
+  if(G.boost){ctx.fillStyle="rgba(255,201,60,.22)";ctx.beginPath();ctx.ellipse(0,34,16,30,0,0,7);ctx.fill()}
+  ctx.fillStyle="#0b0f1c";ctx.fillRect(-P.w/2-3,-P.h/2+8,4,16);ctx.fillRect(P.w/2-1,-P.h/2+8,4,16);
+  ctx.fillRect(-P.w/2-3,P.h/2-22,4,16);ctx.fillRect(P.w/2-1,P.h/2-22,4,16);
+  ctx.fillStyle="#ffc93c";ctx.beginPath();ctx.roundRect(-P.w/2,-P.h/2,P.w,P.h,7);ctx.fill();
+  ctx.fillStyle="#171c30";ctx.beginPath();ctx.roundRect(-P.w/2+3,-P.h/2+10,P.w-6,P.h*0.46,5);ctx.fill();
+  ctx.fillStyle="#fbf5e6";ctx.beginPath();ctx.roundRect(-P.w/2+6,-P.h/2-4,P.w-12,10,4);ctx.fill();
+  ctx.fillStyle="#e8503a";ctx.fillRect(-4,P.h/2-9,8,5);
+  ctx.restore();
+}
+function draw(){
+  ctx.save();
+  if(G.shake>0)ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
+  drawRoad();
+  for(const p of G.pickups){
+    ctx.fillStyle="#ffc93c";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();
+    ctx.fillStyle="#171c30";ctx.font="700 11px system-ui";ctx.textAlign="center";ctx.fillText("₹",p.x,p.y+4);
+  }
+  for(const c of G.cars)drawCar(c);
+  drawPlayer();
+  ctx.textAlign="center";
+  for(const f of G.fx){
+    const a=Math.max(0,f.t*1.6);
+    ctx.globalAlpha=a;ctx.fillStyle=f.type==="hit"?"#e8503a":"#ffc93c";
+    ctx.font="700 15px system-ui";
+    ctx.fillText(f.type==="hit"?"CRASH":f.txt,f.x,f.y-30*(1-f.t));
+    ctx.globalAlpha=1;
+  }
+  if(G.curse==="fog"){
+    const gr=ctx.createRadialGradient(G.px,playerY()-40,40,G.px,playerY()-40,Math.max(W,H)*0.55);
+    gr.addColorStop(0,"rgba(10,13,22,0)");gr.addColorStop(1,"rgba(10,13,22,.92)");
+    ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  }
+  ctx.restore();
+  /* shields */
+  ctx.textAlign="left";ctx.font="700 13px system-ui";
+  for(let i=0;i<G.shield;i++){
+    ctx.fillStyle="rgba(255,201,60,.9)";
+    ctx.beginPath();ctx.arc(20+i*18,H-Math.max(150,H*0.24)+80,5,0,7);ctx.fill();
+  }
+}
+/* ---------- loop ---------- */
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000||0);last=now;
+  if(G.on)update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(t=>{last=t;frame(t)});
+/* ---------- ui ---------- */
+function buildRoutes(){
+  const box=$("routeList");box.innerHTML="";
+  ROUTES.forEach((r,i)=>{
+    const b=document.createElement("button");
+    b.className="route";b.type="button";b.setAttribute("aria-pressed",i===routeIdx?"true":"false");
+    b.innerHTML="<span>"+r.name+"<small>"+r.hint+"</small></span><small>best ₹"+(save.best[r.id]||0)+"</small>";
+    b.onclick=()=>{routeIdx=i;buildRoutes()};
+    box.appendChild(b);
+  });
+}
+const UPS=[
+  {k:"speed",name:"Engine",desc:"higher top speed"},
+  {k:"grip",name:"Steering",desc:"snappier weave"},
+  {k:"meter",name:"Meter",desc:"drains slower"}
+];
+function cost(k){return 120*(upv(k)+1)*(upv(k)+1)}
+function buildShop(){
+  const box=$("shop");box.innerHTML="";
+  $("gBank").textContent="₹"+save.bank;
+  UPS.forEach(u=>{
+    const lvl=upv(u.k),c=cost(u.k),max=lvl>=5;
+    const d=document.createElement("div");d.className="up";
+    d.innerHTML="<span>"+u.name+" <small>Lv "+lvl+"/5 · "+u.desc+"</small></span>";
+    const b=document.createElement("button");b.type="button";
+    b.textContent=max?"Maxed":"₹"+c;b.disabled=max||save.bank<c;
+    b.onclick=()=>{if(save.bank>=c&&!max){save.bank-=c;save.up[u.k]=lvl+1;persist();buildShop()}};
+    d.appendChild(b);box.appendChild(d);
+  });
+}
+$("bGo").onclick=startRun;
+$("bAgain").onclick=startRun;
+$("bHome").onclick=()=>{$("pOver").classList.remove("on");buildRoutes();$("pStart").classList.add("on")};
+$("bGarage").onclick=()=>{$("pStart").classList.remove("on");buildShop();$("pGarage").classList.add("on")};
+$("bGarage2").onclick=()=>{$("pOver").classList.remove("on");buildShop();$("pGarage").classList.add("on")};
+$("bBack").onclick=()=>{$("pGarage").classList.remove("on");buildRoutes();$("pStart").classList.add("on")};
+buildRoutes();
+</script>
+</body>
+</html>
