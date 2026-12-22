@@ -289,7 +289,7 @@ function buildCity(){
   const r=road();
   const lw=Math.max(22,Math.floor(r.x0)),rw=Math.max(22,Math.ceil(W-r.x1));
   const far={lo:130,hi:300,minW:18,fill:"#0a0f1c",rim:"rgba(120,150,210,.14)",win:"#6f86b8",win2:"#8fa8d8",dim:"rgba(90,110,150,.16)",lit:0.13,gapX:12,gapY:15,ww:4,wh:5,gap:16};
-  const near={lo:60,hi:170,minW:22,fill:"#05070e",rim:"rgba(180,200,255,.22)",win:"#ffdf9a",win2:"#9fe0ff",dim:"rgba(255,223,154,.12)",lit:0.3,gapX:11,gapY:13,ww:5,wh:6,gap:10};
+  const near={lo:60,hi:170,minW:22,fill:"#05070e",rim:"rgba(180,200,255,.22)",win:"#ffdf9a",win2:"#9fe0ff",dim:"rgba(255,223,154,.10)",lit:0.22,gapX:12,gapY:14,ww:6,wh:7,gap:10};
   const nwL=Math.max(16,Math.round(lw*0.66)),nwR=Math.max(16,Math.round(rw*0.66));
   city={farL:strip(lw,1,far),farR:strip(rw,2,far),nearL:strip(nwL,3,near),nearR:strip(nwR,4,near),h:Math.max(2600,Math.round(H+900)),lw:lw,rw:rw,nwL:nwL,nwR:nwR};
 }
