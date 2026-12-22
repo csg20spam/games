@@ -1,0 +1,99 @@
+/* complete.js - the moment the street is done.
+ *
+ * It appears when the seventh card is closed, not when it is thrown: the last card
+ * is the reward, this is the receipt for the whole street. It names the count, says
+ * the street is done, says how much of it was inside the play square, and says what
+ * is next without promising anything that is not built.
+ */
+
+/* counted from the dressing plan, not remembered: Swami Vivekanand Road has two
+   rows in it, 69.8 m from the spawn, both with a visible face. */
+const NEXT = { name: 'Swami Vivekanand Road', places: 2, built: false };
+
+export function createComplete(root) {
+  const style = document.createElement('style');
+  style.textContent = `
+  .gl-done{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;
+    background:rgba(8,10,9,.55);backdrop-filter:blur(2px);pointer-events:auto;
+    font:600 15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .gl-done.on{display:flex}
+  .gl-done .paper{width:min(86vw,380px);background:#f3ebd8;color:#171512;border-radius:3px;
+    box-shadow:0 18px 40px rgba(0,0,0,.5),0 3px 6px rgba(0,0,0,.35);overflow:hidden;
+    transform:rotate(-.6deg)}
+  .gl-done .band{background:#1f5f5b;color:#f6f1e6;font-weight:800;letter-spacing:.14em;
+    font-size:11.5px;text-transform:uppercase;padding:9px 14px}
+  .gl-done .body{padding:16px 16px 18px}
+  .gl-done .count{font-weight:800;font-size:44px;line-height:1;letter-spacing:-.03em}
+  .gl-done .count em{font-style:normal;font-size:19px;color:#6b6255;margin-left:6px;letter-spacing:0}
+  .gl-done .said{margin-top:8px;font-size:14px;color:#2a251f}
+  .gl-done .fine{margin-top:10px;font-size:12px;color:#6b6255;font-weight:500}
+  .gl-done .next{margin-top:14px;border-top:1px dashed rgba(0,0,0,.25);padding-top:11px;
+    font-size:12.5px;color:#3a332b;font-weight:600}
+  .gl-done .next b{font-weight:800}
+  .gl-done button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:6px;
+    background:#171512;color:#f3ebd8;font:800 12.5px/1 system-ui,sans-serif;letter-spacing:.04em}
+  .gl-done button.share{background:#f3ebd8;color:#171512;border:1px solid rgba(0,0,0,.35);margin-top:8px}
+  .gl-done .shot{margin-top:12px;display:none}
+  .gl-done .shot.on{display:block}
+  .gl-done .shot img{width:100%;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .gl-done .shot .hint{font-size:11px;color:#6b6255;margin-top:6px;text-align:center}
+  `;
+  document.head.appendChild(style);
+  const wrap = document.createElement('div');
+  wrap.className = 'gl-done';
+  wrap.innerHTML = `<div class="paper">
+    <div class="band"></div>
+    <div class="body">
+      <div class="count"><span class="n">7</span><em>of 7</em></div>
+      <div class="said"></div>
+      <div class="fine"></div>
+      <div class="next"></div>
+      <button type="button" class="share">Share the run</button>
+      <div class="shot"><img alt="run card"><div class="hint">Press and hold the image to save it.</div></div>
+      <button type="button" class="ok">Theek hai</button>
+    </div></div>`;
+  root.appendChild(wrap);
+  const bandEl = wrap.querySelector('.band');
+  const nEl = wrap.querySelector('.n');
+  const saidEl = wrap.querySelector('.said');
+  const fineEl = wrap.querySelector('.fine');
+  const nextEl = wrap.querySelector('.next');
+  let onClose = null, onShare = null;
+
+  const shotEl = wrap.querySelector('.shot');
+  wrap.querySelector('button.ok').addEventListener('click', () => {
+    wrap.classList.remove('on');
+    if (onClose) onClose();
+  });
+  /* the run card is the growth mechanic: the screen that ends the street is the
+     only place it can be made, so the button that makes it lives here */
+  wrap.querySelector('button.share').addEventListener('click', () => {
+    if (!onShare) return;
+    const png = onShare();
+    if (!png) return;
+    shotEl.querySelector('img').src = png;
+    shotEl.classList.add('on');
+  });
+
+  /* show({ street, count, total, inside, outside }) */
+  function show(o) {
+    const total = o.total || 7;
+    const inside = o.inside == null ? total : o.inside;
+    const outside = o.outside == null ? 0 : o.outside;
+    bandEl.textContent = String(o.street || 'Linking Road').toUpperCase();
+    nEl.textContent = String(o.count || total);
+    saidEl.textContent = 'Street done. Every card on ' + (o.street || 'Linking Road') + ' is in the album.';
+    fineEl.textContent = outside
+      ? inside + ' inside the play square, ' + outside + ' further down the road.'
+      : inside + ' inside the play square.';
+    const nx = o.next || NEXT;
+    nextEl.innerHTML = 'Next: <b>' + nx.name + '</b>, ' + nx.places + ' places.' +
+      (nx.built ? '' : ' Not built yet.');
+    wrap.classList.add('on');
+    return state;
+  }
+  function hide() { wrap.classList.remove('on'); }
+  const state = { show, hide, get visible() { return wrap.classList.contains('on'); },
+                  set onClose(fn) { onClose = fn; }, set onShare(fn) { onShare = fn; }, el: wrap };
+  return state;
+}
