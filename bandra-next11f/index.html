@@ -320,8 +320,8 @@ try {
 
 // lighting: a key light, a hemisphere and a tight fog, and the shadow map that was
 // never on - the caster filter excluded anything over 40 m and the engine bakes a
-// street into one mesh, so the whole city was excluded. Mounted after the dressing and
-// the shopfront, because it walks the scene once at mount to collect casters.
+// street into one mesh, so the whole city was excluded. Mounted after the dressing, the
+// shopfront and the facades, because it walks the scene once at mount to collect casters.
 try {
   const { mountLighting } = await import('./lighting.mjs');
   const light = mountLighting({ THREE, scene, camera, world, renderer });
@@ -347,8 +347,16 @@ try {
     g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
     return new THREE.CanvasTexture(c);
   })();
-  // warm at the errand, cool at the card door: different jobs, both on the ground
-  for (const [mx, mz, col] of [[202.20, 126.80, 0xffb066], [203.60, 119.10, 0x9fd8ff]]){
+  /* ONE POOL PER ARMED DOOR, READ FROM THE DOORS FILE. This was a literal list of two
+     points - a second copy of something doors-linking.js already knows - and it drifted
+     exactly the way every second copy here has: two pools for five doors, neither of
+     them on its door, and Persian Darbar, Dessertaria and Bademiya invisible on the
+     ground. The doors file is imported here rather than read from the cards block below,
+     because the block below does not exist yet when this runs. */
+  const { CARD_DOORS: MARK_DOORS } = await import('./collect/doors-linking.js');
+  const MARK_COLS = [0xffb066, 0x9fd8ff];
+  const MARK_POINTS = MARK_DOORS.map((d, i) => [d.stand[0], d.stand[1], MARK_COLS[i % MARK_COLS.length]]);
+  for (const [mx, mz, col] of MARK_POINTS){
     const mat = new THREE.MeshBasicMaterial({ color: col, map: pool, transparent: true,
       opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), mat);
@@ -359,7 +367,8 @@ try {
     scene.add(disc);
     DOOR_MARKS.push({ x: mx, z: mz, disc, mat });
   }
-  console.log('[marks] ' + DOOR_MARKS.length + ' door markers');
+  window.__marks = DOOR_MARKS;   /* the handle the next agent reads instead of guessing */
+  console.log('[marks] ' + DOOR_MARKS.length + ' door markers for ' + MARK_DOORS.length + ' armed doors');
 } catch (e) { console.warn('[marks] not drawn:', e.message); }
 
 // ---------- the person ----------

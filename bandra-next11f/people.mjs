@@ -833,6 +833,8 @@ uniform vec3 uFogColor;
 uniform float uFogNear;
 uniform float uFogFar;
 uniform float uFogOn;
+uniform float uFogDensity;
+uniform float uFogMode;   /* 0 none, 1 linear (Fog/LinearFog), 2 exp2 (FogExp2) */
 varying vec3 vCol;
 varying vec3 vNrm;
 varying vec3 vWpos;
@@ -844,7 +846,12 @@ void main(){
   float d = max(dot(n, L), 0.0);
   float sky = 0.5 + 0.5 * n.y;
   vec3 c = base * (0.44 + 0.54 * d + 0.20 * sky);
-  float f = clamp((length(vWpos - cameraPosition) - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0) * uFogOn;
+  float f = 0.0;
+  if (uFogOn > 0.5) {
+    float fd = length(vWpos - cameraPosition);
+    if (uFogMode > 1.5) { float e = uFogDensity * fd; f = 1.0 - exp(-e * e); }
+    else if (uFogMode > 0.5) { f = clamp((fd - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0); }
+  }
   gl_FragColor = vec4(mix(c, uFogColor, f), 1.0);
 }`;
 
@@ -885,6 +892,8 @@ uniform vec3 uFogColor;
 uniform float uFogNear;
 uniform float uFogFar;
 uniform float uFogOn;
+uniform float uFogDensity;
+uniform float uFogMode;   /* 0 none, 1 linear (Fog/LinearFog), 2 exp2 (FogExp2) */
 varying vec3 vSkin;
 varying vec3 vHair;
 varying vec3 vAccent;
@@ -905,7 +914,288 @@ void main(){
   float d = max(dot(n, L), 0.0);
   float sky = 0.5 + 0.5 * n.y;
   vec3 c = base * (0.44 + 0.54 * d + 0.20 * sky);
-  float f = clamp((length(vWpos - cameraPosition) - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0) * uFogOn;
+  float f = 0.0;
+  if (uFogOn > 0.5) {
+    float fd = length(vWpos - cameraPosition);
+    if (uFogMode > 1.5) { float e = uFogDensity * fd; f = 1.0 - exp(-e * e); }
+    else if (uFogMode > 0.5) { f = clamp((fd - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0); }
+  }
+  gl_FragColor = vec4(mix(c, uFogColor, f), 1.0);
+}`;
+
+
+/* --------------------------------------------------------------- mid LOD --
+   The same figure at a third of the cost: the silhouette survives, the detail
+   does not. Six-sided torso, four-sided limbs, no garment sub-bits, a plain
+   hair cap instead of the lumpy mass, no ears, no nose, a 2 x 3 face patch.  */
+function midBodyGeometry() {
+  const G = Geo();
+  const sides = 8;
+  /* every ring that touches the silhouette, at the near figure's heights and
+     radii and the same side counts: the outline is identical by construction.
+     What is saved is what sits inside it - the carried bits and the face. */
+  G.prism([
+    { y: 0.84, rx: 0.132, rz: 0.094 },
+    { y: 0.95, rx: 0.152, rz: 0.101 },
+    { y: 1.04, rx: 0.143, rz: 0.094 },
+    { y: 1.16, rx: 0.156, rz: 0.104 },
+    { y: 1.30, rx: 0.170, rz: 0.108 },
+    { y: 1.348, rx: 0.176, rz: 0.104 },
+    { y: 1.396, rx: 0.150, rz: 0.090 },
+    { y: 1.428, rx: 0.122, rz: 0.078 }
+  ], sides, CLOTH, SEG_NONE, 0);
+  G.capRing({ y: 0.84, rx: 0.132, rz: 0.094 }, sides, CLOTH, SEG_NONE, 0);
+  G.capRing({ y: 1.428, rx: 0.122, rz: 0.078 }, sides, CLOTH, SEG_NONE, 0);
+  G.prism([{ y: 1.36, rx: 0.052, rz: 0.052 }, { y: 1.50, rx: 0.047, rz: 0.047 }], 6, SKIN, SEG_NONE, 0);
+  for (const s of [-1, 1]) {
+    const cx = s * 0.095;
+    const thigh = s < 0 ? SEG_THIGH_L : SEG_THIGH_R, shin = s < 0 ? SEG_SHIN_L : SEG_SHIN_R;
+    G.prism([
+      { y: 0.99, rx: 0.083, rz: 0.091, cx },
+      { y: 0.75, rx: 0.072, rz: 0.080, cx },
+      { y: 0.50, rx: 0.060, rz: 0.066, cx }
+    ], 6, TROUSER, thigh, 0);
+    G.prism([
+      { y: 0.50, rx: 0.060, rz: 0.066, cx },
+      { y: 0.28, rx: 0.049, rz: 0.053, cx },
+      { y: 0.10, rx: 0.039, rz: 0.045, cx }
+    ], 6, TROUSER, shin, 0);
+    G.box([cx, 0.045, 0.045], [0.052, 0.043, 0.115], SHOE, shin, 0);
+  }
+  for (const s of [-1, 1]) {
+    const cx = s * 0.142;
+    const up = s < 0 ? SEG_UPARM_L : SEG_UPARM_R, fore = s < 0 ? SEG_FORE_L : SEG_FORE_R;
+    G.prism([
+      { y: 1.400, rx: 0.015, rz: 0.019, cx: s * 0.116 },
+      { y: 1.352, rx: 0.050, rz: 0.054, cx },
+      { y: 1.24, rx: 0.044, rz: 0.048, cx },
+      { y: 1.08, rx: 0.039, rz: 0.043, cx }
+    ], 6, CLOTH, up, 0);
+    G.prism([
+      { y: 1.08, rx: 0.038, rz: 0.042, cx },
+      { y: 0.95, rx: 0.033, rz: 0.036, cx },
+      { y: 0.83, rx: 0.029, rz: 0.032, cx }
+    ], 6, SKIN, fore, 0);
+    G.box([cx, 0.79, 0.008], [0.031, 0.047, 0.024], SKIN, fore, 0);
+  }
+  G.prism([
+    { y: 1.02, rx: 0.148, rz: 0.099 },
+    { y: 0.86, rx: 0.160, rz: 0.108 },
+    { y: 0.64, rx: 0.172, rz: 0.118 }
+  ], sides, CLOTH, SEG_NONE, BM(B_KURTA));
+  G.prism([
+    { y: 1.00, rx: 0.156, rz: 0.102 },
+    { y: 0.62, rx: 0.198, rz: 0.150 },
+    { y: 0.24, rx: 0.244, rz: 0.192 }
+  ], sides, ACCENT, SEG_NONE, BM(B_SAREE));
+  G.prism([
+    { y: 0.24, rx: 0.244, rz: 0.192 },
+    { y: 0.13, rx: 0.252, rz: 0.198 }
+  ], sides, CLOTH, SEG_NONE, BM(B_SAREE));
+  G.capRing({ y: 0.13, rx: 0.252, rz: 0.198 }, sides, CLOTH, SEG_NONE, BM(B_SAREE));
+  G.quad([-0.100, 1.40, 0.055], [-0.012, 1.41, 0.095], [0.055, 1.20, 0.125], [-0.055, 1.18, 0.108], ACCENT, SEG_NONE, BM(B_SAREE));
+  return G.build();
+}
+
+function midHeadGeometry() {
+  const G = Geo();
+  const sides = 8;
+  const RAD = Math.PI / 180;
+  const a0 = 74 * RAD, a1 = 286 * RAD;
+  /* the same skull rings and the same hair mass as the near head, at six sides
+     instead of eight: the outline has to match, or the swap shows */
+  G.prism([
+    { y: -0.060, rx: 0.046, rz: 0.052 },
+    { y: 0.004, rx: 0.054, rz: 0.072 },
+    { y: 0.035, rx: 0.066, rz: 0.088 },
+    { y: 0.075, rx: 0.074, rz: 0.097 },
+    { y: 0.118, rx: 0.078, rz: 0.100 },
+    { y: 0.165, rx: 0.075, rz: 0.097 },
+    { y: 0.200, rx: 0.062, rz: 0.082 },
+    { y: 0.216, rx: 0.028, rz: 0.038 }
+  ], sides, SKIN, SEG_NONE, 0);
+  G.capRing({ y: 0.216, rx: 0.028, rz: 0.038 }, sides, SKIN, SEG_NONE, 0);
+  const sRx = (y) => y <= 0.035 ? lerp(0.054, 0.066, (y - 0.004) / 0.031)
+                  : y <= 0.075 ? lerp(0.066, 0.074, (y - 0.035) / 0.040)
+                  : lerp(0.074, 0.078, Math.min(1, (y - 0.075) / 0.043));
+  const sRz = (y) => y <= 0.035 ? lerp(0.072, 0.088, (y - 0.004) / 0.031)
+                  : y <= 0.075 ? lerp(0.088, 0.097, (y - 0.035) / 0.040)
+                  : lerp(0.097, 0.100, Math.min(1, (y - 0.075) / 0.043));
+  const hemY = (t) => 0.027 - 0.017 * (1 + Math.cos(t - Math.PI)) * 0.5
+                    + 0.0015 * Math.sin(t * 9 + 0.7) + 0.0008 * Math.sin(t * 5 + 2.1);
+  for (let k = 0; k < 9; k++) {
+    const t0 = a0 + (a1 - a0) * (k / 9), t1 = a0 + (a1 - a0) * ((k + 1) / 9);
+    const y0 = hemY(t0), y1 = hemY(t1);
+    G.quad([Math.sin(t0) * (sRx(y0) + 0.008), y0, Math.cos(t0) * (sRz(y0) + 0.008)],
+           [Math.sin(t1) * (sRx(y1) + 0.008), y1, Math.cos(t1) * (sRz(y1) + 0.008)],
+           [Math.sin(t1) * 0.086, 0.090, Math.cos(t1) * 0.108],
+           [Math.sin(t0) * 0.086, 0.090, Math.cos(t0) * 0.108], HAIR, SEG_NONE, 0);
+  }
+  /* the darker lip under the hem is silhouette too, so it stays */
+  for (let k = 0; k < 7; k++) {
+    const t0 = a0 + (a1 - a0) * (k / 7), t1 = a0 + (a1 - a0) * ((k + 1) / 7);
+    const y0 = hemY(t0) - 0.0085, y1 = hemY(t1) - 0.0085;
+    const u0 = hemY(t0) + 0.0035, u1 = hemY(t1) + 0.0035;
+    G.quad([Math.sin(t0) * (sRx(y0) + 0.0102), y0, Math.cos(t0) * (sRz(y0) + 0.0102)],
+           [Math.sin(t1) * (sRx(y1) + 0.0102), y1, Math.cos(t1) * (sRz(y1) + 0.0102)],
+           [Math.sin(t1) * (sRx(u1) + 0.0102), u1, Math.cos(t1) * (sRz(u1) + 0.0102)],
+           [Math.sin(t0) * (sRx(u0) + 0.0102), u0, Math.cos(t0) * (sRz(u0) + 0.0102)], HAIR2, SEG_NONE, 0);
+  }
+  /* the hair keeps its lumps and its ears: both are outline, and outline is
+     the one thing the cheap figure is not allowed to lose */
+  const lumpM = (t, i) => 1 + 0.055 * Math.abs(Math.sin(t * 5 + i * 0.7)) + 0.028 * Math.abs(Math.sin(t * 9 + i * 1.9));
+  const HS = 9;                       /* the same nine sides as the full head */
+  const bRings = [
+    { y: 0.090, rx: 0.086, rz: 0.108 },
+    { y: 0.158, rx: 0.089, rz: 0.109 },
+    { y: 0.198, rx: 0.085, rz: 0.102 }
+  ];
+  const hband = (rings, n, from, to, ph) => {
+    for (let i = 0; i < rings.length - 1; i++) {
+      const A = rings[i], B = rings[i + 1];
+      for (let k = 0; k < n; k++) {
+        const t0 = from + (to - from) * (k / n), t1 = from + (to - from) * ((k + 1) / n);
+        const j0 = lumpM(t0, i + ph), j1 = lumpM(t1, i + ph);
+        G.quad([Math.sin(t0) * A.rx * j0, A.y, Math.cos(t0) * A.rz * j0],
+               [Math.sin(t1) * A.rx * j1, A.y, Math.cos(t1) * A.rz * j1],
+               [Math.sin(t1) * B.rx * j1, B.y, Math.cos(t1) * B.rz * j1],
+               [Math.sin(t0) * B.rx * j0, B.y, Math.cos(t0) * B.rz * j0], HAIR, SEG_NONE, 0);
+      }
+    }
+  };
+  hband(bRings, HS, a0, a1, 0);
+  /* the crown closes the same way it does on the full head */
+  hband([{ y: 0.198, rx: 0.084, rz: 0.100 }, { y: 0.216, rx: 0.070, rz: 0.086 }, { y: 0.230, rx: 0.032, rz: 0.042 }], HS, 0, TAU, 2);
+  G.capRing({ y: 0.230, rx: 0.032, rz: 0.042 }, HS, HAIR, SEG_NONE, 0);
+  for (const e of [-1, 1]) G.box([e * 0.078, 0.108, 0.0], [0.011, 0.028, 0.020], SKIN, SEG_NONE, 0);
+  const P = (u, v) => {
+    const sx = (u - 0.5) * 2;
+    return [sx * 0.072, 0.014 + v * 0.166, 0.100 - 0.040 * sx * sx];
+  };
+  const UV = (u, v) => [0.06 + u * 0.88, 0.05 + (1 - v) * 0.90];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) {
+    const u0 = i / 2, u1 = (i + 1) / 2, v0 = j / 3, v1 = (j + 1) / 3;
+    G.quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), FACE, SEG_NONE, 0,
+           UV(u0, v0), UV(u1, v0), UV(u1, v1), UV(u0, v1));
+  }
+  return G.build();
+}
+
+/* ----------------------------------------------------------------- far LOD --
+   Past 45 m a person is a silhouette and a colour. The billboard is drawn from
+   the same proportions as the near figure, in three walk phases, on a canvas:
+   no photograph, nothing to download. Its base sits on the pavement at the
+   figure's own feet, so the ground blob it stands on still lines up.          */
+function buildFarAtlas(THREE) {
+  const CELL = 64, ROWS = 3, W = CELL, H = CELL * ROWS;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const m = document.createElement('canvas'); m.width = W; m.height = H;
+  const mg = m.getContext('2d');
+  mg.fillStyle = '#000'; mg.fillRect(0, 0, W, H);
+  const SKIN = '#c08a63', HAIR = '#241a14', TROUSER = '#3a4256';
+  for (let r = 0; r < ROWS; r++) {
+    const y0 = r * CELL, ph = r / ROWS;
+    const sw = Math.sin(ph * Math.PI * 2) * 0.30;      // stride, in cell widths
+    const cx = CELL * 0.5;
+    const legW = CELL * 0.15;
+    /* legs */
+    g.fillStyle = TROUSER;
+    for (const s of [-1, 1]) {
+      const off = s * sw * CELL * 0.30;
+      g.beginPath();
+      g.moveTo(cx + s * legW * 0.45 - legW * 0.35, CELL * 0.98);
+      g.lineTo(cx + s * legW * 0.45 + legW * 0.35, CELL * 0.98);
+      g.lineTo(cx + s * legW * 0.45 + legW * 0.30 + off * 0.5, CELL * 0.50);
+      g.lineTo(cx + s * legW * 0.45 - legW * 0.30 + off * 0.5, CELL * 0.50);
+      g.closePath(); g.fill();
+    }
+    /* torso, a trapezoid with a shoulder line */
+    g.fillStyle = '#d8d8d8';
+    g.beginPath();
+    g.moveTo(cx - CELL * 0.20, CELL * 0.50);
+    g.lineTo(cx + CELL * 0.20, CELL * 0.50);
+    g.lineTo(cx + CELL * 0.22, CELL * 0.24);
+    g.lineTo(cx - CELL * 0.22, CELL * 0.24);
+    g.closePath(); g.fill();
+    /* arms */
+    g.fillStyle = SKIN;
+    for (const s of [-1, 1]) {
+      const off = -s * sw * CELL * 0.22;
+      g.fillRect(cx + s * CELL * 0.21 - CELL * 0.035 + off * 0.3, CELL * 0.26, CELL * 0.07, CELL * 0.24);
+    }
+    /* neck and head */
+    g.fillStyle = SKIN;
+    g.fillRect(cx - CELL * 0.035, CELL * 0.20, CELL * 0.07, CELL * 0.05);
+    g.beginPath(); g.ellipse(cx, CELL * 0.135, CELL * 0.085, CELL * 0.095, 0, 0, TAU); g.fill();
+    /* hair: the back of the skull */
+    g.fillStyle = HAIR;
+    g.beginPath(); g.ellipse(cx, CELL * 0.120, CELL * 0.090, CELL * 0.088, 0, Math.PI, TAU); g.fill();
+    g.fillRect(cx - CELL * 0.090, CELL * 0.120, CELL * 0.180, CELL * 0.030);
+    /* the cloth mask: everything the figure's own colour should tint */
+    mg.fillStyle = '#fff';
+    mg.beginPath();
+    mg.moveTo(cx - CELL * 0.20, CELL * 0.50);
+    mg.lineTo(cx + CELL * 0.20, CELL * 0.50);
+    mg.lineTo(cx + CELL * 0.22, CELL * 0.24);
+    mg.lineTo(cx - CELL * 0.22, CELL * 0.24);
+    mg.closePath(); mg.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+  const mask = new THREE.CanvasTexture(m);
+  mask.minFilter = THREE.LinearFilter; mask.magFilter = THREE.LinearFilter;
+  return { tex, mask, rows: ROWS };
+}
+
+const FAR_VERT = `
+attribute float aPose;
+attribute vec3 aCloth;
+attribute vec3 aTrouser;
+varying vec2 vUv;
+varying vec3 vCloth;
+varying vec3 vTrouser;
+varying vec3 vNrm;
+varying vec3 vWpos;
+uniform float uRows;
+void main(){
+  vUv = vec2(uv.x, (uv.y + aPose) / uRows);
+  vCloth = aCloth; vTrouser = aTrouser;
+  vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vWpos = wp.xyz;
+  vNrm = normalize(mat3(instanceMatrix) * vec3(0.0, 0.0, 1.0));
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const FAR_FRAG = `
+uniform sampler2D uFar;
+uniform sampler2D uFarMask;
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform float uFogOn;
+uniform float uFogDensity;
+uniform float uFogMode;   /* 0 none, 1 linear (Fog/LinearFog), 2 exp2 (FogExp2) */
+varying vec2 vUv;
+varying vec3 vCloth;
+varying vec3 vTrouser;
+varying vec3 vNrm;
+varying vec3 vWpos;
+void main(){
+  vec4 t = texture2D(uFar, vUv);
+  if (t.a < 0.35) discard;
+  float m = texture2D(uFarMask, vUv).r;
+  vec3 base = mix(t.rgb, vCloth, m);
+  base = mix(base, vTrouser, step(0.93, 1.0 - vUv.y) * 0.0);
+  vec3 n = normalize(vNrm);
+  float sky = 0.5 + 0.5 * n.y;
+  vec3 c = base * (0.62 + 0.26 * sky);
+  float f = 0.0;
+  if (uFogOn > 0.5) {
+    float fd = length(vWpos - cameraPosition);
+    if (uFogMode > 1.5) { float e = uFogDensity * fd; f = 1.0 - exp(-e * e); }
+    else if (uFogMode > 0.5) { f = clamp((fd - uFogNear) / max(uFogFar - uFogNear, 1.0), 0.0, 1.0); }
+  }
   gl_FragColor = vec4(mix(c, uFogColor, f), 1.0);
 }`;
 
@@ -933,20 +1223,44 @@ export function mountPeople(ctx) {
   const world = ctx.world || {};
   const seed = (ctx.seed == null ? 7 : ctx.seed) >>> 0;
   const rng = mulberry32(seed);
-  let CROWD = Math.max(1, Math.min(62, (ctx.count == null ? 40 : ctx.count) | 0));
+  let CROWD = Math.max(1, Math.min(420, (ctx.count == null ? 40 : ctx.count) | 0));
   const CAP = CROWD + 1;                      // the last slot is the player
 
   const pavementAt = (x, z) => (world.pavementAt ? world.pavementAt(x, z) : 0);
   const solidAt = (x, z, r) => (world.solid ? world.solid(x, z, r) : null);
   const choose = (arr) => arr[Math.floor(rng() * arr.length) % arr.length];
 
-  const fog = scene.fog;
+  /* Fog comes in two shapes and the scene may swap one for the other after we
+     mount, so this is re-read, not sampled once. A linear ramp applied to a
+     FogExp2 fog leaves near/far undefined, the mix factor goes to 1, and every
+     figure is painted flat fog colour - silent, and it looks like a lighting
+     bug rather than ours. */
   const shared = {
-    uFogColor: { value: fog && fog.color ? new THREE.Color(fog.color.getHex()) : new THREE.Color(0xc9d4d8) },
-    uFogNear: { value: fog ? fog.near : 150 },
-    uFogFar: { value: fog ? fog.far : 600 },
-    uFogOn: { value: fog ? 1 : 0 }
+    uFogColor: { value: new THREE.Color(0xc9d4d8) },
+    uFogNear: { value: 0 },
+    uFogFar: { value: 1 },
+    uFogOn: { value: 0 },
+    uFogDensity: { value: 0 },
+    uFogMode: { value: 0 }
   };
+  function syncFog() {
+    const fog = scene.fog;
+    if (!fog) { shared.uFogOn.value = 0; shared.uFogMode.value = 0; return; }
+    if (fog.color && fog.color.isColor) shared.uFogColor.value.set(fog.color.getHex());
+    if (fog.isFogExp2) {
+      const d = Number.isFinite(fog.density) ? fog.density : 0;
+      if (d > 0) { shared.uFogDensity.value = d; shared.uFogMode.value = 2; shared.uFogOn.value = 1; }
+      else { shared.uFogMode.value = 0; shared.uFogOn.value = 0; }
+      return;
+    }
+    const near = Number.isFinite(fog.near) ? fog.near : null;
+    const far = Number.isFinite(fog.far) ? fog.far : null;
+    if (near !== null && far !== null && far > near) {
+      shared.uFogNear.value = near; shared.uFogFar.value = far;
+      shared.uFogMode.value = 1; shared.uFogOn.value = 1;
+    } else { shared.uFogMode.value = 0; shared.uFogOn.value = 0; }
+  }
+  syncFog();
 
   const atlas = buildFaceAtlas(THREE, rng);
 
@@ -966,6 +1280,10 @@ export function mountPeople(ctx) {
   const headG = headGeometry();
   const bodyGeo = toGeometry(bodyG);
   const headGeo = toGeometry(headG);
+  const midBodyG = midBodyGeometry();
+  const midHeadG = midHeadGeometry();
+  const midBodyGeo = toGeometry(midBodyG);
+  const midHeadGeo = toGeometry(midHeadG);
 
   function inst(name, size, mesh3) {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * size), size);
@@ -983,6 +1301,16 @@ export function mountPeople(ctx) {
   const hA = {
     aMisc: inst('aMisc', 2, headGeo), aCell: inst('aCell', 2, headGeo),
     aSkin: inst('aSkin', 3, headGeo), aHair: inst('aHair', 3, headGeo), aAccent: inst('aAccent', 3, headGeo)
+  };
+  /* the middle tier carries the same attributes on its own geometry */
+  const mbA = {
+    aAnim: inst('aAnim', 4, midBodyGeo), aMisc: inst('aMisc', 4, midBodyGeo), aArm: inst('aArm', 2, midBodyGeo),
+    aCloth: inst('aCloth', 3, midBodyGeo), aAccent: inst('aAccent', 3, midBodyGeo),
+    aTrouser: inst('aTrouser', 3, midBodyGeo), aSkin: inst('aSkin', 3, midBodyGeo)
+  };
+  const mhA = {
+    aMisc: inst('aMisc', 2, midHeadGeo), aCell: inst('aCell', 2, midHeadGeo),
+    aSkin: inst('aSkin', 3, midHeadGeo), aHair: inst('aHair', 3, midHeadGeo), aAccent: inst('aAccent', 3, midHeadGeo)
   };
 
   const bodyMat = new THREE.ShaderMaterial({
@@ -1003,7 +1331,38 @@ export function mountPeople(ctx) {
   headMesh.frustumCulled = false;
   headMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   headMesh.name = 'people-heads';
+
+  const midBodyMesh = new THREE.InstancedMesh(midBodyGeo, bodyMat, CAP);
+  midBodyMesh.frustumCulled = false; midBodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  midBodyMesh.name = 'people-bodies-mid'; midBodyMesh.count = 0;
+  const midHeadMesh = new THREE.InstancedMesh(midHeadGeo, headMat, CAP);
+  midHeadMesh.frustumCulled = false; midHeadMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  midHeadMesh.name = 'people-heads-mid'; midHeadMesh.count = 0;
+  const farAtlas = buildFarAtlas(THREE);
+  const farMat = new THREE.ShaderMaterial({
+    vertexShader: FAR_VERT, fragmentShader: FAR_FRAG, side: THREE.DoubleSide,
+    uniforms: Object.assign({ uFar: { value: farAtlas.tex }, uFarMask: { value: farAtlas.mask },
+                              uRows: { value: farAtlas.rows } }, shared)
+  });
+  const farGeo = new THREE.BufferGeometry();
+  farGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    -0.5, 0, 0,  0.5, 0, 0,  0.5, 1, 0,  -0.5, 1, 0
+  ]), 3));
+  farGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+  farGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  farGeo.computeVertexNormals();
+  const farPose = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);
+  farPose.setUsage(THREE.DynamicDrawUsage);
+  farGeo.setAttribute('aPose', farPose);
+  const farCloth = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+  farCloth.setUsage(THREE.DynamicDrawUsage); farGeo.setAttribute('aCloth', farCloth);
+  const farTrouser = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+  farTrouser.setUsage(THREE.DynamicDrawUsage); farGeo.setAttribute('aTrouser', farTrouser);
+  const farMesh = new THREE.InstancedMesh(farGeo, farMat, CAP);
+  farMesh.frustumCulled = false; farMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  farMesh.name = 'people-far'; farMesh.count = 0;
   scene.add(headMesh);
+  scene.add(midBodyMesh); scene.add(midHeadMesh); scene.add(farMesh);
 
   /* contact shadows, one sheet */
   const shCv = document.createElement('canvas');
@@ -1135,10 +1494,29 @@ export function mountPeople(ctx) {
     anchorX = ax; anchorZ = az; anchorSet = true;
     figures.length = 0;
     faceCursor = 0;
-    const pts = scanPavement(ax, az, 42);
+    const pts = scanPavement(ax, az, CROWD > 80 ? 118 : 42);
     if (!pts.length) return;
     const used = [];
+    let playerNow = ctx.player || null;
+    /* other crowds on the same pavement. The engine ships its own 40 figures;
+       two bodies on one spot is the only clash a player reads as a bug, so the
+       caller may hand us their positions, and we also pick up the engine crowd
+       from the world if it is reachable. */
+    const avoid = [];
+    const addAvoid = (x, z, r) => { if (Number.isFinite(x) && Number.isFinite(z)) avoid.push({ x, z, r: r || 0.9 }); };
+    if (Array.isArray(ctx.avoid)) for (const a of ctx.avoid) addAvoid(a.x, a.z, a.r);
+    try {
+      const c = (ctx.world && ctx.world.crowd) || (typeof window !== 'undefined' && window.__crowd) || null;
+      const d = c && c.debug ? c.debug() : null;
+      if (d && Array.isArray(d.figures)) for (const f of d.figures) addAvoid(f.x, f.z, 0.9);
+    } catch (e) { /* no engine crowd visible: nothing to avoid */ }
     const fits = (p, sep) => {
+      /* never stand in the player or between him and the camera: the camera
+         sits 1.4 m behind his head, so a figure 1.7 m behind him is 3 m from the
+         lens and covers the whole character. 2.6 m clears both. */
+      const pp = playerNow;
+      if (pp && Number.isFinite(pp.x) && Math.hypot(pp.x - p.x, pp.z - p.z) < 2.6) return false;
+      for (let i = 0; i < avoid.length; i++) if (Math.hypot(avoid[i].x - p.x, avoid[i].z - p.z) < avoid[i].r) return false;
       for (let i = 0; i < used.length; i++) if (Math.hypot(used[i].x - p.x, used[i].z - p.z) < sep) return false;
       return true;
     };
@@ -1324,8 +1702,9 @@ export function mountPeople(ctx) {
 
     /* 9. everybody else: walkers on the pavement, people standing at the kerb */
     let guard = 0;
-    while (figures.length < CROWD && guard++ < 400) {
-      const q = take(4.4, 40, 0.95);
+    const outer = CROWD > 80 ? 116 : 40;
+    while (figures.length < CROWD && guard++ < CROWD * 6) {
+      const q = take(4.4, outer, CROWD > 80 ? 0.85 : 0.95);
       if (!q) break;
       const r = rng();
       if (r < 0.56) {
@@ -1472,6 +1851,16 @@ export function mountPeople(ctx) {
   if (playerGroup) { groupWasVisible = playerGroup.visible; playerGroup.visible = false; }
   if (playerShadow) { shadowWasVisible = playerShadow.visible; playerShadow.visible = false; }
 
+  function hideEnginePlayer() {
+    if (playerGroup && playerGroup.visible) playerGroup.visible = false;
+    if (playerShadow && playerShadow.visible) playerShadow.visible = false;
+  }
+  /* the last word before the frame is drawn */
+  if (playerGroup || playerShadow) {
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = function () { hideEnginePlayer(); if (prev) prev.apply(this, arguments); };
+  }
+
   function stepPlayer(dt) {
     const p = playerSrc || ctx.player || null;
     if (!p || !Number.isFinite(p.x)) { playerShown = false; playerOn = false; return; }
@@ -1509,77 +1898,125 @@ export function mountPeople(ctx) {
   }
 
   /* ---- per-instance data ---- */
-  function writeBody(k, f) {
-    bA.aAnim.array[k * 4] = f.phase;
-    bA.aAnim.array[k * 4 + 1] = f.stride;
-    bA.aAnim.array[k * 4 + 2] = f.armSwing;
-    bA.aAnim.array[k * 4 + 3] = f.lean;
-    bA.aMisc.array[k * 4] = f.mode === 'walk' ? 0.013 : 0.005;
-    bA.aMisc.array[k * 4 + 1] = f.girth;
-    bA.aMisc.array[k * 4 + 2] = f.bits;
-    bA.aMisc.array[k * 4 + 3] = f.kitTone;
-    bA.aArm.array[k * 2] = f.armPose[0];
-    bA.aArm.array[k * 2 + 1] = f.armPose[1];
-    bA.aCloth.array[k * 3] = f.cloth[0]; bA.aCloth.array[k * 3 + 1] = f.cloth[1]; bA.aCloth.array[k * 3 + 2] = f.cloth[2];
-    bA.aAccent.array[k * 3] = f.accent[0]; bA.aAccent.array[k * 3 + 1] = f.accent[1]; bA.aAccent.array[k * 3 + 2] = f.accent[2];
-    bA.aTrouser.array[k * 3] = f.trouser[0]; bA.aTrouser.array[k * 3 + 1] = f.trouser[1]; bA.aTrouser.array[k * 3 + 2] = f.trouser[2];
-    bA.aSkin.array[k * 3] = f.skin[0]; bA.aSkin.array[k * 3 + 1] = f.skin[1]; bA.aSkin.array[k * 3 + 2] = f.skin[2];
+  function writeBody(k, f, A) {
+    A = A || bA;
+    A.aAnim.array[k * 4] = f.phase;
+    A.aAnim.array[k * 4 + 1] = f.stride;
+    A.aAnim.array[k * 4 + 2] = f.armSwing;
+    A.aAnim.array[k * 4 + 3] = f.lean;
+    A.aMisc.array[k * 4] = f.mode === 'walk' ? 0.013 : 0.005;
+    A.aMisc.array[k * 4 + 1] = f.girth;
+    A.aMisc.array[k * 4 + 2] = f.bits;
+    A.aMisc.array[k * 4 + 3] = f.kitTone;
+    A.aArm.array[k * 2] = f.armPose[0];
+    A.aArm.array[k * 2 + 1] = f.armPose[1];
+    A.aCloth.array[k * 3] = f.cloth[0]; A.aCloth.array[k * 3 + 1] = f.cloth[1]; A.aCloth.array[k * 3 + 2] = f.cloth[2];
+    A.aAccent.array[k * 3] = f.accent[0]; A.aAccent.array[k * 3 + 1] = f.accent[1]; A.aAccent.array[k * 3 + 2] = f.accent[2];
+    A.aTrouser.array[k * 3] = f.trouser[0]; A.aTrouser.array[k * 3 + 1] = f.trouser[1]; A.aTrouser.array[k * 3 + 2] = f.trouser[2];
+    A.aSkin.array[k * 3] = f.skin[0]; A.aSkin.array[k * 3 + 1] = f.skin[1]; A.aSkin.array[k * 3 + 2] = f.skin[2];
   }
-  function writeHead(k, f) {
-    hA.aMisc.array[k * 2] = f.bits;
-    hA.aMisc.array[k * 2 + 1] = 0;
-    hA.aCell.array[k * 2] = f.cell[0];
-    hA.aCell.array[k * 2 + 1] = f.cell[1];
-    hA.aSkin.array[k * 3] = f.skin[0]; hA.aSkin.array[k * 3 + 1] = f.skin[1]; hA.aSkin.array[k * 3 + 2] = f.skin[2];
-    hA.aHair.array[k * 3] = f.hair[0]; hA.aHair.array[k * 3 + 1] = f.hair[1]; hA.aHair.array[k * 3 + 2] = f.hair[2];
-    hA.aAccent.array[k * 3] = f.accent[0]; hA.aAccent.array[k * 3 + 1] = f.accent[1]; hA.aAccent.array[k * 3 + 2] = f.accent[2];
+  function writeHead(k, f, A) {
+    A = A || hA;
+    A.aMisc.array[k * 2] = f.bits;
+    A.aMisc.array[k * 2 + 1] = 0;
+    A.aCell.array[k * 2] = f.cell[0];
+    A.aCell.array[k * 2 + 1] = f.cell[1];
+    A.aSkin.array[k * 3] = f.skin[0]; A.aSkin.array[k * 3 + 1] = f.skin[1]; A.aSkin.array[k * 3 + 2] = f.skin[2];
+    A.aHair.array[k * 3] = f.hair[0]; A.aHair.array[k * 3 + 1] = f.hair[1]; A.aHair.array[k * 3 + 2] = f.hair[2];
+    A.aAccent.array[k * 3] = f.accent[0]; A.aAccent.array[k * 3 + 1] = f.accent[1]; A.aAccent.array[k * 3 + 2] = f.accent[2];
   }
   function flushStatic() {
     for (const key in bA) bA[key].needsUpdate = true;
     for (const key in hA) hA[key].needsUpdate = true;
+    for (const key in mbA) mbA[key].needsUpdate = true;
+    for (const key in mhA) mhA[key].needsUpdate = true;
   }
 
   const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(),
         _s = new THREE.Vector3(), _e = new THREE.Euler(), _Y = new THREE.Vector3(0, 1, 0);
 
-  function drawFigure(k, f) {
+  /* the neck joint rides the body's own lean */
+  function headMatrix(f) {
+    const s = f.height / 1.70;
+    const lz = 0.54 * Math.sin(f.lean), ly = 0.95 + 0.54 * Math.cos(f.lean);
+    const hs = s;
+    _v.set(f.x + Math.sin(f.heading) * lz * s, f.y + ly * s, f.z + Math.cos(f.heading) * lz * s);
+    _e.set(f.headPitch + f.lean, f.heading + f.headYaw, f.headRoll, 'YXZ');
+    _q.setFromEuler(_e);
+    _s.set(hs, hs, hs);
+    return _m.compose(_v, _q, _s);
+  }
+  function bodyMatrix(f) {
     const s = f.height / 1.70;
     _v.set(f.x, f.y, f.z);
     _e.set(0, f.heading, f.bodyRoll || 0, 'YXZ');
     _q.setFromEuler(_e);
     _s.set(s, s, s);
-    _m.compose(_v, _q, _s);
-    bodyMesh.setMatrixAt(k, _m);
-
-    /* the neck joint, carried by the body's own lean */
-    const lz = 0.54 * Math.sin(f.lean), ly = 0.95 + 0.54 * Math.cos(f.lean);
-    const hs = s * 1.0;
-    _v.set(f.x + Math.sin(f.heading) * lz * s, f.y + ly * s, f.z + Math.cos(f.heading) * lz * s);
-    _e.set(f.headPitch + f.lean, f.heading + f.headYaw, f.headRoll, 'YXZ');
-    _q.setFromEuler(_e);
-    _s.set(hs, hs, hs);
-    _m.compose(_v, _q, _s);
-    headMesh.setMatrixAt(k, _m);
-
+    return _m.compose(_v, _q, _s);
+  }
+  function shadowMatrix(f, k) {
+    const s = f.height / 1.70;
     _v.set(f.x, f.y + 0.015, f.z);
     _e.set(-Math.PI / 2, 0, 0, 'XYZ');
     _q.setFromEuler(_e);
     _s.set(0.92 * s, 1.12 * s, 1);
-    _m.compose(_v, _q, _s);
-    shadowMesh.setMatrixAt(k, _m);
-
-    bA.aAnim.array[k * 4] = f.phase % 1;
+    shadowMesh.setMatrixAt(k, _m.compose(_v, _q, _s));
+  }
+  function farMatrix(f, k, px, pz) {
+    const s = f.height / 1.70;
+    const yaw = Math.atan2(px - f.x, pz - f.z);
+    _v.set(f.x, f.y, f.z);
+    _e.set(0, yaw, 0, 'YXZ');
+    _q.setFromEuler(_e);
+    _s.set(0.66 * s, f.height, 1);
+    farMesh.setMatrixAt(k, _m.compose(_v, _q, _s));
+    farPose.array[k] = (f.phase % 1) * 3 | 0;
+    farCloth.array[k * 3] = f.cloth[0]; farCloth.array[k * 3 + 1] = f.cloth[1]; farCloth.array[k * 3 + 2] = f.cloth[2];
+    farTrouser.array[k * 3] = f.trouser[0]; farTrouser.array[k * 3 + 1] = f.trouser[1]; farTrouser.array[k * 3 + 2] = f.trouser[2];
   }
 
+  /* three tiers, chosen by distance from the player: the full figure inside
+     22 m, the cheap figure to 45 m, a billboard past that. The swap distance
+     is set so the two tiers differ by under two pixels on screen.            */
+  const LOD_NEAR = 22, LOD_MID = 45;
+  const tierCount = { near: 0, mid: 0, far: 0 };
+
   function draw() {
-    let k = 0;
-    for (const f of figures) drawFigure(k++, f);
-    if (playerShown) drawFigure(k++, playerFig);
-    bodyMesh.count = k; headMesh.count = k; shadowMesh.count = k;
+    const p = anchorPoint();
+    let kn = 0, km = 0, kf = 0, ks = 0;
+    const put = (f) => {
+      const d = Math.hypot(f.x - p.x, f.z - p.z);
+      if (d <= LOD_NEAR) {
+        writeBody(kn, f, bA); writeHead(kn, f, hA);
+        bodyMesh.setMatrixAt(kn, bodyMatrix(f));
+        headMesh.setMatrixAt(kn, headMatrix(f));
+        kn++;
+      } else if (d <= LOD_MID) {
+        writeBody(km, f, mbA); writeHead(km, f, mhA);
+        midBodyMesh.setMatrixAt(km, bodyMatrix(f));
+        midHeadMesh.setMatrixAt(km, headMatrix(f));
+        km++;
+      } else {
+        farMatrix(f, kf, p.x, p.z);
+        kf++;
+      }
+      shadowMatrix(f, ks++);
+    };
+    for (const f of figures) put(f);
+    if (playerShown) put(playerFig);
+    bodyMesh.count = kn; headMesh.count = kn;
+    midBodyMesh.count = km; midHeadMesh.count = km;
+    farMesh.count = kf;
+    shadowMesh.count = ks;
     bodyMesh.instanceMatrix.needsUpdate = true;
     headMesh.instanceMatrix.needsUpdate = true;
+    midBodyMesh.instanceMatrix.needsUpdate = true;
+    midHeadMesh.instanceMatrix.needsUpdate = true;
+    farMesh.instanceMatrix.needsUpdate = true;
     shadowMesh.instanceMatrix.needsUpdate = true;
-    bA.aAnim.needsUpdate = true;
+    farPose.needsUpdate = true; farCloth.needsUpdate = true; farTrouser.needsUpdate = true;
+    flushStatic();
+    tierCount.near = kn; tierCount.mid = km; tierCount.far = kf;
   }
 
   function anchorPoint() {
@@ -1592,13 +2029,21 @@ export function mountPeople(ctx) {
   }
 
   const triBody = bodyG.tris, triHead = headG.tris, triShadow = 2;
+  const triMid = midBodyG.tris + midHeadG.tris, triFar = 2;
   function stats() {
     const n = CROWD + (playerShown ? 1 : 0);
+    const tn = tierCount.near, tm = tierCount.mid, tf = tierCount.far;
+    let calls = 0;
+    if (tn) calls += 2;
+    if (tm) calls += 2;
+    if (tf) calls += 1;
+    if (tn + tm + tf) calls += 1;
     const out = {
-      drawCalls: 3,
-      triangles: (triBody + triHead + triShadow) * n,
+      drawCalls: calls,
+      triangles: (triBody + triHead) * tn + triMid * tm + (triFar + triShadow) * tf + triShadow * (tn + tm),
       figures: CROWD,
-      bodyTris: triBody, headTris: triHead
+      bodyTris: triBody, headTris: triHead, midTris: triMid,
+      near: tn, mid: tm, far: tf
     };
     if (ctx.stats) { ctx.stats.drawCalls = out.drawCalls; ctx.stats.triangles = out.triangles; }
     return out;
@@ -1618,6 +2063,10 @@ export function mountPeople(ctx) {
     count: CROWD,
     update(dt) {
       const step = Math.min(0.05, dt || 0.016);
+      /* the engine re-shows its own player every frame, and its own update may
+         run after ours: hide it again at render time, when nothing can undo it */
+      hideEnginePlayer();
+      syncFog();
       clock += step;
       const a = anchorPoint();
       if (!anchorSet || Math.hypot(a.x - anchorX, a.z - anchorZ) > 24) {
@@ -1626,11 +2075,52 @@ export function mountPeople(ctx) {
         flushStatic();
       }
       for (let i = 0; i < figures.length; i++) stepFigure(figures[i], step);
+      /* a figure that walks or is recycled into the player's bubble is pushed
+         out here, every frame: placement alone cannot keep the spot clear */
+      const pp = playerSrc || ctx.player;
+      if (pp && Number.isFinite(pp.x)) {
+        for (let i = 0; i < figures.length; i++) {
+          const f = figures[i], dx = f.x - pp.x, dz = f.z - pp.z, d = Math.hypot(dx, dz);
+          if (d < 2.6) {
+            const k = d > 1e-3 ? 2.75 / d : 1;
+            f.x = pp.x + (d > 1e-3 ? dx * k : 2.75);
+            f.z = pp.z + (d > 1e-3 ? dz * k : 0);
+            if (f.mode === 'idle') { f.headingT = Math.atan2(pp.x - f.x, pp.z - f.z); }
+          }
+        }
+      }
       stepPlayer(step);
       draw();
       stats();
     },
-    setPlayer(p) { playerSrc = p; },
+    /* debug hook: the meshes this module adds, so a test can isolate one */
+    __meshes: { bodyMesh, headMesh, midBodyMesh, midHeadMesh, farMesh, shadowMesh },
+    setPlayer(p) {
+      playerSrc = p;
+      /* the player walks; if he walks into a figure, move that figure aside
+         rather than letting two bodies share one silhouette */
+      if (!p || !Number.isFinite(p.x)) return;
+      for (let i = 0; i < figures.length; i++) {
+        const f = figures[i];
+        const dx = f.x - p.x, dz = f.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 2.6) {
+          const k = d > 1e-3 ? 2.75 / d : 1;
+          f.x = p.x + (d > 1e-3 ? dx * k : 2.75);
+          f.z = p.z + (d > 1e-3 ? dz * k : 0);
+          f.x = Math.max(-40, Math.min(40, f.x));
+          writeBody(i, f); writeHead(i, f);
+        }
+      }
+      flushStatic(); draw();
+    },
+    /* test hook: park figure i at a world position (used to photograph the LOD
+       boundary from a fixed camera) */
+    probe(i, x, y, z, heading) {
+      const f = figures[i];
+      if (!f) return false;
+      f.x = x; f.y = y; f.z = z; f.heading = heading; f.headingT = heading; f.mode = 'walk';
+      draw(); return true;
+    },
     atlasURL() { return atlas.canvas.toDataURL('image/png'); },
     setCount(n) { CROWD = Math.max(1, Math.min(CAP, n | 0)); place(anchorX, anchorZ); for (let i = 0; i < figures.length; i++) { writeBody(i, figures[i]); writeHead(i, figures[i]); } flushStatic(); draw(); stats(); },
     debug() {
@@ -1647,6 +2137,9 @@ export function mountPeople(ctx) {
     },
     dispose() {
       scene.remove(bodyMesh); scene.remove(headMesh); scene.remove(shadowMesh);
+      scene.remove(midBodyMesh); scene.remove(midHeadMesh); scene.remove(farMesh);
+      midBodyGeo.dispose(); midHeadGeo.dispose(); farGeo.dispose(); farMat.dispose();
+      farAtlas.tex.dispose(); farAtlas.mask.dispose();
       bodyGeo.dispose(); headGeo.dispose(); shGeo.dispose();
       bodyMat.dispose(); headMat.dispose(); shMat.dispose();
       atlas.tex.dispose(); shTex.dispose();
