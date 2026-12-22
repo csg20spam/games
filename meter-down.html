@@ -299,13 +299,13 @@ function buildRoadTex(){
   const r=road(),w=Math.max(40,Math.round(r.x1-r.x0)),h=1024;
   const c=document.createElement("canvas");c.width=w;c.height=h;
   const g=c.getContext("2d"),rnd=mulberry32(daySeed()*3+77);
-  for(let i=0;i<26;i++){
-    const x=rnd()*w,y=rnd()*h,pw=20+rnd()*90,ph=16+rnd()*70;
-    g.fillStyle=rnd()<0.5?"rgba(12,16,28,.35)":"rgba(60,70,104,.22)";
+  for(let i=0;i<18;i++){
+    const x=rnd()*w,y=rnd()*h,pw=12+rnd()*54,ph=10+rnd()*40;
+    g.fillStyle=rnd()<0.5?"rgba(12,16,28,.15)":"rgba(70,82,120,.10)";
     g.beginPath();g.ellipse(x,y,pw/2,ph/2,rnd()*3,0,7);g.fill();
   }
-  g.strokeStyle="rgba(10,13,22,.35)";
-  for(let i=0;i<7;i++){
+  g.strokeStyle="rgba(10,13,22,.16)";
+  for(let i=0;i<4;i++){
     g.lineWidth=1+rnd()*2;g.beginPath();let x=rnd()*w;g.moveTo(x,0);
     for(let y=0;y<h;y+=40){x+=(rnd()-0.5)*10;g.lineTo(x,y)}
     g.stroke();
