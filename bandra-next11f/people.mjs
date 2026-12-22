@@ -1851,9 +1851,25 @@ export function mountPeople(ctx) {
   if (playerGroup) { groupWasVisible = playerGroup.visible; playerGroup.visible = false; }
   if (playerShadow) { shadowWasVisible = playerShadow.visible; playerShadow.visible = false; }
 
+  /* the builder's own standing figures and billboards: index.html hides them once
+     when we mount, but anything that re-shows them leaves two crowds on the street
+     and the stale one still carries its own fog material. Hold them down. */
+  const extras = [];
+  let extrasSearched = 0;
+  function grabExtras() {
+    for (const n of ['standingFigures', 'figureBillboards']) {
+      const o = scene.getObjectByName(n);
+      if (o && extras.indexOf(o) < 0) extras.push(o);
+    }
+  }
+  function hideEngineExtras() {
+    if (extras.length < 2 && extrasSearched++ % 60 === 0) grabExtras();
+    for (let i = 0; i < extras.length; i++) if (extras[i].visible) extras[i].visible = false;
+  }
   function hideEnginePlayer() {
     if (playerGroup && playerGroup.visible) playerGroup.visible = false;
     if (playerShadow && playerShadow.visible) playerShadow.visible = false;
+    hideEngineExtras();
   }
   /* the last word before the frame is drawn */
   if (playerGroup || playerShadow) {
