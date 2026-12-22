@@ -114,6 +114,23 @@ export function createTrafficSim(opts){
   // ---- people --------------------------------------------------------------
   // Pedestrians are seeded on the footpath, not on the road, and they walk the
   // footpath. Attractors are the stalls and junctions they gather at.
+  // a walk along the footpath, not across the road: move mostly in z, jitter in x,
+  // and snap the result back onto the pavement the world says is there
+  function pavementGoal(p){
+    if (o.attractors.length && rand() < 0.3){
+      const att = o.attractors[Math.floor(rand() * o.attractors.length)];
+      return {x: att.x + (rand() - 0.5) * 4, z: att.z + (rand() - 0.5) * 4, gather: true};
+    }
+    const side = p.x >= 0 ? 1 : -1;
+    const z = p.z + (rand() - 0.5) * 80;
+    let x = p.x + (rand() - 0.5) * 2.0;
+    if (o.pavementAt && o.pavementAt(x, z) === null && o.nearestPavement){
+      const pav = o.nearestPavement(x, z, 8);
+      if (pav){ x = pav.x; }
+    }
+    return {x, z, gather: false};
+  }
+
   function seedPerson(p){
     const lane = lanes[Math.floor(rand() * lanes.length)];
     const t = rand() * (lane ? lane.total : 1);
@@ -214,20 +231,28 @@ export function createTrafficSim(opts){
         // new goal: along the footpath, or across the road at a crossing
         if (p.crossing && o.crossings && o.crossings.length){
           const c = o.crossings[Math.floor(rand() * o.crossings.length)];
-          p.goal = {x: c.x + (rand() - 0.5) * 3, z: c.z + (rand() - 0.5) * 3, gather: false};
+          p.goal = {x: c.x + (rand() - 0.5) * 3, z: c.z + (rand() - 0.5) * 3, gather: false, cross: true};
         }else{
-          p.goal = {x: p.x + (rand() - 0.5) * 70, z: p.z + (rand() - 0.5) * 70, gather: false};
+          p.goal = pavementGoal(p);
         }
         continue;
       }
       const vx = (dx / d) * p.speed, vz = (dz / d) * p.speed;
       let nx = p.x + vx * dt, nz = p.z + vz * dt;
 
-      // stay on the footpath: if the step would put us on the carriageway, slide
-      // along the kerb instead of walking into traffic
-      if (o.pavementAt && o.pavementAt(nx, nz) === null && o.nearestPavement){
-        const pav = o.nearestPavement(nx, nz, 6);
-        if (pav){ nx = pav.x; nz = pav.z; }
+      // stay on the footpath. Stepping onto the carriageway is only allowed at a
+      // crossing; anywhere else the person slides along the kerb instead.
+      if (o.pavementAt && o.pavementAt(nx, nz) === null){
+        const atCrossing = p.goal.cross || (o.crossings || []).some(c => Math.hypot(c.x - nx, c.z - nz) < 9);
+        if (!atCrossing){
+          const slide = {x: p.x, z: nz};
+          if (o.pavementAt(slide.x, slide.z) !== null){ nx = slide.x; nz = slide.z; }
+          else {
+            const pav = o.nearestPavement ? o.nearestPavement(nx, nz, 8) : null;
+            if (pav){ nx = pav.x; nz = pav.z; }
+            else { nx = p.x; nz = p.z; p.goal = pavementGoal(p); }
+          }
+        }
       }
       if (o.solid){
         const push = o.solid(nx, nz, 0.35);
@@ -249,10 +274,11 @@ export function createTrafficSim(opts){
   function stats(){
     const byClass = {};
     for (const v of vehicles) byClass[v.kind] = (byClass[v.kind] || 0) + 1;
-    const walking = people.filter(p => p.state === 'walk').length;
+    const standing = people.filter(p => p.wait > 0).length;
+    const walking = people.length - standing;
     return {
       vehicles: vehicles.length, byClass,
-      pedestrians: people.length, walking, standing: people.length - walking,
+      pedestrians: people.length, walking, standing,
       // the cost rule, stated plainly
       staticRemoved: people.length * o.staticPerMover,
       netFigures: people.length - people.length * o.staticPerMover
