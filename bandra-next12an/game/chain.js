@@ -1,0 +1,191 @@
+/* chain.js - the seven Linking Road cards, in order, and the moment the street is done.
+ *
+ * The chain owns three things the block used to own: which door is next, the arming
+ * that stops a card firing before he has walked, and the completion event. It owns
+ * no rendering: the card is the payoff scene's, the completion screen is complete.js's.
+ *
+ * The order is the walk order from the spawn, nearest first. A door is only served
+ * after the card on screen has been dismissed, so the second slip can never replace
+ * the first before it has been read.
+ */
+
+/* RADIUS 7, AND IT IS NOT FREE: job.js ORDER_BAND is 7.0 against this same fascia origin, so
+   the plate can never say HOLD TO ORDER outside the radius where this chain will serve. Change
+   one and you must change the other - the two disagreeing is what made the ring dead twice. */
+export const CHAIN = { radius: 7, armAfter: 3, fare: 10 };
+
+export function createChain({ doors, handover, card, save = null, onServe = null, onComplete = null,
+                              radius = CHAIN.radius, armAfter = CHAIN.armAfter, fare = CHAIN.fare }) {
+  /* the chain starts where the album is, not at the first door: a reload must not
+     walk him back to Guru Kripa to collect a card he already has as a repeat */
+  const served = new Set();
+  let pendingComplete = false;
+  if (save && save.state && save.state.seen) {
+    for (const d of doors) if ((save.state.seen[d.id] || 0) > 0) served.add(d.id);
+  }
+  const startedAt = served.size;
+  const seenOf = (id) => ((save && save.state && save.state.seen && save.state.seen[id]) || 0);
+  let armed = false, first = null, done = false;
+  let lockedId = null;          /* the door that just served: one interaction, one card */
+  let lastPos = null;
+
+  /* THE JOB LEADS THE CHAIN. The card is what says the dish is in his hand, so the door
+     the job sends him to has to be the door that serves next - otherwise he orders a
+     baida roti at Bademiya, the chain is still waiting on Guru Kripa six metres from the
+     spawn, and no card comes. The job moves its door to the head of the order; every
+     other door keeps the walk order it had. */
+  const order = doors.slice();
+  /* MEASURED FROM THE FASCIA, NOT THE STAND POINT. The stand is the pavement in front of
+     the shop, 2.5 to 8 m out already, so a radius measured from it is that much bigger than
+     it looks. Every door carries its fascia point and the measured distance to it; the
+     radius is checked against the fascia, which is what everyone assumes it means. */
+  const faceDist = (d, px, pz) => (d.fascia
+    ? Math.hypot(px - d.fascia[0], pz - d.fascia[1])
+    : Math.hypot(px - d.stand[0], pz - d.stand[1]));
+  /* THE NEAREST DOOR, ALWAYS - not the first in a fixed order. */
+  function nextDoor(px, pz) {
+    const left = order.filter(d => !served.has(d.id));
+    if (!left.length) return null;
+    if (px == null) return left[0];
+    return left.slice().sort((a, b) => faceDist(a, px, pz) - faceDist(b, px, pz))[0];
+  }
+  /* A DOOR CAN BE HELD SHUT. The job's shop must not serve its card the moment he walks
+     up to the counter - the card is what says the dish is in his hand, so it comes when
+     the order is placed. Every other door serves on approach, as before. */
+  const blocked = new Set();
+  function setNext(id) {
+    const i = order.findIndex(d => d.id === id);
+    if (i <= 0) return false;
+    /* A NEW ORDER IS A NEW INTERACTION, and the lock must hear it. Releasing the
+       one-door-per-interaction lock by DISTANCE alone is fine for two shops across a lane
+       and impossible for two shops on ONE STAND: BDR-108 and BDR-109 stand two metres
+       apart, so after serving one, walking to the other never leaves the radius, the lock
+       never releases, and the second fare can never be served - the loop dead-ended there.
+       Being told a different door is next is the previous interaction ending. */
+    if (lockedId && lockedId !== id) lockedId = null;
+    const [d] = order.splice(i, 1);
+    order.unshift(d);
+    return true;
+  }
+
+  /* one frame of the world: px, pz are the player's position in tile metres */
+  function frame(px, pz) {
+    lastPos = { x: px, z: pz };
+    /* THE RECEIPT IS UP, SO NOTHING SERVES. The bill is a slip in the corner now, not a
+       full-screen modal, so a card could otherwise open behind it at the table. Same shape
+       as the run-end gate: one flag, checked where serving happens. */
+    if (window.__billUp) return null;
+    if (!first) first = { x: px, z: pz };
+    if (!armed && Math.hypot(px - first.x, pz - first.z) > armAfter) armed = true;
+    if (pendingComplete && !done && (!card || card.state.phase === 'dismissed')) {
+      pendingComplete = false;
+      done = true;
+      if (onComplete) onComplete({ served: [...served], total: doors.length, street: doors[0] && doors[0].street });
+    }
+    if (!armed || done) return null;
+    /* the card on screen must be closed before the next door opens; before the
+       first card there is nothing on screen, which is the idle phase */
+    const clear = !card || card.state.phase === 'idle' || card.state.phase === 'dismissed';
+    if (!clear) return null;
+    /* ONE DOOR PER INTERACTION. A card that collects itself from across a lane is the same
+       defect as a card that names the wrong shop: after a serve nothing else serves until
+       the player leaves the radius and comes back. */
+    if (lockedId) {
+      const d = doors.find(x => x.id === lockedId);
+      const away = !d || faceDist(d, px, pz) > radius + 2;
+      /* THE INTERACTION ENDS WHEN ITS CARD IS DISMISSED, and standing at another door is
+         the clearest possible statement that a new one has begun. Without this, two shops
+         on one stand can never both be collected on foot: after serving BDR-108 the player
+         is 2.9 m from its fascia while standing at BDR-109's door, the distance release
+         never fires, and the second card is refused with no explanation. The distance rule
+         still holds for every other case - you cannot collect twice without an intervening
+         dismissal, which is what one-door-per-interaction means. */
+      let other = false;
+      if (!away && card && card.state.phase === 'dismissed') {
+        other = doors.some(x => x.id !== lockedId && !served.has(x.id) && !blocked.has(x.id)
+                                 && faceDist(x, px, pz) <= radius);
+      }
+      if (away || other) lockedId = null; else return null;
+    }
+    const next = nextDoor(px, pz);
+    if (!next) return null;
+    if (blocked.has(next.id)) return null;
+    if (faceDist(next, px, pz) > radius) return null;
+    /* THE FARE IS COLLECTED FROM THE SEAT, SO THE CAR HAS TO BE STOPPED. job.js owns what a
+       stop is - in the auto, inside this same radius, under 1.0 m/s, held 0.2 s - and this
+       only asks it, so the card can never come up while he is driving past the shop. Fails
+       open when the job layer is not mounted, so a build without it still serves. */
+    if (typeof window !== 'undefined' && window.__job && window.__job.stopReady
+        && !window.__job.stopReady()) return null;
+
+    served.add(next.id);
+    lockedId = next.id;
+    const res = handover.complete(next.id, { fare: next.fare == null ? fare : next.fare });
+    if (res.ok) {
+      /* the card prints the dish and the line the card-dish file gave this shop,
+         not the placeholder the collection was built with */
+      res.face.dish = next.dish || res.face.dish;
+      res.face.line = res.firstCollection ? (next.line || '') : '';
+      res.face.street = next.street || res.face.street;
+      /* THE CARD NAMES THE DOOR HE IS STANDING AT. The collection dataset is keyed by its own
+         ids, so face.place came back empty for these doors and the canvas kept the name from
+         the previous card - a player walked to Copper Chimney and was handed a Tavaa card
+         while the plate beside it named the right shop. Every field the card prints now comes
+         from the door that served, not from a lookup that can miss. */
+      res.face.place = next.name || res.face.place;
+      res.face.shortStreet = next.street || res.face.shortStreet;
+      try { window.__lastFace = res.face; window.__lastDoor = next.id; } catch (e) {}
+      /* THE TILL ROW COUNTS THE DOORS THIS BUILD ARMS. The collection's own progress
+         counted every card in the dataset, so the card printed "3/7" on a street with
+         five doors - on the card, which is the object the player keeps. */
+      if (res.progress && Array.isArray(res.progress.streets)) {
+        const name = (next.street || '').toLowerCase();
+        res.progress = { ...res.progress, streets: res.progress.streets.map(s => {
+          if ((s.name || '').toLowerCase() !== name) return s;
+          const found = doors.filter(d => (seenOf(d.id) > 0)).length;
+          return { ...s, found, total: doors.length };
+        }) };
+      }
+      card.begin(res, { visits: res.n, receiptAlways: true, vendorLine: '' });
+    }
+    if (onServe) onServe(next, res, { served: [...served], total: doors.length });
+    /* the seventh card is the reward: the street is done when it is CLOSED, not
+       when it is thrown, or the completion screen covers the card it celebrates */
+    if (served.size === doors.length) pendingComplete = true;
+    return next;
+  }
+
+  return {
+    frame,
+    get served() { return [...served]; },
+    get next() { return nextDoor(lastPos && lastPos.x, lastPos && lastPos.z); },
+    faceDist,
+    setNext,
+    /* THE SHIFT GOES ON. After the fifth fare there is no next door, so the chain has to be
+       able to start over: the same doors serve again (the card counts the visit), the
+       album keeps what it has, and the walk order is rebuilt from where he is standing. */
+    reopen(from) {
+      served.clear();
+      done = false;
+      armed = false;
+      lockedId = null;
+      first = from ? { x: from.x, z: from.z } : null;
+      blocked.clear();
+      return true;
+    },
+    blockDoor(id) { blocked.add(id); },
+    unblockDoor(id) { blocked.delete(id); if (lockedId && lockedId !== id) lockedId = null; },
+    get done() { return done; },
+    get armed() { return armed; },
+    count() { return served.size; },
+    get resumedFrom() { return startedAt; },
+    /* the album, not the session: the run card must show every card he holds, so a
+       reload does not shrink it to the cards collected since the page loaded */
+    collectedCards() {
+      const seen = (save && save.state && save.state.seen) || {};
+      return doors.filter(d => (seen[d.id] || 0) > 0)
+                  .map(d => ({ id: d.id, name: d.name, dish: d.dish, also: d.also,
+                               street: d.street, n: seen[d.id] || 1, fare: d.fare }));
+    }
+  };
+}
