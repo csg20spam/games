@@ -24,6 +24,8 @@
   #toast.on{opacity:1}
   .panel{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;gap:12px;padding:24px 20px calc(24px + env(safe-area-inset-bottom));background:rgba(15,19,33,.93);overflow-y:auto}
   .panel.on{display:flex}
+  #pOver{justify-content:flex-end;background:linear-gradient(to bottom,rgba(15,19,33,0) 0%,rgba(15,19,33,.55) 30%,rgba(15,19,33,.94) 55%,rgba(15,19,33,.97) 100%)}
+  #pOver h1{font-size:26px}
   .panel h1{font:700 30px/1.05 system-ui;margin:0;letter-spacing:-.02em}
   .panel h1 span{color:var(--yellow)}
   .panel p{margin:0;font-size:14px;line-height:1.5;color:#c9cfe2}
@@ -394,7 +396,7 @@ function drawEndArt(){
   }
   ctx.setLineDash([]);ctx.globalAlpha=1;
   /* the stamp */
-  const cx=W/2,cy=H*0.42,scale=0.7+0.3*k;
+  const cx=W/2,cy=H*0.33,scale=0.7+0.3*k;
   ctx.translate(cx,cy);ctx.rotate(-0.09);ctx.scale(scale,scale);
   ctx.globalAlpha=k;
   const bw=Math.min(W-56,320),bh=104;
