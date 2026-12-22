@@ -332,7 +332,7 @@ export function createTrafficSim(opts){
 // while the other stays packed. This is the same strided compaction the world
 // already does for the phone tier, applied here so the engine build does not
 // need to change.
-export function retireStatics(scene, removeCount){
+export function retireStatics(scene, removeCount, THREE){
   const mesh = scene.getObjectByName ? scene.getObjectByName('standingFigures') : null;
   if (!mesh || !mesh.isInstancedMesh || removeCount <= 0) return 0;
   const have = mesh.count;
@@ -366,7 +366,7 @@ export function attachToWorld(world, THREE, opts){
     solid: world.solid, groundHeight: world.groundHeight
   }, o));
   const render = createTrafficRender(THREE, world.scene, sim, o);
-  const retired = retireStatics(world.scene, sim.people.length * (o.staticPerMover ?? 6));
+  const retired = retireStatics(world.scene, sim.people.length * (o.staticPerMover ?? 6), THREE);
   if (world.addSystem) world.addSystem('streetLife', 150, d => render.tick(d));
   else world.scene.userData.streetLife = {tick: d => render.tick(d)};
   return {sim, render, retired, triangles: render.triangles(), tick: d => render.tick(d)};
