@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12141a">
+<title>Bandra — street</title>
+<style>
+  :root{ --ink:#f4f1e8; --dim:#a8a49a; --accent:#f2c400; --bg:#12141a; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none;}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;}
+  .hud{position:fixed;z-index:5;pointer-events:none;}
+
+  /* errand clock, top left */
+  #clock{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));}
+  #clock b{display:block;font-size:34px;line-height:1;font-weight:800;letter-spacing:-1px;
+    font-variant-numeric:tabular-nums;text-shadow:0 2px 12px rgba(0,0,0,.6);}
+  #clock span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);}
+  #clock.warn b{color:#ff7a5c;}
+  #clock .delta{position:absolute;left:0;top:36px;font-size:15px;font-weight:800;color:#ff7a5c;
+    opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;}
+  #clock .delta.on{opacity:1;transform:translateY(0);}
+
+  /* perf, top right */
+  #perf{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+    font-size:10px;line-height:1.4;color:#cfcabd;background:rgba(12,14,18,.5);
+    border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:5px 8px;text-align:right;
+    font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);}
+  #perf i{color:var(--accent);font-style:normal;}
+
+  /* stick, bottom left */
+  #stick{position:fixed;z-index:6;left:calc(22px + env(safe-area-inset-left));
+    bottom:calc(26px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.055),rgba(255,255,255,.02));
+    border:1px solid rgba(255,255,255,.13);pointer-events:auto;touch-action:none;}
+  #knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+    background:rgba(244,241,232,.72);box-shadow:0 2px 10px rgba(0,0,0,.4);}
+
+  /* action, bottom right */
+  #act{position:fixed;z-index:6;right:calc(20px + env(safe-area-inset-right));
+    bottom:calc(30px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.16);background:rgba(18,20,26,.6);color:var(--ink);
+    pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    font:600 13px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    transition:transform .12s,background .16s,border-color .16s;backdrop-filter:blur(6px);}
+  #act small{font-size:9px;letter-spacing:.06em;color:var(--dim);font-weight:500;max-width:80px;
+    text-align:center;line-height:1.1;}
+  #act.on{background:rgba(242,196,0,.16);border-color:rgba(242,196,0,.7);transform:scale(1.04);}
+  #act.on small{color:#f2c400;}
+  #act:active{transform:scale(.96);}
+
+  /* speech bubbles, projected */
+  #bubbles{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;}
+  .bub{position:absolute;left:0;top:0;transform:translate(-50%,-100%);
+    background:rgba(14,16,21,.9);border:1px solid rgba(255,255,255,.14);border-radius:11px;
+    padding:6px 10px;font-size:13px;line-height:1.25;max-width:210px;color:#f4f1e8;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);opacity:0;transition:opacity .14s;white-space:nowrap;}
+  .bub.on{opacity:1;}
+  .bub.cold{border-color:rgba(255,122,92,.5);}
+
+  /* hint + toast */
+  #hint{left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
+    font-size:12.5px;letter-spacing:.04em;color:#f4f1e8;text-align:center;opacity:1;
+    background:rgba(12,14,18,.74);border:1px solid rgba(255,255,255,.16);border-radius:999px;
+    padding:7px 15px;backdrop-filter:blur(6px);white-space:nowrap;
+    transition:opacity .4s;}
+  #toast{left:50%;transform:translate(-50%,8px);top:calc(64px + env(safe-area-inset-top));
+    font-size:13px;font-weight:600;background:rgba(14,16,21,.86);border:1px solid rgba(255,255,255,.14);
+    border-radius:999px;padding:7px 14px;opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap;}
+  #toast.on{opacity:1;transform:translate(-50%,0);}
+
+  #flash{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:#ff5a3c;
+    transition:opacity .16s;}
+  #flash.on{opacity:.13;transition:opacity .02s;}
+
+  /* late overlay */
+  #late{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;background:rgba(10,11,14,.82);backdrop-filter:blur(3px);text-align:center;padding:24px;}
+  #late.on{display:flex;}
+  #late b{font-size:26px;letter-spacing:-.5px;}
+  #late p{margin:0;color:var(--dim);font-size:13px;line-height:1.4;max-width:280px;}
+  #late button{margin-top:8px;pointer-events:auto;border:1px solid rgba(255,255,255,.2);
+    background:rgba(242,196,0,.16);color:#f2c400;border-radius:999px;padding:11px 22px;font:600 14px inherit;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bubbles"></div>
+<div class="hud" id="clock"><b>3:00</b><span>parcel</span><div class="delta" id="delta"></div></div>
+<div class="hud" id="perf">loading</div>
+<div id="stick"><div id="knob"></div></div>
+<button id="act">talk<small id="actWho">&nbsp;</small></button>
+<div class="hud" id="hint">walk up to someone</div>
+<div class="hud" id="toast"></div>
+<div id="flash"></div>
+<div id="late"><b>The parcel went cold.</b><p>Fighting costs time, and time is the errand.</p><button id="again">run it again</button></div>
+<script type="module">
+/* bandra-figures.mjs, verbatim except the export keywords, then the page. */
+/* ============================================================================
+   bandra-figures.mjs  -  street figures: three poses, eight heroes
+   ----------------------------------------------------------------------------
+   Self-contained. No imports, no DOM, no THREE. Emits triangle soup in local
+   space (origin between the feet, +Z forward, metres) plus a per-vertex
+   material tag, so one geometry per pose can be instanced and coloured per
+   instance.
+
+     import { figureMesh, heroMesh, CLOTHING, heightFor } from './bandra-figures.mjs';
+     const g = figureMesh('walking', { phase: 0.25, height: 1.0 });
+     // g.positions  Float32Array, xyz per vertex
+     // g.indices    Uint16Array, 3 per triangle
+     // g.aMat       Float32Array, one per vertex: 0 cloth, 1 skin, 2 hair, 3 shoe, 4 accent
+     // g.tris       108
+
+   The tag is what makes per-instance colour cheap: the shader tints only the
+   vertices tagged cloth, so skin and hair stay put while the shirt changes. One
+   draw call per pose, four clothing colours per pose, a height scale of 0.92 to
+   1.08 - all on the instance, none of it in the geometry.
+
+   THE GAIT. At this budget the legs are the animation. A walking figure is
+   thigh + shin per leg, with the knee bending only backwards, and the arms
+   swinging against the legs at about 60 per cent of the leg angle. The module
+   exposes the cycle two ways: bake N phases into N geometries, or keep one
+   geometry and swing the leg vertices in the shader from `phase`, using
+   `aMat` and the vertex height to find the leg (see the note on partTag below).
+   For the shader path, figureMesh also returns `aLeg`: +1 for the left leg,
+   -1 for the right, 0 for everything else, so a vertex shader can rotate each
+   leg about the hip by its own phase without a skeleton.
+
+   COST. 12 triangles per box, 2 per quad. Standing 104, walking 108, sitting
+   108. Heroes 264 to 312, one geometry each, eight of them. Numbers come from
+   cost() rather than from this comment.
+   ========================================================================== */
+
+const DEG = Math.PI / 180;
+
+/* ---- 3D maths: rotations about Y (yaw), X (pitch, forward positive) and Z ---- */
+function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; }
+function rotX(a) { const c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; }
+function rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; }
+function mul(A, B) {
+  const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j];
+  return C;
+}
+const apply = (R, v) => [
+  R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2],
+  R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2],
+  R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2]
+];
+
+/* ---- one mesh builder: boxes and quads into flat arrays ---- */
+function builder() {
+  const pos = [], idx = [], mat = [], leg = [];
+  const emit = (corners, tag, legTag) => {
+    const base = pos.length / 3;
+    for (const c of corners) { pos.push(c[0], c[1], c[2]); mat.push(tag); leg.push(legTag || 0); }
+    /* quad winding: 0-1-2, 0-2-3 */
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  return {
+    pos, idx, mat, leg,
+    /* a box: centre, half-extents, rotation matrix, material tag, leg tag */
+    box(centre, half, R, tag, legTag) {
+      const faces = [[[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1]],
+                     [[1, -1, 1], [-1, -1, 1], [-1, 1, 1], [1, 1, 1]],
+                     [[-1, -1, 1], [-1, -1, -1], [-1, 1, -1], [-1, 1, 1]],
+                     [[1, -1, -1], [1, -1, 1], [1, 1, 1], [1, 1, -1]],
+                     [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]],
+                     [[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1]]];
+      for (const f of faces) {
+        emit(f.map(s => {
+          const v = [s[0] * half[0], s[1] * half[1], s[2] * half[2]];
+          const r = R ? apply(R, v) : v;
+          return [r[0] + centre[0], r[1] + centre[1], r[2] + centre[2]];
+        }), tag, legTag);
+      }
+    },
+    quad(corners, tag, legTag) { emit(corners, tag, legTag); },
+    finish() {
+      return {
+        positions: new Float32Array(pos), indices: new Uint16Array(idx),
+        aMat: new Float32Array(mat), aLeg: new Float32Array(leg),
+        tris: idx.length / 3
+      };
+    }
+  };
+}
+
+/* ---- a limb: from a pivot, rotated, length along the rotated +Y ---- */
+function limb(B, pivot, R, len, w, d, tag, legTag) {
+  const mid = apply(R, [0, len / 2, 0]);
+  B.box([pivot[0] + mid[0], pivot[1] + mid[1], pivot[2] + mid[2]], [w / 2, len / 2, d / 2], R, tag, legTag);
+  return [pivot[0] + apply(R, [0, len, 0])[0], pivot[1] + apply(R, [0, len, 0])[1], pivot[2] + apply(R, [0, len, 0])[2]];
+}
+
+/* ---------------------------------------------------------------- crowd ----
+   Standing 104 tris, walking 108, sitting 108. Base height 1.70 m, everything
+   scaled by the instance height on the way in.
+   ------------------------------------------------------------------------- */
+
+const CLOTH = 0, SKIN = 1, HAIR = 2, SHOE = 3, ACCENT = 4;
+
+const CLOTHING = {
+  standing: [[0.52, 0.20, 0.18], [0.20, 0.30, 0.50], [0.62, 0.60, 0.55], [0.24, 0.42, 0.30]],
+  walking:  [[0.30, 0.34, 0.46], [0.62, 0.22, 0.20], [0.44, 0.44, 0.42], [0.66, 0.58, 0.30]],
+  sitting:  [[0.36, 0.30, 0.26], [0.22, 0.38, 0.44], [0.56, 0.30, 0.34], [0.50, 0.50, 0.48]]
+};
+
+/* deterministic height in the 0.92 to 1.08 band */
+function heightFor(key) {
+  let h = 2166136261 >>> 0;
+  const s = String(key);
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return 0.92 + ((h % 1000) / 1000) * 0.16;
+}
+
+/* limb direction convention: every limb is a box built along its own +Y, then
+   rotated to point DOWN by rotX(PI), with `pitch` swinging it forward (+Z) and
+   `splay` tilting it out to its own side. A knee or elbow adds a bend that only
+   goes one way, which is the whole reason a walk reads at 20 m. */
+function limbR(body, pitch, side = 1, splay = 0) {
+  return mul(body, mul(rotX(Math.PI - pitch), rotZ(-side * splay)));
+}
+
+function figureMesh(pose, o = {}) {
+  const phase = o.phase || 0;
+  const H = o.height || 1.0;
+  const B = builder();
+  const body = rotY(o.yaw || 0);
+  const hipY = 0.92 * H, shoulderY = 1.40 * H, headY = 1.56 * H;
+  const sw = Math.sin(2 * Math.PI * phase), sw2 = Math.sin(2 * Math.PI * phase + Math.PI);
+
+  const torso = (hy, sy) => {
+    B.box([0, (hy + sy) / 2, 0], [0.19 * H, (sy - hy) / 2, 0.11 * H], body, CLOTH);
+    B.quad([[-0.11 * H, sy - 0.01 * H, 0.105 * H], [0.11 * H, sy - 0.01 * H, 0.105 * H],
+            [0.09 * H, sy - 0.07 * H, 0.115 * H], [-0.09 * H, sy - 0.07 * H, 0.115 * H]], ACCENT);
+    B.box([0, headY + 0.02 * H, 0], [0.095 * H, 0.11 * H, 0.10 * H], body, SKIN);
+    B.box([0, headY + 0.11 * H, -0.02 * H], [0.10 * H, 0.045 * H, 0.095 * H], body, HAIR);
+  };
+
+  if (pose === 'standing') {
+    torso(hipY, shoulderY);
+    for (const s of [-1, 1]) {
+      const R = limbR(body, 2 * DEG * s, s, 3 * DEG);
+      limb(B, [s * 0.085 * H, hipY - 0.04 * H, 0], R, 0.84 * H, 0.13 * H, 0.15 * H, CLOTH, s);
+    }
+    B.box([0, 0.035 * H, 0.03 * H], [0.155 * H, 0.035 * H, 0.11 * H], body, SHOE, 0);
+    for (const s of [-1, 1]) {
+      const R = limbR(body, 0, s, 7 * DEG);
+      const hand = limb(B, [s * 0.205 * H, shoulderY - 0.04 * H, 0], R, 0.60 * H, 0.095 * H, 0.105 * H, CLOTH, 0);
+      B.quad([[hand[0] - 0.05 * H, hand[1], hand[2] + 0.05 * H], [hand[0] + 0.05 * H, hand[1], hand[2] + 0.05 * H],
+              [hand[0] + 0.05 * H, hand[1] - 0.10 * H, hand[2] + 0.05 * H], [hand[0] - 0.05 * H, hand[1] - 0.10 * H, hand[2] + 0.05 * H]], SKIN, 0);
+    }
+  }
+
+  if (pose === 'walking') {
+    const bob = 0.016 * H * Math.cos(4 * Math.PI * phase);
+    const hy = hipY + bob, sy = shoulderY + bob;
+    B.box([0, (hy + sy) / 2, 0], [0.19 * H, (sy - hy) / 2, 0.11 * H], body, CLOTH);
+    B.box([0, headY + bob + 0.02 * H, 0], [0.095 * H, 0.11 * H, 0.10 * H], body, SKIN);
+    B.box([0, headY + bob + 0.11 * H, -0.02 * H], [0.10 * H, 0.045 * H, 0.095 * H], body, HAIR);
+    for (const [s, ph] of [[-1, sw], [1, sw2]]) {
+      const thigh = 26 * DEG * ph;
+      const knee = 34 * DEG * Math.max(0, Math.sin(2 * Math.PI * (phase + (s < 0 ? 0.15 : 0.65))));
+      const Rt = limbR(body, thigh, s, 2 * DEG);
+      const kneeP = limb(B, [s * 0.085 * H, hy - 0.04 * H, 0], Rt, 0.44 * H, 0.13 * H, 0.15 * H, CLOTH, s);
+      const Rs = mul(body, rotX(Math.PI - thigh + knee));
+      const ankle = limb(B, kneeP, Rs, 0.42 * H, 0.115 * H, 0.13 * H, CLOTH, s);
+      B.quad([[ankle[0] - 0.065 * H, ankle[1] - 0.05 * H, ankle[2] + 0.13 * H],
+              [ankle[0] + 0.065 * H, ankle[1] - 0.05 * H, ankle[2] + 0.13 * H],
+              [ankle[0] + 0.065 * H, ankle[1] - 0.05 * H, ankle[2] - 0.05 * H],
+              [ankle[0] - 0.065 * H, ankle[1] - 0.05 * H, ankle[2] - 0.05 * H]], SHOE, s);
+    }
+    for (const [s, ph] of [[-1, sw2], [1, sw]]) {
+      const a = -15 * DEG * ph;
+      const R = limbR(body, a, s, 5 * DEG);
+      const hand = limb(B, [s * 0.205 * H, sy - 0.04 * H, 0], R, 0.60 * H, 0.095 * H, 0.105 * H, CLOTH, 0);
+      B.quad([[hand[0] - 0.05 * H, hand[1], hand[2] + 0.05 * H], [hand[0] + 0.05 * H, hand[1], hand[2] + 0.05 * H],
+              [hand[0] + 0.05 * H, hand[1] - 0.10 * H, hand[2] + 0.05 * H], [hand[0] - 0.05 * H, hand[1] - 0.10 * H, hand[2] + 0.05 * H]], SKIN, 0);
+    }
+  }
+
+  if (pose === 'sitting') {
+    torso(hipY, shoulderY);
+    for (const s of [-1, 1]) {
+      const Rt = mul(body, rotX(Math.PI / 2));
+      const kneeP = limb(B, [s * 0.085 * H, hipY - 0.02 * H, 0], Rt, 0.44 * H, 0.14 * H, 0.15 * H, CLOTH, s);
+      const Rs = mul(body, rotX(Math.PI));
+      const ankle = limb(B, kneeP, Rs, 0.44 * H, 0.115 * H, 0.13 * H, CLOTH, s);
+      B.quad([[ankle[0] - 0.065 * H, ankle[1] - 0.05 * H, ankle[2] + 0.13 * H],
+              [ankle[0] + 0.065 * H, ankle[1] - 0.05 * H, ankle[2] + 0.13 * H],
+              [ankle[0] + 0.065 * H, ankle[1] - 0.05 * H, ankle[2] - 0.05 * H],
+              [ankle[0] - 0.065 * H, ankle[1] - 0.05 * H, ankle[2] - 0.05 * H]], SHOE, s);
+    }
+    for (const s of [-1, 1]) {
+      const R = limbR(body, 38 * DEG, s, 8 * DEG);
+      const hand = limb(B, [s * 0.205 * H, shoulderY - 0.04 * H, 0], R, 0.56 * H, 0.095 * H, 0.105 * H, CLOTH, 0);
+      B.quad([[hand[0] - 0.05 * H, hand[1], hand[2] + 0.05 * H], [hand[0] + 0.05 * H, hand[1], hand[2] + 0.05 * H],
+              [hand[0] + 0.05 * H, hand[1] - 0.10 * H, hand[2] + 0.05 * H], [hand[0] - 0.05 * H, hand[1] - 0.10 * H, hand[2] + 0.05 * H]], SKIN, 0);
+    }
+  }
+
+  const g = B.finish();
+  g.pose = pose;
+  g.phase = phase;
+  return g;
+}
+
+/* ---------------------------------------------------------------- heroes ---
+   Eight figures at arm's length, 264 to 312 triangles, arms and a walk cycle.
+   Same skeleton as the crowd figure with a neck, hands and feet as their own
+   boxes, and one piece of kit each so they are told apart at three metres.
+   ------------------------------------------------------------------------- */
+
+const HEROES = [
+  { id: 'office',   cloth: [0.30, 0.34, 0.46], height: 1.02, kit: 'bag' },
+  { id: 'sari',     cloth: [0.66, 0.22, 0.30], height: 0.95, kit: 'dupatta' },
+  { id: 'kurta',    cloth: [0.62, 0.60, 0.54], height: 1.00, kit: 'cap' },
+  { id: 'school',   cloth: [0.24, 0.38, 0.56], height: 0.92, kit: 'backpack' },
+  { id: 'rider',    cloth: [0.16, 0.18, 0.20], height: 1.04, kit: 'helmet' },
+  { id: 'fish',     cloth: [0.30, 0.44, 0.40], height: 0.96, kit: 'basket' },
+  { id: 'worker',   cloth: [0.72, 0.52, 0.12], height: 1.06, kit: 'vest' },
+  { id: 'elder',    cloth: [0.58, 0.56, 0.50], height: 0.93, kit: 'stick' }
+];
+
+function heroMesh(index, o = {}) {
+  const H0 = HEROES[index % HEROES.length];
+  const H = (o.height || 1.0) * (H0.height || 1.0);
+  const phase = o.phase || 0;
+  const B = builder();
+  const body = rotY(o.yaw || 0);
+  const hipY = 0.92 * H, shoulderY = 1.40 * H, headY = 1.56 * H;
+  const sw = Math.sin(2 * Math.PI * phase), sw2 = Math.sin(2 * Math.PI * phase + Math.PI);
+  const bob = 0.016 * H * Math.cos(4 * Math.PI * phase);
+  const hy = hipY + bob, sy = shoulderY + bob;
+
+  /* torso: chest and belly, so the silhouette is not a single slab */
+  B.box([0, sy - 0.14 * H, 0], [0.20 * H, 0.14 * H, 0.115 * H], body, CLOTH);
+  B.box([0, hy + 0.16 * H, 0], [0.175 * H, 0.17 * H, 0.105 * H], body, CLOTH);
+  B.box([0, hy - 0.06 * H, 0], [0.17 * H, 0.10 * H, 0.105 * H], body, CLOTH);
+  /* shoulders, collar and belt, which is what makes a 300-triangle figure read
+     as a person rather than a stack of three boxes */
+  B.box([0, sy - 0.01 * H, 0], [0.225 * H, 0.035 * H, 0.115 * H], body, CLOTH);
+  B.box([0, hy + 0.02 * H, 0], [0.178 * H, 0.035 * H, 0.108 * H], body, ACCENT);
+  /* neck, head, hair */
+  B.box([0, sy + 0.04 * H, 0], [0.05 * H, 0.05 * H, 0.05 * H], body, SKIN);
+  B.box([0, headY + 0.02 * H, 0.005 * H], [0.095 * H, 0.11 * H, 0.10 * H], body, SKIN);
+  B.box([0, headY + 0.11 * H, -0.02 * H], [0.10 * H, 0.045 * H, 0.095 * H], body, HAIR);
+  B.box([0, headY + 0.02 * H, -0.085 * H], [0.095 * H, 0.085 * H, 0.03 * H], body, HAIR);
+  /* cuffs and a hip pocket: 36 triangles that stop the arms reading as pipes */
+  B.box([0, hy + 0.02 * H, 0.10 * H], [0.075 * H, 0.045 * H, 0.02 * H], body, ACCENT);
+
+  /* legs with knees */
+  for (const [s2, ph] of [[-1, sw], [1, sw2]]) {
+    const thigh = 24 * DEG * ph;
+    const knee = 32 * DEG * Math.max(0, Math.sin(2 * Math.PI * (phase + (s2 < 0 ? 0.15 : 0.65))));
+    const Rt = limbR(body, thigh, s2, 2 * DEG);
+    const kneeP = limb(B, [s2 * 0.09 * H, hy - 0.04 * H, 0], Rt, 0.44 * H, 0.14 * H, 0.16 * H, CLOTH, s2);
+    const Rs = mul(body, rotX(Math.PI - thigh + knee));
+    const ankle = limb(B, kneeP, Rs, 0.42 * H, 0.12 * H, 0.14 * H, CLOTH, s2);
+    B.box([ankle[0], ankle[1] - 0.035 * H, ankle[2] + 0.055 * H], [0.072 * H, 0.035 * H, 0.115 * H], body, SHOE, s2);
+  }
+  /* arms with elbows and hands */
+  for (const [s2, ph] of [[-1, sw2], [1, sw]]) {
+    const a = -15 * DEG * ph;
+    const Ru = limbR(body, a, s2, 7 * DEG);
+    const elbow = limb(B, [s2 * 0.225 * H, sy - 0.05 * H, 0], Ru, 0.30 * H, 0.095 * H, 0.105 * H, CLOTH, 0);
+    const Rf = mul(Ru, rotX(-20 * DEG));
+    const wrist = limb(B, elbow, Rf, 0.27 * H, 0.08 * H, 0.09 * H, SKIN, 0);
+    B.box([wrist[0], wrist[1] - 0.03 * H, wrist[2]], [0.045 * H, 0.05 * H, 0.05 * H], body, SKIN, 0);
+  }
+  /* one piece of kit, so eight heroes read as eight people */
+  const kit = H0.kit;
+  if (kit === 'bag') {
+    B.box([0.24 * H, hy + 0.10 * H, -0.12 * H], [0.09 * H, 0.13 * H, 0.06 * H], body, ACCENT);
+    B.quad([[0.02 * H, sy - 0.02 * H, -0.11 * H], [0.20 * H, sy - 0.02 * H, -0.11 * H],
+            [0.22 * H, hy + 0.18 * H, -0.12 * H], [0.06 * H, hy + 0.20 * H, -0.12 * H]], ACCENT);
+  }
+  if (kit === 'dupatta') {
+    B.quad([[-0.18 * H, sy - 0.02 * H, 0.10 * H], [0.18 * H, sy - 0.02 * H, 0.10 * H],
+            [0.14 * H, hy - 0.02 * H, 0.13 * H], [-0.14 * H, hy - 0.02 * H, 0.13 * H]], ACCENT);
+    B.box([0, sy - 0.01 * H, 0], [0.21 * H, 0.03 * H, 0.12 * H], body, ACCENT);
+  }
+  if (kit === 'cap') {
+    B.box([0, headY + 0.14 * H, 0.01 * H], [0.10 * H, 0.035 * H, 0.105 * H], body, ACCENT);
+    B.quad([[-0.09 * H, headY + 0.12 * H, 0.10 * H], [0.09 * H, headY + 0.12 * H, 0.10 * H],
+            [0.09 * H, headY + 0.11 * H, 0.19 * H], [-0.09 * H, headY + 0.11 * H, 0.19 * H]], ACCENT);
+  }
+  if (kit === 'backpack') {
+    B.box([0, sy - 0.16 * H, -0.17 * H], [0.14 * H, 0.18 * H, 0.07 * H], body, ACCENT);
+    B.box([0, sy - 0.02 * H, -0.06 * H], [0.16 * H, 0.03 * H, 0.10 * H], body, ACCENT);
+  }
+  if (kit === 'helmet') {
+    B.box([0, headY + 0.14 * H, 0.01 * H], [0.105 * H, 0.06 * H, 0.11 * H], body, ACCENT);
+    B.box([0.26 * H, hy + 0.02 * H, 0.06 * H], [0.09 * H, 0.09 * H, 0.09 * H], body, ACCENT);
+  }
+  if (kit === 'basket') {
+    B.box([-0.28 * H, hy + 0.22 * H, -0.02 * H], [0.13 * H, 0.10 * H, 0.11 * H], body, ACCENT);
+    B.quad([[-0.30 * H, sy - 0.02 * H, 0], [-0.16 * H, sy - 0.02 * H, 0],
+            [-0.20 * H, hy + 0.30 * H, 0], [-0.26 * H, hy + 0.30 * H, 0]], ACCENT);
+  }
+  if (kit === 'vest') {
+    B.box([0, sy - 0.16 * H, 0.10 * H], [0.16 * H, 0.16 * H, 0.03 * H], body, ACCENT);
+    B.box([0, sy - 0.16 * H, -0.10 * H], [0.16 * H, 0.16 * H, 0.03 * H], body, ACCENT);
+  }
+  if (kit === 'stick') {
+    B.box([0.30 * H, 0.52 * H, 0.12 * H], [0.018 * H, 0.52 * H, 0.018 * H], rotX(6 * DEG), ACCENT);
+  }
+
+  const g = B.finish();
+  g.hero = H0.id;
+  g.phase = phase;
+  return g;
+}
+
+/* ---------------------------------------------------------------- costs --- */
+function cost() {
+  const rows = [];
+  for (const p of ['standing', 'walking', 'sitting']) {
+    const g = figureMesh(p, { phase: 0.25 });
+    rows.push({ name: p, tris: g.tris, verts: g.positions.length / 3, drawCalls: 1 });
+  }
+  let heroMin = 1e9, heroMax = 0;
+  const heroes = [];
+  for (let i = 0; i < HEROES.length; i++) {
+    const g = heroMesh(i, { phase: 0.25 });
+    heroes.push({ id: HEROES[i].id, tris: g.tris, drawCalls: 1 });
+    heroMin = Math.min(heroMin, g.tris); heroMax = Math.max(heroMax, g.tris);
+  }
+  return { poses: rows, heroes, heroMin, heroMax, poseTotal: rows.reduce((a, r) => a + r.tris, 0) };
+}
+
+/* a walk cycle of n phases, so a builder without vertex animation can bake it */
+function walkPhases(n = 8) {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(i / n);
+  return out;
+}
+
+/* instance transform in three.js column-major order, feet on the ground */
+function instanceMatrix(x, z, yaw = 0, height = 1.0, y = 0) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return new Float32Array([
+    c * height, 0, -s * height, 0,
+    0, height, 0, 0,
+    s * height, 0, c * height, 0,
+    x, y, z, 1
+  ]);
+}
+
+/* Street life — one Bandra pavement, thirty people, three proximity bands,
+   one touch, three outcomes, and a scuffle that costs time.
+   Figures are bandra-figures.mjs, unchanged. */
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+window.addEventListener('error', (e) => { document.title = 'ERR ' + (e.message || e.error) + ' @' + (e.filename||'') + ':' + (e.lineno||''); });
+window.addEventListener('unhandledrejection', (e) => { document.title = 'REJ ' + (e.reason && e.reason.message || e.reason); });
+
+const Q = new URLSearchParams(location.search);
+const FIX = Q.get('shot') || '';          // frozen states for screenshots
+const FIX_I = +(Q.get('i') || 3);
+const FIX_T = +(Q.get('t') || 1.0);
+const NPEOPLE = Math.max(6, Math.min(48, +(Q.get('n') || 30)));
+
+const DEVICE = /iPhone|Android|iPad|Mobile/i.test(navigator.userAgent);
+let DPR0 = Math.min(window.devicePixelRatio || 1, DEVICE ? 2 : 2);
+
+/* ------------------------------------------------------------------ street ---
+   x: road -7..0, kerb at 0, pavement 0..3.6, shopfronts at 3.6
+   z: the stretch runs -30..30, the player walks -z                                        */
+const PAVE = 0.14;
+const Z0 = -30, Z1 = 30;
+
+const scene = new THREE.Scene();
+const skyCv = document.createElement('canvas'); skyCv.width = 8; skyCv.height = 256;
+{
+  const g3 = skyCv.getContext('2d');
+  const gr = g3.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#8fa3b4'); gr.addColorStop(0.55, '#c3c6bd'); gr.addColorStop(1, '#ddd6c4');
+  g3.fillStyle = gr; g3.fillRect(0, 0, 8, 256);
+}
+const skyTex = new THREE.CanvasTexture(skyCv); skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+scene.fog = new THREE.Fog(0xc2bfb2, 32, 108);
+
+const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 220);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(DPR0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+/* ---- merged static geometry, vertex coloured, one draw call ---- */
+const GP = [], GC = [];
+const tri = (a, b, c, rgb) => { GP.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+  for (let i = 0; i < 3; i++) GC.push(rgb[0], rgb[1], rgb[2]); };
+const quad = (p, rgb) => { tri(p[0], p[1], p[2], rgb); tri(p[0], p[2], p[3], rgb); };
+const box = (c, sz, rgb, yaw = 0) => {
+  const [cx, cy, cz] = c, [sx, sy, sz2] = sz, co = Math.cos(yaw), si = Math.sin(yaw);
+  const R = (x, y, z) => [cx + x * co - z * si, cy + y, cz + x * si + z * co];
+  const x0 = -sx/2, x1 = sx/2, y0 = -sy/2, y1 = sy/2, z0 = -sz2/2, z1 = sz2/2;
+  for (const f of [
+    [R(x0,y0,z0), R(x1,y0,z0), R(x1,y1,z0), R(x0,y1,z0)],
+    [R(x1,y0,z1), R(x0,y0,z1), R(x0,y1,z1), R(x1,y1,z1)],
+    [R(x0,y0,z1), R(x0,y0,z0), R(x0,y1,z0), R(x0,y1,z1)],
+    [R(x1,y0,z0), R(x1,y0,z1), R(x1,y1,z1), R(x1,y1,z0)],
+    [R(x0,y1,z0), R(x1,y1,z0), R(x1,y1,z1), R(x0,y1,z1)],
+    [R(x0,y0,z1), R(x1,y0,z1), R(x1,y0,z0), R(x0,y0,z0)]]) quad(f, rgb);
+};
+const jit = (rgb, k) => [rgb[0]*k, rgb[1]*k, rgb[2]*k];
+
+/* road, kerb, pavement, gutter */
+quad([[-7.4, 0, Z0], [0, 0, Z0], [0, 0, Z1], [-7.4, 0, Z1]], [0.132, 0.130, 0.128]);
+quad([[-7.4, 0.008, Z0], [-7.0, 0.008, Z0], [-7.0, 0.008, Z1], [-7.4, 0.008, Z1]], [0.20, 0.19, 0.17]);
+quad([[0, 0, Z0], [0, PAVE, Z0], [0, PAVE, Z1], [0, 0, Z1]], [0.40, 0.39, 0.36]);
+quad([[0, PAVE, Z0], [4.6, PAVE, Z0], [4.6, PAVE, Z1], [0, PAVE, Z1]], [0.50, 0.485, 0.45]);
+quad([[-0.5, 0.004, Z0], [0, 0.004, Z0], [0, 0.004, Z1], [-0.5, 0.004, Z1]], [0.26, 0.25, 0.22]);
+/* centre line */
+for (let z = Z0; z < Z1; z += 3.2) quad([[-3.75, 0.012, z], [-3.55, 0.012, z], [-3.55, 0.012, z+1.7], [-3.75, 0.012, z+1.7]], [0.62, 0.58, 0.40]);
+/* manhole + patches, so the asphalt is not a slab */
+for (const [x, z, r, k] of [[-2.2, 6, 0.45, 0.86], [-5.4, -11, 0.4, 0.9], [-1.2, -19, 0.5, 0.82], [-4.6, 17, 0.42, 0.88]]) {
+  const n = 8, c = [x, 0.014, z];
+  for (let i = 0; i < n; i++) {
+    const a0 = i/n*Math.PI*2, a1 = (i+1)/n*Math.PI*2;
+    tri(c, [x+Math.cos(a0)*r, 0.014, z+Math.sin(a0)*r], [x+Math.cos(a1)*r, 0.014, z+Math.sin(a1)*r], [0.20*k, 0.20*k, 0.19*k]);
+  }
+}
+/* shopfront block on the pavement side: shutter, pier, awning per bay */
+const BAYS = [
+  { z: -26.5, w: 5.0, wall: [0.60, 0.56, 0.49], shut: [0.20, 0.22, 0.22], aw: [0.66, 0.26, 0.18], h: 7.0 },
+  { z: -20.6, w: 4.6, wall: [0.68, 0.62, 0.52], shut: [0.28, 0.30, 0.30], aw: [0.22, 0.34, 0.46], h: 6.2 },
+  { z: -14.4, w: 4.4, wall: [0.58, 0.56, 0.50], shut: [0.16, 0.17, 0.17], aw: [0.70, 0.58, 0.20], h: 7.6 },
+  { z: -7.8,  w: 5.2, wall: [0.66, 0.60, 0.50], shut: [0.24, 0.24, 0.23], aw: [0.30, 0.44, 0.32], h: 6.6 },
+  { z: -0.6,  w: 4.2, wall: [0.62, 0.58, 0.50], shut: [0.19, 0.20, 0.20], aw: [0.66, 0.30, 0.34], h: 8.2 },
+  { z: 6.6,   w: 5.4, wall: [0.70, 0.64, 0.53], shut: [0.26, 0.27, 0.26], aw: [0.24, 0.36, 0.40], h: 6.0 },
+  { z: 14.2,  w: 4.8, wall: [0.60, 0.57, 0.49], shut: [0.18, 0.19, 0.19], aw: [0.68, 0.56, 0.22], h: 7.2 },
+  { z: 21.4,  w: 5.6, wall: [0.66, 0.61, 0.51], shut: [0.23, 0.24, 0.24], aw: [0.34, 0.42, 0.34], h: 6.8 },
+  { z: 27.6,  w: 4.0, wall: [0.63, 0.58, 0.50], shut: [0.20, 0.21, 0.21], aw: [0.64, 0.28, 0.30], h: 7.4 },
+];
+for (const b of BAYS) {
+  const z0 = b.z - b.w/2, z1 = b.z + b.w/2;
+  /* facade above the shutter */
+  box([8.4, PAVE + b.h/2, b.z], [7.6, b.h, b.w], b.wall);
+  /* shutter set back a touch, and the pavement in front of it */
+  quad([[4.62, PAVE + 0.02, z0+0.35], [4.62, PAVE + 0.02, z1-0.35], [4.62, PAVE + 2.55, z1-0.35], [4.62, PAVE + 2.55, z0+0.35]], b.shut);
+  /* awning */
+  quad([[4.60, PAVE + 2.92, z0+0.25], [4.60, PAVE + 2.92, z1-0.25], [3.62, PAVE + 2.60, z1-0.35], [3.62, PAVE + 2.60, z0+0.35]], b.aw);
+  quad([[4.60, PAVE + 2.92, z0+0.25], [3.62, PAVE + 2.60, z0+0.35], [3.62, PAVE + 2.52, z0+0.35], [4.60, PAVE + 2.84, z0+0.25]], jit(b.aw, 0.7));
+  /* grime band at the base of the wall */
+  quad([[4.59, PAVE, z0], [4.59, PAVE, z1], [4.59, PAVE + 0.42, z1], [4.59, PAVE + 0.42, z0]], jit(b.wall, 0.62));
+  /* AC boxes and a pipe, high up */
+  box([4.35, PAVE + 3.9, b.z - 1.1], [0.55, 0.42, 0.62], [0.52, 0.53, 0.50]);
+  box([4.55, PAVE + (b.h*0.55), b.z + b.w/2 - 0.25], [0.10, b.h*0.9, 0.10], [0.34, 0.32, 0.29]);
+  /* balcony slab */
+  box([3.98, PAVE + 4.75, b.z], [1.5, 0.12, b.w*0.7], jit(b.wall, 0.88));
+}
+/* far side of the road: a parapet and the next row of buildings, for depth */
+quad([[-7.4, 0, Z0], [-7.4, 1.0, Z0], [-7.4, 1.0, Z1], [-7.4, 0, Z1]], [0.44, 0.42, 0.38]);
+box([-9.0, 3.4, -8], [3.2, 6.8, 22], [0.60, 0.56, 0.50]);
+box([-9.6, 4.6, 18], [4.2, 9.2, 18], [0.55, 0.53, 0.49]);
+box([-8.6, 2.6, -26], [2.6, 5.2, 14], [0.58, 0.55, 0.49]);
+for (let i = 0; i < 26; i++) {  /* windows on the far row, cheap and it sells distance */
+  const z = -27 + i * 2.1, y = 2.2 + (i % 3) * 1.6;
+  quad([[-7.36, y, z], [-7.36, y, z+1.0], [-7.36, y+1.1, z+1.0], [-7.36, y+1.1, z]], [0.20, 0.22, 0.24]);
+}
+/* pavement props */
+box([1.02, PAVE + 0.42, -6.2], [0.72, 0.84, 1.30], [0.30, 0.33, 0.36]);          /* vada pav cart */
+box([1.02, PAVE + 0.94, -6.2], [0.80, 0.10, 1.40], [0.66, 0.58, 0.28]);
+box([1.02, PAVE + 1.10, -6.2], [0.10, 0.22, 0.10], [0.22, 0.22, 0.22]);
+box([1.90, PAVE + 0.30, -6.6], [0.40, 0.60, 0.40], [0.34, 0.28, 0.22]);          /* crate stack */
+box([1.90, PAVE + 0.72, -6.6], [0.36, 0.26, 0.36], [0.30, 0.24, 0.20]);
+box([3.30, PAVE + 0.50, -21.4], [1.10, 1.00, 1.10], [0.26, 0.30, 0.32]);         /* tea stall */
+box([3.30, PAVE + 1.06, -21.4], [1.30, 0.10, 1.30], [0.62, 0.50, 0.24]);
+box([3.95, PAVE + 0.24, 12.4], [0.72, 0.48, 4.4], [0.50, 0.47, 0.42]);           /* ledge */
+box([4.05, PAVE + 0.62, 18.2], [0.44, 1.24, 0.44], [0.20, 0.34, 0.24]);          /* bin */
+box([0.55, PAVE + 1.9, 1.4], [0.16, 3.6, 0.16], [0.24, 0.20, 0.16]);             /* tree trunk */
+for (let i = 0; i < 5; i++) {
+  const a = i * 1.25, r = 1.1;
+  box([0.55 + Math.cos(a)*r*0.55, PAVE + 3.5 + (i%2)*0.35, 1.4 + Math.sin(a)*r*0.55],
+      [1.5, 0.7, 1.5], jit([0.34, 0.45, 0.26], 0.92 + (i%3)*0.08), a*0.6);
+}
+box([0.30, PAVE + 1.15, -13.6], [0.08, 2.3, 0.08], [0.40, 0.40, 0.38]);          /* no-parking pole */
+quad([[0.02, PAVE + 2.0, -13.6], [0.58, PAVE + 2.0, -13.6], [0.58, PAVE + 2.42, -13.6], [0.02, PAVE + 2.42, -13.6]], [0.72, 0.16, 0.14]);
+/* the parked delivery bike */
+(function bike(cx, cz, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (x, z) => [cx + x*c - z*s, cz + x*s + z*c];
+  for (const zz of [0.62, -0.62]) { const p = at(0, zz); box([p[0], PAVE + 0.33, p[1]], [0.10, 0.66, 0.66], [0.09, 0.09, 0.10], yaw); }
+  const b1 = at(0, 0.1); box([b1[0], PAVE + 0.62, b1[1]], [0.34, 0.34, 1.1], [0.36, 0.10, 0.10], yaw);
+  const b2 = at(0, -0.5); box([b2[0], PAVE + 0.92, b2[1]], [0.36, 0.30, 0.44], [0.14, 0.14, 0.15], yaw);
+  const b3 = at(0, 0.55); box([b3[0], PAVE + 1.02, b3[1]], [0.10, 0.10, 0.10], [0.20, 0.20, 0.20], yaw);
+})(0.95, -13.9, 0.0);
+
+scene.add(new THREE.HemisphereLight(0xdfe6ea, 0x6b6152, 1.15));
+const sun = new THREE.DirectionalLight(0xfff0d6, 1.55);
+sun.position.set(6, 12, 7);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xbcd0e0, 0.45);
+fill.position.set(-8, 6, -4);
+scene.add(fill);
+
+const ggeo = new THREE.BufferGeometry();
+ggeo.setAttribute('position', new THREE.Float32BufferAttribute(GP, 3));
+ggeo.setAttribute('color', new THREE.Float32BufferAttribute(GC, 3));
+ggeo.computeVertexNormals();
+scene.add(new THREE.Mesh(ggeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, side: THREE.DoubleSide })));
+
+/* ---- signboards: one atlas, one draw call ---- */
+const SIGNS = [['VADA PAV', '#f2c400', '#1a1206'], ['CHAI', '#efe7d2', '#7a1f18'],
+  ['SALOON', '#d8e6ef', '#16283a'], ['MEDICAL', '#e8f0e2', '#1d3a22'],
+  ['MOBILE REPAIR', '#f0dfae', '#2a2018'], ['BAKERY', '#f4e2e8', '#4a1c2c']];
+const atlas = document.createElement('canvas'); atlas.width = 1024; atlas.height = 128;
+const ax = atlas.getContext('2d');
+SIGNS.forEach(([t, fg, bg], i) => {
+  ax.fillStyle = bg; ax.fillRect(i*170, 0, 170, 128);
+  ax.fillStyle = fg; ax.font = 'bold 34px sans-serif'; ax.textAlign = 'center'; ax.textBaseline = 'middle';
+  ax.fillText(t, i*170 + 85, 64, 158);
+});
+const signTex = new THREE.CanvasTexture(atlas); signTex.colorSpace = THREE.SRGBColorSpace;
+const SP = [], SU = [];
+const sQuad = (p, u0, u1) => {
+  SP.push(...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]);
+  SU.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+};
+BAYS.forEach((b, i) => {
+  const u0 = (i % 6) / 6 + 0.002, u1 = (i % 6 + 1) / 6 - 0.002;
+  const z0 = b.z - b.w/2 + 0.35, z1 = b.z + b.w/2 - 0.35;
+  sQuad([[4.57, PAVE + 3.0, z0], [4.57, PAVE + 3.0, z1], [4.57, PAVE + 3.62, z1], [4.57, PAVE + 3.62, z0]], u0, u1);
+});
+const sgeo = new THREE.BufferGeometry();
+sgeo.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
+sgeo.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2));
+scene.add(new THREE.Mesh(sgeo, new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, toneMapped: false })));
+
+/* ------------------------------------------------------------- figure shader ---
+   One material for every figure. Geometry carries aMat (0 cloth, 1 skin, 2 hair,
+   3 shoe, 4 accent); the instance carries aCloth. Flat normals come from screen
+   derivatives, so the boxes stay faceted without a normal buffer. */
+const FIG_VERT = `
+  attribute float aMat;
+  attribute vec3 aCloth;
+  varying vec3 vColor;
+  varying vec3 vWorld;
+  void main() {
+    vec3 base;
+    if (aMat < 0.5) base = aCloth;
+    else if (aMat < 1.5) base = vec3(0.46, 0.34, 0.26);
+    else if (aMat < 2.5) base = vec3(0.075, 0.062, 0.058);
+    else if (aMat < 3.5) base = vec3(0.085, 0.085, 0.095);
+    else base = vec3(0.30, 0.27, 0.22);
+    vColor = base;
+    #ifdef USE_INSTANCING
+      vec4 p = instanceMatrix * vec4(position, 1.0);
+    #else
+      vec4 p = vec4(position, 1.0);
+    #endif
+    vec4 wp = modelMatrix * p;
+    vWorld = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+const FIG_FRAG = `
+  uniform vec3 uFog; uniform float uFogNear; uniform float uFogFar; uniform vec3 uSun;
+  varying vec3 vColor;
+  varying vec3 vWorld;
+  void main() {
+    vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    if (dot(n, normalize(cameraPosition - vWorld)) < 0.0) n = -n;
+    float d = max(dot(n, uSun), 0.0);
+    float sky = 0.5 + 0.5 * n.y;
+    vec3 c = vColor * (0.36 + 0.60 * d + 0.22 * sky);
+    float fog = smoothstep(uFogNear, uFogFar, length(vWorld - cameraPosition));
+    gl_FragColor = vec4(mix(c, uFog, fog), 1.0);
+  }`;
+const figMat = new THREE.ShaderMaterial({
+  vertexShader: FIG_VERT, fragmentShader: FIG_FRAG,
+  uniforms: {
+    uFog: { value: scene.fog.color }, uFogNear: { value: scene.fog.near }, uFogFar: { value: scene.fog.far },
+    uSun: { value: new THREE.Vector3(0.45, 0.82, 0.35).normalize() }
+  }
+});
+
+/* one InstancedMesh per (geometry, walk phase), so a walk cycle costs no skinning */
+const PHASES = 8;
+function geoOf(g) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
+  geo.setIndex(new THREE.BufferAttribute(g.indices, 1));
+  geo.setAttribute('aMat', new THREE.BufferAttribute(g.aMat, 1));
+  return geo;
+}
+const BUCKETS = new Map();   // key -> { cap, meshes: InstancedMesh[] }
+function bucket(key, make, cap, animated) {
+  if (BUCKETS.has(key)) return BUCKETS.get(key);
+  const meshes = [];
+  const n = animated ? PHASES : 1;
+  for (let i = 0; i < n; i++) {
+    const geo = geoOf(make(i / n));
+    const cloth = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    cloth.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aCloth', cloth);
+    const m = new THREE.InstancedMesh(geo, figMat, cap);
+    m.frustumCulled = false;
+    m.count = 0;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(m);
+    meshes.push(m);
+  }
+  const b = { cap, meshes, n, used: new Uint16Array(n) };
+  BUCKETS.set(key, b);
+  return b;
+}
+function resetBuckets() { for (const b of BUCKETS.values()) { b.used.fill(0); for (const m of b.meshes) m.count = 0; } }
+const _M = new THREE.Matrix4();
+function put(b, phase, x, z, yaw, height, y, cloth) {
+  const i = Math.min(b.n - 1, Math.floor(phase * b.n) % b.n);
+  const m = b.meshes[i];
+  const k = b.used[i];
+  if (k >= b.cap) return;
+  _M.fromArray(instanceMatrix(x, z, yaw, height, y));
+  m.setMatrixAt(k, _M);
+  const a = m.geometry.getAttribute('aCloth');
+  a.array[k*3] = cloth[0]; a.array[k*3+1] = cloth[1]; a.array[k*3+2] = cloth[2];
+  b.used[i] = k + 1;
+  m.count = k + 1;
+  m.instanceMatrix.needsUpdate = true;
+  a.needsUpdate = true;
+}
+
+/* contact shadows: one instanced quad sheet for everybody */
+const shadowCv = document.createElement('canvas'); shadowCv.width = shadowCv.height = 64;
+{
+  const g2 = shadowCv.getContext('2d');
+  const grd = g2.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grd.addColorStop(0, 'rgba(0,0,0,0.46)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g2.fillStyle = grd; g2.fillRect(0, 0, 64, 64);
+}
+const shadowTex = new THREE.CanvasTexture(shadowCv);
+const SHADOWS = 64;
+const shadowMesh = new THREE.InstancedMesh(
+  new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+  SHADOWS
+);
+shadowMesh.frustumCulled = false; shadowMesh.count = 0; shadowMesh.renderOrder = 1;
+shadowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(shadowMesh);
+let shadowN = 0;
+function shadowAt(x, y, z, s) {
+  if (shadowN >= SHADOWS) return;
+  _M.makeRotationX(-Math.PI / 2);
+  _M.setPosition(x, y + 0.012, z);
+  _M.multiply(new THREE.Matrix4().makeScale(s, s, 1));
+  shadowMesh.setMatrixAt(shadowN++, _M);
+  shadowMesh.count = shadowN;
+  shadowMesh.instanceMatrix.needsUpdate = true;
+}
+
+/* ------------------------------------------------------------------- people ---
+   Six kinds of person plus the crowd. Each kind notices at its own distance,
+   with its own cue, and reacts in its own way before anyone is touched. */
+const H = { office: 0, sari: 1, kurta: 2, school: 3, rider: 4, fish: 5, worker: 6, elder: 7 };
+
+const KINDS = {
+  seller: {
+    label: 'vada pav seller', hero: H.fish, cloth: [0.66, 0.55, 0.30],
+    notice: 5.4, cue: 'headturn', near: 1.7, nearCue: 'pitch',
+    w: { friendly: 0.60, refuse: 0.34, scuffle: 0.06 },
+    say: { friendly: ['Ek plate, garam garam.', 'Bhel kha, fresh hai.', 'Aaj extra chutney hai.'],
+           refuse: ['Abhi nahi, bhaag.', 'Line mein aao pehle.', 'Order de, phir baat.'],
+           scuffle: ['Haath mat laga mere cart ko.'] },
+    nearSay: 'Ek plate?'
+  },
+  kid: {
+    label: 'kid on a cycle', hero: H.school, cloth: [0.20, 0.34, 0.58],
+    notice: 3.2, cue: 'clock', near: 1.5, nearCue: 'swerve',
+    w: { friendly: 0.72, refuse: 0.28, scuffle: 0.0 },
+    say: { friendly: ['Side se jaata hoon!', 'Dekho, no hands!', 'Racing karega?'],
+           refuse: ['Aunty bula rahi hai, ja raha hoon.', 'Meri cycle chhod.'],
+           scuffle: ['Meri cycle chhod!'] },
+    nearSay: 'Ting ting!'
+  },
+  aunty: {
+    label: 'aunty with a bag', hero: H.sari, cloth: [0.62, 0.24, 0.32],
+    notice: 4.4, cue: 'stepaside', near: 1.6, nearCue: 'guard',
+    w: { friendly: 0.46, refuse: 0.50, scuffle: 0.04 },
+    say: { friendly: ['Sambhal ke, beta.', 'Haan, boliye.', 'Itna jaldi kya hai?'],
+           refuse: ['Mere paas time nahi hai.', 'Rasta chhodo, beta.', 'Ghar ja rahi hoon.'],
+           scuffle: ['Tumhari himmat kaise hui!'] },
+    nearSay: 'Sambhal ke!'
+  },
+  rider: {
+    label: 'delivery rider', hero: H.rider, cloth: [0.14, 0.15, 0.17],
+    notice: 4.6, cue: 'headturn', near: 1.7, nearCue: 'phone',
+    w: { friendly: 0.50, refuse: 0.44, scuffle: 0.06 },
+    say: { friendly: ['Do minute, order nikal raha hai.', 'Bhai, address bata?', 'Gaadi side mein hai.'],
+           refuse: ['Bhai, late hoon.', 'Mera break khatam ho raha hai.', 'Order pe ja raha hoon.'],
+           scuffle: ['Helmet pe haath mat rakh.'] },
+    nearSay: 'Haan bhai?'
+  },
+  drunk: {
+    label: 'man who has had a few', hero: H.kurta, cloth: [0.56, 0.52, 0.42],
+    notice: 4.8, cue: 'flinch', near: 1.9, nearCue: 'sway',
+    w: { friendly: 0.30, refuse: 0.34, scuffle: 0.36 },
+    say: { friendly: ['Ek baat sun...', 'Tu mera dost hai, haan?', 'Arre, ruk na.'],
+           refuse: ['Tu kaun hai re?', 'Ja, ja, mood kharab hai.', 'Paise nahi maang raha.'],
+           scuffle: ['Aaja, aaja, dikha.'] },
+    nearSay: 'Arre...'
+  },
+  cop: {
+    label: 'traffic cop', hero: H.worker, cloth: [0.52, 0.48, 0.30],
+    notice: 6.0, cue: 'headturn', near: 2.0, nearCue: 'block',
+    w: { friendly: 0.24, refuse: 0.60, scuffle: 0.16 },
+    say: { friendly: ['Yahan se left, dheere.', 'Pavement pe chalo.', 'Signal dekh ke ja.'],
+           refuse: ['Chal aage, traffic rok raha hai.', 'Yahan khada mat ho.', 'Line mein.'],
+           scuffle: ['License dikha.', 'Station chalo.'] },
+    nearSay: 'Dheere chalo.'
+  },
+  college: {
+    label: 'college group', hero: H.office, cloth: [0.26, 0.44, 0.52],
+    notice: 4.2, cue: 'groupturn', near: 1.6, nearCue: 'group',
+    w: { friendly: 0.54, refuse: 0.36, scuffle: 0.10 },
+    say: { friendly: ['Bhai, photo khich de?', 'Canteen kahan hai?', 'Ek selfie, please.'],
+           refuse: ['Hum class ja rahe hain.', 'Attendance lag rahi hai.', 'Baad mein, bhai.'],
+           scuffle: ['Kya problem hai?'] },
+    nearSay: 'Kya hua?'
+  },
+  walker: {
+    label: 'passer-by', hero: null, cloth: null,
+    notice: 4.0, cue: 'stepaside', near: 1.5, nearCue: 'step',
+    w: { friendly: 0.40, refuse: 0.55, scuffle: 0.05 },
+    say: { friendly: ['Haan bhai?', 'Boliye.', 'Rasta?'],
+           refuse: ['Sorry, jaldi mein hoon.', 'Nahi, bhai.', 'Baad mein.'],
+           scuffle: ['Kya chahiye?'] },
+    nearSay: '...'
+  }
+};
+const COLD = ['Abhi abhi toh baat hui.', 'Phir se?', 'Chal na, bhai.'];
+
+/* --------------------------------------------------------------- the street ---
+   Thirty people on sixty metres of pavement: fourteen walking with somewhere to
+   go, five standing about, two sitting on the ledge, and the seven kinds. */
+const people = [];
+const rnd = (() => { let s = 20261222; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; })();
+const pick = (a) => a[Math.floor(rnd() * a.length) % a.length];
+
+function addPerson(o) {
+  const p = Object.assign({
+    kind: 'walker', x: 1.6, z: 0, dir: -1, lane: 1.6, speed: 1.15, height: heightFor('p' + people.length),
+    pose: 'walking', state: 'walk', phase: rnd(), yawOff: 0, yawT: 0, offX: 0, offT: 0,
+    pauseT: 0, speedMul: 1, bubbleT: 0, bubble: '', cold: 0, noticeArmed: true, nearArmed: true,
+    cueT: 0, cueDur: 0, cueKind: '', fight: null, watchT: 0, seed: rnd() * 100, talked: 0
+  }, o);
+  const K = KINDS[p.kind];
+  p.label = K.label;
+  p.hero = K.hero;
+  p.lane = o.lane ?? o.x ?? p.lane;
+  p.cloth = o.cloth || K.cloth || CLOTHING[p.pose][people.length % 4];
+  p.height = o.height || heightFor('p' + people.length + p.kind);
+  p.baseYaw = p.dir > 0 ? 0 : Math.PI;
+  p.yaw = p.baseYaw;
+  people.push(p);
+  return p;
+}
+
+/* walkers: some with intent, some drifting, spread over the whole stretch */
+const taken = [];
+for (let i = 0; i < Math.max(2, NPEOPLE - 16); i++) {
+  const dir = i % 2 ? 1 : -1;
+  let x, z, tries = 0;
+  do {
+    x = 0.75 + rnd() * 2.2;
+    z = Z0 + 2 + rnd() * (Z1 - Z0 - 4);
+    tries++;
+  } while (tries < 40 && (Math.hypot(x - 1.55, z - 28.6) < 6 || taken.some(t => Math.hypot(t[0] - x, t[1] - z) < 4.2)));
+  taken.push([x, z]);
+  addPerson({ kind: 'walker', pose: 'walking', dir, state: 'walk', x, z, speed: 0.95 + rnd() * 0.55, phase: rnd() });
+}
+/* three at the tea stall, one leaning on the pole */
+addPerson({ kind: 'walker', pose: 'standing', state: 'stand', x: 2.75, z: -21.0, dir: 1, yawBase: 2.6, label: 'man at the tea stall' });
+addPerson({ kind: 'walker', pose: 'standing', state: 'stand', x: 2.95, z: -22.1, dir: 1, yawBase: 3.1, label: 'man at the tea stall' });
+addPerson({ kind: 'walker', pose: 'standing', state: 'stand', x: 3.15, z: -20.2, dir: 1, yawBase: 2.2, label: 'man at the tea stall' });
+/* a pair standing and talking, facing each other */
+addPerson({ kind: 'walker', pose: 'standing', state: 'stand', x: 1.15, z: 2.2, dir: 1, yawBase: 1.5, label: 'two friends talking' });
+addPerson({ kind: 'walker', pose: 'standing', state: 'stand', x: 1.75, z: 2.35, dir: 1, yawBase: -1.6, label: 'two friends talking' });
+/* two sitting on the ledge */
+addPerson({ kind: 'walker', pose: 'sitting', state: 'sit', x: 3.8, z: 11.6, dir: 1, yawBase: 1.35, label: 'someone on the ledge' });
+addPerson({ kind: 'walker', pose: 'sitting', state: 'sit', x: 3.8, z: 13.1, dir: 1, yawBase: 1.6, label: 'someone on the ledge' });
+
+/* the seven kinds, placed where they belong */
+const seller = addPerson({ kind: 'seller', x: 1.35, z: -5.6, dir: 1, pose: 'standing', state: 'stand', yawBase: 2.5 });
+const kid = addPerson({ kind: 'kid', x: 2.1, z: 6.4, dir: -1, pose: 'walking', state: 'walk', speed: 2.5 });
+const aunty = addPerson({ kind: 'aunty', x: 2.2, z: -16.4, dir: 1, pose: 'walking', state: 'walk', speed: 0.85 });
+const rider = addPerson({ kind: 'rider', x: 1.5, z: -13.4, dir: 1, pose: 'standing', state: 'stand', yawBase: -1.2 });
+const drunk = addPerson({ kind: 'drunk', x: 3.3, z: 17.8, dir: 1, pose: 'standing', state: 'stand', yawBase: 0.6 });
+const cop = addPerson({ kind: 'cop', x: 0.65, z: -24.6, dir: 1, pose: 'standing', state: 'stand', yawBase: 0.2 });
+const g1 = addPerson({ kind: 'college', x: 1.5, z: 22.4, dir: 1, pose: 'standing', state: 'stand', yawBase: 2.4 });
+const g2 = addPerson({ kind: 'college', x: 2.05, z: 22.9, dir: 1, pose: 'standing', state: 'stand', yawBase: 3.6 });
+const g3 = addPerson({ kind: 'college', x: 1.75, z: 23.6, dir: 1, pose: 'standing', state: 'stand', yawBase: 4.2 });
+const GROUP = [g1, g2, g3];
+
+/* ------------------------------------------------------------------- player --- */
+const player = { x: 1.55, z: 28.6, y: PAVE, yaw: Math.PI, speed: 0, phase: 0, vx: 0, vz: 0, state: 'idle' };
+const cam = { yaw: Math.PI, pitch: 0.10, dist: 4.3, side: 0.62, shake: 0 };
+const clockEl = document.getElementById('clock'), clockB = clockEl.querySelector('b');
+const deltaEl = document.getElementById('delta');
+const perfEl = document.getElementById('perf'), hintEl = document.getElementById('hint');
+const toastEl = document.getElementById('toast'), actEl = document.getElementById('act'), actWho = document.getElementById('actWho');
+const bubblesEl = document.getElementById('bubbles');
+const lateEl = document.getElementById('late');
+const flashEl = document.getElementById('flash');
+
+let errand = 180;      // seconds left on the parcel
+let mood = 0;          // how tense the street is, decays
+let simTime = 0;
+let frozen = false;
+
+/* bubbles: a pool of divs, positioned by projecting the speaker's head */
+const bubPool = [];
+for (let i = 0; i < 4; i++) {
+  const d = document.createElement('div'); d.className = 'bub'; bubblesEl.appendChild(d); bubPool.push(d);
+}
+function say(p, text, seconds = 1.9) {
+  p.bubble = text; p.bubbleT = seconds;
+  if (!p._bubEl) {
+    const d = bubPool.find(b => !b._owner) || bubPool[0];
+    if (d._owner && d._owner !== p) { d._owner._bubEl = null; d.classList.remove('on'); }
+    d._owner = p; p._bubEl = d;
+  }
+  p._bubEl.textContent = text;
+  p._bubEl.classList.add('on');
+}
+const _v = new THREE.Vector3();
+function drawBubbles() {
+  for (const d of bubPool) {
+    const p = d._owner;
+    if (!d._owner || !p) continue;
+    if (p.bubbleT <= 0) { d.classList.remove('on'); d._owner = null; p._bubEl = null; continue; }
+    _v.set(p.x, (p.pose === 'sitting' ? 0.95 : 1.78) * p.height, p.z);
+    _v.project(camera);
+    if (_v.z > 1) { d.classList.remove('on'); continue; }
+    const sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+    d.style.left = sx.toFixed(1) + 'px';
+    d.style.top = (sy - 6).toFixed(1) + 'px';
+    d.classList.add('on');
+  }
+}
+
+/* ------------------------------------------------------------------- input --- */
+const stick = document.getElementById('stick'), knob = document.getElementById('knob');
+let stickVec = { x: 0, y: 0 }, stickId = null, stickCx = 0, stickCy = 0;
+const RSTICK = 46;
+stick.addEventListener('pointerdown', (e) => {
+  stickId = e.pointerId; const r = stick.getBoundingClientRect();
+  stickCx = r.left + r.width / 2; stickCy = r.top + r.height / 2;
+  stick.setPointerCapture(e.pointerId); moveStick(e);
+});
+stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) moveStick(e); });
+const endStick = (e) => { if (e.pointerId !== stickId) return; stickId = null; stickVec.x = stickVec.y = 0; knob.style.transform = ''; };
+stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+function moveStick(e) {
+  let dx = e.clientX - stickCx, dy = e.clientY - stickCy;
+  const d = Math.hypot(dx, dy) || 1;
+  const k = Math.min(d, RSTICK) / d;
+  dx *= k; dy *= k;
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+  stickVec.x = dx / RSTICK; stickVec.y = dy / RSTICK;
+}
+let lookId = null, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', (e) => { lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== lookId) return;
+  cam.yaw -= (e.clientX - lastX) * 0.0055;
+  cam.pitch = Math.max(-0.05, Math.min(0.55, cam.pitch + (e.clientY - lastY) * 0.0035));
+  lastX = e.clientX; lastY = e.clientY;
+});
+const endLook = (e) => { if (e.pointerId === lookId) lookId = null; };
+canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
+
+/* the action button: enabled only when someone is within reach */
+let near = null;
+actEl.addEventListener('pointerdown', (e) => { e.preventDefault(); if (near) interact(near); });
+document.getElementById('again').addEventListener('click', () => location.reload());
+
+/* ------------------------------------------------------------------- logic --- */
+const norm = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const toward = (p) => norm(Math.atan2(player.x - p.x, player.z - p.z) - (p.state === 'walk' ? p.baseYaw : (p.yawBase ?? p.baseYaw)));
+
+function cue(p, kind) {
+  const t = toward(p);
+  const sgn = Math.sign(t) || 1;
+  p.cueKind = kind; p.cueT = 0;
+  if (kind === 'headturn') { p.yawT = clamp(t, -1.15, 1.15); p.cueDur = 1.7; p.pauseT = 0.25; }
+  else if (kind === 'stepaside') { p.offT = -sgn * 0.55; p.cueDur = 2.8; }
+  else if (kind === 'clock') { p.yawT = clamp(t, -0.5, 0.5); p.pauseT = 0.4; p.cueDur = 1.0; p.speedMul = 1.1; }
+  else if (kind === 'flinch') { p.yawT = clamp(t, -0.9, 0.9); p.cueDur = 2.0; p.pauseT = 0.2; }
+  else if (kind === 'groupturn') { p.yawT = clamp(t, -1.1, 1.1); p.cueDur = 1.8; p.pauseT = 0.2; }
+  /* near cues: these are the ones that have to be different from each other */
+  else if (kind === 'pitch') { p.yawT = clamp(t, -1.4, 1.4); p.offT = -sgn * 0.14; p.cueDur = 2.2; say(p, KINDS[p.kind].nearSay, 1.6); }
+  else if (kind === 'swerve') { p.offT = -sgn * 0.85; p.speedMul = 1.6; p.cueDur = 1.6; say(p, KINDS[p.kind].nearSay, 1.2); }
+  else if (kind === 'guard') { p.offT = -sgn * 0.4; p.yawT = clamp(-t * 0.5, -0.7, 0.7); p.cueDur = 2.4; say(p, KINDS[p.kind].nearSay, 1.5); }
+  else if (kind === 'phone') { p.yawT = clamp(t, -0.9, 0.9); p.offT = -sgn * 0.32; p.cueDur = 2.0; say(p, KINDS[p.kind].nearSay, 1.6); }
+  else if (kind === 'sway') { p.yawT = clamp(t, -1.2, 1.2); p.offT = -sgn * 0.16; p.cueDur = 2.6; say(p, KINDS[p.kind].nearSay, 1.7); }
+  else if (kind === 'block') { p.yawT = clamp(t, -1.5, 1.5); p.offT = -sgn * 0.45; p.cueDur = 2.8; say(p, KINDS[p.kind].nearSay, 1.7); }
+  else if (kind === 'group') { p.yawT = clamp(t, -1.2, 1.2); p.cueDur = 2.2; say(p, KINDS[p.kind].nearSay, 1.4); }
+  else if (kind === 'step') { p.offT = -sgn * 0.45; p.cueDur = 1.4; }
+}
+
+function interact(p) {
+  if (p.fight || p.state === 'leave' || p.state === 'gone' || frozen) return;
+  const K = KINDS[p.kind];
+  const cold = simTime < p.cold;
+  let out = forcedOut;
+  if (!out) {
+    if (cold) out = 'refuse';
+    else {
+      const w = {
+        friendly: Math.max(0.05, K.w.friendly - mood * 0.06),
+        refuse: K.w.refuse,
+        scuffle: K.w.scuffle + mood * 0.07
+      };
+      const r = Math.random() * (w.friendly + w.refuse + w.scuffle);
+      out = r < w.friendly ? 'friendly' : r < w.friendly + w.refuse ? 'refuse' : 'scuffle';
+    }
+  }
+  p.talked++;
+  p.nearArmed = false; p.noticeArmed = false;
+  p.yawT = clamp(toward(p), -1.5, 1.5);
+  if (out === 'friendly') {
+    p.cueDur = 2.4; p.pauseT = 2.0; p.offT = -Math.sign(toward(p) || 1) * 0.1;
+    say(p, cold ? pick(COLD) : pick(K.say.friendly), 2.3);
+    mood = Math.max(0, mood - 0.35);
+    p.cold = simTime + 45;
+  } else if (out === 'refuse') {
+    p.cueDur = 2.2; p.pauseT = 1.1;
+    p.yawT = clamp(toward(p) + Math.PI * 0.55, -2.4, 2.4);
+    say(p, cold ? pick(COLD) : pick(K.say.refuse), 2.1);
+    p.moveAway = 2.6; p.cold = simTime + 45;
+  } else {
+    p.fight = { t: 0, win: Math.random() < 0.55, shoves: 0 };
+    p.cueDur = 0; p.pauseT = 0;
+    errand = Math.max(0, errand - 40);
+    mood += 1.2;
+    toast('−0:40 · the parcel waits');
+    flashDelta();
+    cam.shake = 0.5;
+    say(p, pick(K.say.scuffle), 1.2);
+    /* the street notices a scuffle */
+    for (const q of people) {
+      if (q === p || q.state === 'gone') continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < 9 && !q.watchT) q.watchT = simTime + 0.25 + Math.random() * 0.9;
+    }
+  }
+}
+
+function updatePerson(p, dt) {
+  if (p.state === 'gone') return;
+  const K = KINDS[p.kind];
+  const d = Math.hypot(p.x - player.x, p.z - player.z);
+  const baseYaw = p.state === 'walk' ? p.baseYaw : (p.yawBase ?? p.baseYaw);
+
+  if (p.bubbleT > 0) p.bubbleT -= dt;
+  if (p.pauseT > 0) p.pauseT -= dt;
+  if (p.moveAway > 0) p.moveAway -= dt;
+  if (p.watchT && simTime > p.watchT) { p.watchT = 0; cue(p, 'headturn'); }
+
+  /* three bands: nothing past 8 m, notice at 4, react at 1.5 */
+  if (d > 9) { p.noticeArmed = true; p.nearArmed = true; p.glanced = false; }
+  if (p.noticeArmed && d < K.notice && d > 1.4) {
+    p.noticeArmed = false;
+    if (p.kind === 'college') { for (const q of GROUP) { q.noticeArmed = false; cue(q, 'groupturn'); } }
+    else cue(p, K.cue);
+  }
+  if (p.nearArmed && d < 2.7 && d > K.near && !p.fight && !p.glanced) {
+    p.glanced = true;
+    p.yawT = clamp(toward(p) * 0.55, -0.7, 0.7); p.cueDur = 1.2; p.cueKind = 'glance';
+  }
+  if (p.nearArmed && d < K.near && !p.fight) {
+    p.nearArmed = false;
+    if (p.kind === 'college') { for (const q of GROUP) { q.nearArmed = false; if (q !== p) { q.yawT = clamp(toward(q), -1.2, 1.2); q.cueDur = 2.2; } } }
+    cue(p, K.nearCue);
+  }
+
+  /* cue release */
+  if (p.cueDur > 0) {
+    p.cueT += dt;
+    if (p.cueT > p.cueDur) { p.cueDur = 0; p.yawT = 0; p.offT = 0; p.speedMul = 1; }
+  }
+  const ease = p.cueKind === 'sway' ? 2.2 : p.cueKind === 'flinch' ? 3.0 : 6.0;
+  p.yawOff += (p.yawT - p.yawOff) * Math.min(1, dt * ease);
+  p.offX += (p.offT - p.offX) * Math.min(1, dt * (p.cueKind === 'swerve' ? 9 : 4.5));
+
+  /* movement */
+  const spd = p.speed * p.speedMul * (p.pauseT > 0 ? 0.12 : 1);
+  if (p.state === 'walk') {
+    p.z += p.dir * spd * dt;
+    if (p.z > Z1 - 1) { p.z = Z0 + 1; p.x = p.lane = 0.8 + Math.random() * 3.0; }
+    if (p.z < Z0 + 1) { p.z = Z1 - 1; p.x = p.lane = 0.8 + Math.random() * 3.0; }
+    p.phase += spd * dt / 1.35;
+  } else if (p.state === 'stand') {
+    p.phase += dt * 0.06;
+  }
+  if (p.moveAway > 0) {
+    const away = Math.atan2(p.x - player.x, p.z - player.z);
+    p.x += Math.sin(away) * 1.1 * dt;
+    p.z += Math.cos(away) * 1.1 * dt;
+  }
+  /* scuffle: shoves, then it resolves */
+  if (p.fight) {
+    const F = p.fight;
+    F.t += dt;
+    const step = Math.min(dt, F.t);
+    const want = Math.hypot(p.x - player.x, p.z - player.z);
+    const ang = Math.atan2(player.x - p.x, player.z - p.z);
+    const close = 0.86;
+    if (F.t < 3.4) {
+      const corr = (want - close) * 0.35;
+      p.x += Math.sin(ang) * corr; p.z += Math.cos(ang) * corr;
+      player.x -= Math.sin(ang) * corr * 0.5; player.z -= Math.cos(ang) * corr * 0.5;
+    }
+    p.phase += dt * 2.2; player.phase += dt * 1.6;
+    if (F.t > 0.55 && F.shoves === 0) {
+      F.shoves = 1; cam.shake = 0.55; impact();
+      player.x += Math.sin(ang + Math.PI) * 0.42; player.z += Math.cos(ang + Math.PI) * 0.42;
+      p.x += Math.sin(ang) * 0.22; p.z += Math.cos(ang) * 0.22;
+    }
+    if (F.t > 1.5 && F.shoves === 1) {
+      F.shoves = 2; cam.shake = 0.7; impact();
+      player.x += Math.sin(ang + Math.PI) * 0.5; player.z += Math.cos(ang + Math.PI) * 0.5;
+    }
+    if (F.t > 2.4 && !F.done) {
+      F.done = true;
+      const away = ang + Math.PI;
+      if (F.win) {
+        p.x += Math.sin(away) * 0.8; p.z += Math.cos(away) * 0.8;
+        say(p, 'Theek hai, theek hai.', 1.8);
+      } else {
+        player.x += Math.sin(away) * 1.1; player.z += Math.cos(away) * 1.1;
+        say(p, 'Chal, hatt.', 1.6);
+      }
+      p.state = 'leave'; p.leaveDir = away; p.yawT = 0; p.yawOff = 0;
+    }
+    if (F.t > 3.4) { p.fight = null; p.cold = simTime + 60; }
+  }
+  if (p.state === 'leave') {
+    const L = p.leaveDir || Math.PI;
+    p.x += Math.sin(L) * 1.9 * dt;
+    p.z += Math.cos(L) * 1.9 * dt;
+    p.phase += dt * 1.5;
+    if (p.z < Z0 - 1 || p.z > Z1 + 1 || p.x < -3 || p.x > 4) p.state = 'gone';
+  }
+  p.x = clamp(p.x, 0.35, 4.3);
+  p.z = clamp(p.z, Z0 - 1, Z1 + 1);
+  if (p.state === 'walk') p.lane += (p.x - p.offX - p.lane) * 0.1;
+
+}
+
+/* draw a person from its settled position */
+function drawPerson(p) {
+  if (p.state === 'gone') return;
+  const baseYaw = p.state === 'walk' ? p.baseYaw : (p.yawBase ?? p.baseYaw);
+  const yaw = baseYaw + p.yawOff;
+  const sway = p.state === 'stand' ? Math.sin(simTime * 0.8 + p.seed) * 0.05 : 0;
+  const yy = p.pose === 'sitting' ? PAVE + 0.48 - 0.41 : (p.x > 0.02 ? PAVE : 0);
+  if (p.hero !== undefined && p.hero !== null) {
+    const b = bucket('hero' + p.hero, (ph) => heroMesh(p.hero, { phase: ph }), 12, true);
+    put(b, p.phase, p.x, p.z, yaw + sway, p.height, yy, p.cloth);
+  } else {
+    const b = bucket(p.pose, (ph) => figureMesh(p.pose, { phase: ph }), 40, p.pose === 'walking');
+    put(b, p.pose === 'walking' ? p.phase : 0, p.x, p.z, yaw + sway, p.height, yy, p.cloth);
+  }
+  shadowAt(p.x, yy, p.z, 1.05 * p.height);
+}
+
+/* no two bodies inside each other: centres stay 0.55 m apart, both pushed */
+const MIN_GAP = 0.55;
+function separate() {
+  const live = people.filter(p => p.state !== 'gone');
+  for (let i = 0; i < live.length; i++) {
+    const a = live[i];
+    for (let j = i + 1; j < live.length; j++) {
+      const b = live[j];
+      let dx = b.x - a.x, dz = b.z - a.z;
+      let d = Math.hypot(dx, dz);
+      if (d >= MIN_GAP) continue;
+      if (d < 1e-4) { dx = 0.001; dz = 0; d = 0.001; }
+      const push = (MIN_GAP - d) / 2, ux = dx / d, uz = dz / d;
+      a.x -= ux * push; a.z -= uz * push;
+      b.x += ux * push; b.z += uz * push;
+    }
+  }
+  /* the player slides around people instead of walking through them */
+  for (const p of live) {
+    let dx = player.x - p.x, dz = player.z - p.z;
+    let d = Math.hypot(dx, dz);
+    if (d >= MIN_GAP || d < 1e-4) continue;
+    const ux = dx / d, uz = dz / d;
+    player.x = p.x + ux * MIN_GAP;
+    player.z = p.z + uz * MIN_GAP;
+  }
+}
+
+function updatePlayer(dt) {
+  const locked = !!people.find(p => p.fight);
+  const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+  const rx = fz, rz = -fx;
+  let ix = stickVec.x, iy = -stickVec.y;
+  let mag = Math.hypot(ix, iy);
+  if (locked) { ix = iy = mag = 0; }
+  const run = mag > 0.92;
+  const want = mag > 0.06 ? (run ? 2.9 : 1.45) * Math.min(1, mag) : 0;
+  let mx = 0, mz = 0;
+  if (want > 0) { mx = (fx * iy + rx * ix) / (mag || 1) * want; mz = (fz * iy + rz * ix) / (mag || 1) * want; }
+  player.vx += (mx - player.vx) * Math.min(1, dt * 12);
+  player.vz += (mz - player.vz) * Math.min(1, dt * 12);
+  player.x += player.vx * dt; player.z += player.vz * dt;
+  player.x = clamp(player.x, -2.4, 4.3); player.z = clamp(player.z, Z0 + 1.2, Z1 - 1.2);
+  /* a little prop collision, so the cart is not a ghost */
+  for (const [ox, oz, r] of [[1.02, -6.9, 0.62], [1.02, -6.2, 0.62], [1.02, -5.5, 0.62], [3.30, -21.9, 0.7], [3.30, -21.0, 0.7], [3.30, -20.9, 0.7], [3.95, 12.4, 0.5], [3.95, 11.4, 0.5], [3.95, 13.4, 0.5], [4.05, 18.2, 0.35], [0.55, 1.4, 0.3], [0.95, -13.9, 0.7], [1.9, -6.6, 0.35]]) {
+    const dx = player.x - ox, dz = player.z - oz, d = Math.hypot(dx, dz);
+    if (d < r) { player.x = ox + dx / (d || 1) * r; player.z = oz + dz / (d || 1) * r; }
+  }
+  player.speed = Math.hypot(player.vx, player.vz);
+  if (player.speed > 0.1) {
+    const target = Math.atan2(player.vx, player.vz);
+    player.yaw += norm(target - player.yaw) * Math.min(1, dt * 10);
+  }
+  player.y += ((player.x > 0.02 ? PAVE : 0) - player.y) * Math.min(1, dt * 14);
+  player.phase += player.speed * dt / 1.45;
+  const b = bucket('player', (ph) => heroMesh(H.office, { phase: ph }), 1, true);
+  put(b, player.phase, player.x, player.z, player.yaw, 1.0, player.y, [0.24, 0.30, 0.44]);
+  shadowAt(player.x, player.y, player.z, 1.1);
+}
+
+function updateCamera(dt) {
+  cam.shake = Math.max(0, cam.shake - dt * 1.6);
+  const sh = cam.shake * cam.shake;
+  const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+  const dist = cam.dist + sh * 0.4;
+  camera.position.set(
+    player.x - fx * dist + fz * cam.side + (Math.random() - 0.5) * sh * 0.5,
+    player.y + 1.95 + cam.pitch * 1.8 + (Math.random() - 0.5) * sh * 0.35,
+    player.z - fz * dist - fx * cam.side + (Math.random() - 0.5) * sh * 0.5
+  );
+  camera.position.x = clamp(camera.position.x, -6.6, 2.45);
+  camera.position.z = clamp(camera.position.z, Z0 + 0.6, Z1 - 0.6);
+  /* if it still ends up tight to the shopfront, pull it in toward the player */
+  if (camera.position.x > 2.2) {
+    const dx = camera.position.x - player.x, dz = camera.position.z - player.z;
+    const dd = Math.hypot(dx, dz) || 1;
+    const k = Math.min(1, 1.25 / dd);
+    camera.position.x -= dx * k;
+    camera.position.z -= dz * k;
+  }
+  if (FIX && shotSubject && FIX === 'scuffle') {
+    /* watch the pair from the side, so both bodies are in frame */
+    const s0 = shotSubject;
+    const mx = (player.x + s0.x) / 2, mz = (player.z + s0.z) / 2;
+    const dx = s0.x - player.x, dz = s0.z - player.z;
+    const L = Math.hypot(dx, dz) || 1;
+    let cx = mx - dz / L * 3.4, cz = mz + dx / L * 3.4;
+    if (cx > 3.3) { cx = mx + dz / L * 3.4; cz = mz - dx / L * 3.4; }
+    camera.position.set(clamp(cx, -5.2, 3.3), player.y + 1.62, clamp(cz, Z0 + 1, Z1 - 1));
+    camera.lookAt(mx, 1.02, mz);
+  } else if (FIX && shotSubject && FIX !== 'street' && FIX !== 'sign') {
+    camera.lookAt(shotSubject.x, (shotSubject.pose === 'sitting' ? 0.9 : 1.25), shotSubject.z);
+  } else {
+    camera.lookAt(player.x + fx * 2.2 + fz * cam.side * 0.5, player.y + 1.30 - cam.pitch * 2.6, player.z + fz * 2.2 - fx * cam.side * 0.5);
+  }
+}
+
+/* ------------------------------------------------------------------ chrome --- */
+let toastT = 0;
+function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('on'); toastT = 2.2; }
+function flashDelta() { deltaEl.classList.add('on'); setTimeout(() => deltaEl.classList.remove('on'), 1400); }
+function impact() { flashEl.classList.add('on'); setTimeout(() => flashEl.classList.remove('on'), 70); }
+function mmss(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+let fps = 60, frames = 0, fpsT0 = performance.now();
+function updateHud(dt) {
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove('on'); }
+  clockB.textContent = mmss(errand);
+  clockEl.classList.toggle('warn', errand < 60);
+  frames++;
+  const now = performance.now();
+  if (now - fpsT0 > 400 || window.__forceStats) {
+    fps = frames * 1000 / Math.max(1, now - fpsT0); frames = 0; fpsT0 = now;
+    const info = renderer.info.render;
+    perfEl.innerHTML = `<i>${fps.toFixed(0)}</i> fps · ${info.calls} calls<br>${(info.triangles / 1000).toFixed(1)}k tri · ${people.length} people`;
+    window.__stats = { fps: +fps.toFixed(1), calls: info.calls, triangles: info.triangles, people: people.length };
+  }
+  near = null; let best = 2.15;
+  for (const p of people) {
+    if (p.state === 'gone' || p.state === 'leave') continue;
+    const d = Math.hypot(p.x - player.x, p.z - player.z);
+    if (d < best) { best = d; near = p; }
+  }
+  if (near) { actEl.classList.add('on'); actWho.textContent = near.label; hintEl.style.opacity = '0'; }
+  else { actEl.classList.remove('on'); actWho.innerHTML = '&nbsp;'; hintEl.style.opacity = '0.9'; hintEl.textContent = 'walk up to someone'; }
+}
+
+/* ------------------------------------------------------------ screenshot rig ---
+   ?shot=street|notice|near|talk|scuffle&i=<person>&t=<sec>&out=<outcome>&frames=<n>
+   runs a fixed number of steps and holds the frame, so a screenshot is exact. */
+let forcedOut = null, shotTarget = 0, shotSubject = null;
+function placePlayer(p, dist) {
+  const a = 0.10;
+  player.x = clamp(p.x + Math.sin(a) * dist, 0.4, 3.25);
+  player.z = clamp(p.z + Math.cos(a) * dist, Z0 + 1.5, Z1 - 1.5);
+  cam.yaw = Math.atan2(p.x - player.x, p.z - player.z);
+  player.yaw = cam.yaw;
+}
+if (FIX) {
+  const p = people[Math.min(FIX_I, people.length - 1)];
+  shotSubject = p;
+  const framing = (d, side, pitch) => { cam.dist = d; cam.side = side; cam.pitch = pitch; };
+  if (FIX === 'street') { player.x = 1.45; player.z = 19.5; player.yaw = Math.PI; cam.yaw = Math.PI; framing(7.4, 0.7, 0.2); }
+  else if (FIX === 'sign') { player.x = 1.2; player.z = -0.6; cam.yaw = Math.PI / 2; framing(2.6, 0, 0.05); }
+  else if (FIX === 'notice') { placePlayer(p, 4.2); framing(3.0, 0.85, 0.06); }
+  else if (FIX === 'near') { placePlayer(p, 1.7); framing(3.2, 0.95, 0.04); }
+  else if (FIX === 'talk') { placePlayer(p, 1.5); framing(3.3, 0.95, 0.05); forcedOut = Q.get('out') || 'friendly'; }
+  else if (FIX === 'scuffle') { placePlayer(p, 1.4); framing(3.6, 1.0, 0.07); forcedOut = 'scuffle'; }
+  /* ?solo=1 clears the rest of the street so a single reaction can be inspected */
+  if (Q.get('solo') && FIX !== 'street' && FIX !== 'sign') {
+    for (const q of people) if (q !== p) q.state = 'gone';
+  }
+}
+
+/* -------------------------------------------------------------------- loop --- */
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR0));
+}
+window.addEventListener('resize', resize);
+resize();
+
+function step(dt) {
+  if (frozen) return;
+  simTime += dt;
+  errand -= dt;
+  if (errand <= 0) { errand = 0; lateEl.classList.add('on'); frozen = true; }
+  mood = Math.max(0, mood - dt * 0.05);
+  resetBuckets();
+  shadowN = 0;
+  updatePlayer(dt);
+  for (const p of people) updatePerson(p, dt);
+  separate();
+  for (const p of people) drawPerson(p);
+  updateCamera(dt);
+  drawBubbles();
+  updateHud(dt);
+}
+
+if (Q.get('bench')) {
+  const N = +Q.get('bench');
+  const t0 = performance.now();
+  for (let i = 0; i < N; i++) step(1 / 60);
+  const t1 = performance.now();
+  const R = Math.min(N, 20);
+  for (let i = 0; i < R; i++) renderer.render(scene, camera);
+  const t2 = performance.now();
+  const info = renderer.info.render;
+  window.__bench = { people: people.length, calls: info.calls, triangles: info.triangles,
+    simMs: (t1 - t0) / N, renderMs: (t2 - t1) / R };
+  document.title = `bench n=${people.length} calls=${info.calls} tri=${info.triangles} sim=${((t1-t0)/N).toFixed(3)}ms render=${((t2-t1)/R).toFixed(2)}ms`;
+}
+
+/* a fixed number of steps then hold: what the screenshot rig uses */
+const FIXN = +(Q.get('frames') || 0);
+if (FIXN > 0) {
+  if (FIX === 'talk' || FIX === 'scuffle') interact(people[Math.min(FIX_I, people.length - 1)]);
+  for (let i = 0; i < FIXN; i++) step(1 / 60);
+  frozen = true;
+  renderer.render(scene, camera);
+  window.__shot = { fps: 0, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, people: people.length };
+  perfEl.innerHTML = `<i>${renderer.info.render.calls}</i> calls<br>${(renderer.info.render.triangles / 1000).toFixed(1)}k tri · ${people.length} people`;
+  document.title = 'shot ' + window.__shot.calls + ' calls ' + window.__shot.triangles + ' tri ' + people.length + ' people';
+}
+
+let last = performance.now(), slow = 0, dropped = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  step(dt);
+  renderer.render(scene, camera);
+  if (!dropped && !FIX) {
+    slow = fps < 42 ? slow + dt : 0;
+    if (slow > 3) { dropped = true; DPR0 = 1; resize(); }
+  }
+}
+requestAnimationFrame(frame);
+window.__demo = { people, player, interact, camera, get stats() { return window.__stats; } };
+
+</script>
+</body>
+</html>
