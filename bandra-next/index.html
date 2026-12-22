@@ -124,7 +124,7 @@
   <button class="act" id="actHorn">horn</button>
 </div>
 
-<div id="hint" class="hide">stick to steer · drag the right side to look · ▲ for gas</div>
+<div id="hint" class="hide"></div>
 
 <div id="rotate">Turn the phone sideways.<br>This build is landscape only.</div>
 
@@ -132,7 +132,7 @@
   <div id="card">
     <h1>Bandra <em>Drive</em></h1>
     <p>Two by two kilometres of Bandra, built from real OpenStreetMap street geometry. One auto-rickshaw.</p>
-    <p class="small">This is a first look at Bandra: two by two kilometres of it, built from real street geometry. Walk the footpath, get into the auto, drive. No missions and no score yet.</p>
+    <p class="small">Find the auto, get in, drive. Four square kilometres of Bandra, built from the real streets.</p>
     <div id="start">START</div>
     <div id="loading">loading the world…</div>
     <p class="small" style="margin-top:10px">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
@@ -156,6 +156,7 @@ const splash = document.getElementById('splash');
 const startBtn = document.getElementById('start');
 const loadingEl = document.getElementById('loading');
 const hintEl = document.getElementById('hint');
+let hintState = null;
 
 function fail(msg){ loadingEl.textContent = msg; loadingEl.style.color = '#ff8a80'; }
 
@@ -234,14 +235,28 @@ function chooseSpot() {
     for (const [qx, qz] of pts) if (Math.hypot(qx - bx, qz - bz) < 2.4) return false;
     return true;
   };
-  const cands = [];
+  // the player must start where the auto starts. Choosing the densest footpath in the
+  // tile put him 1.5 km from the car, and the car was teleported to him behind the
+  // splash. Keep the candidates inside the builder's spawn neighbourhood instead.
+  const near0 = (c) => Math.hypot(c.x - world.car.x, c.z - world.car.z) <= 70;
+  let cands = [];
   for (const c of all) {
     const h = headingFor(c);
     if (!rearClear(c.x, c.z, h)) continue;
+    if (!near0(c)) continue;
     cands.push({ ...c, heading: h });
   }
+  if (!cands.length) {
+    for (const c of all) {
+      const h = headingFor(c);
+      if (!rearClear(c.x, c.z, h)) continue;
+      cands.push({ ...c, heading: h });
+    }
+  }
   if (!cands.length) return null;
-  cands.sort((a, b) => b.near - a.near);
+  // nearest clear footpath to the auto's own spawn, not the densest one in the tile:
+  // density alone put the player in an alley behind the shops with the road out of sight
+  cands.sort((a, b) => (Math.hypot(a.x - world.car.x, a.z - world.car.z) - Math.hypot(b.x - world.car.x, b.z - world.car.z)) || (b.near - a.near));
   const win = cands[0];
   return { x: win.x, z: win.z, heading: win.heading, sx: win.sx, sz: win.sz };
 }
@@ -448,6 +463,13 @@ function frame(now){
     const btn = document.getElementById('act');
     btn.style.display = pr ? 'block' : 'none';
     if (pr) btn.textContent = pr;
+    // the hint has to describe the state the player is in, not the last one
+    const state = world.input.drive === false ? 'foot' : 'drive';
+    if (state !== hintState){
+      hintState = state;
+      hintEl.textContent = state === 'foot' ? 'stick to walk · drag to look' : 'stick to steer · ▲ for gas';
+      hintEl.classList.remove('hide');
+    }
   }
 
   frames++; perfFrames++; fpsAccum += dt;
@@ -501,7 +523,7 @@ startBtn.addEventListener('click', () => {
   splash.classList.add('hide');
   setTimeout(() => splash.remove(), 700);
   hintEl.classList.remove('hide');
-  setTimeout(() => { hintEl.classList.add('hide'); setTimeout(() => hintEl.remove(), 800); }, 5200);
+  setTimeout(() => { hintEl.classList.add('hide'); }, 6000);
 });
 
 canvas.addEventListener('webglcontextlost', e => {
