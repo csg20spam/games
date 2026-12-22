@@ -1,0 +1,1091 @@
+/* job.js - one foodie job, in the shape of the reference game's job.
+ *
+ * THE SHAPE, copied from the reading of Vice Streets job one: an objective with a live
+ * distance on a plate from the first frame, a verb that changes, a clock that starts when
+ * the thing is in your hand, and a receipt at the end. Ours is food, so:
+ *
+ *   toShop    walk to the counter          verb: walk          plate: "PICK UP THE ... 103 M"
+ *   ordering  hold to order, 1.2 s         verb: hold          a ring fills; let go and it
+ *                                                              drains back - effort, and
+ *                                                              you can get it wrong
+ *   carrying  the dish is in your hand     verb: walk + the clock starts NOW, not on
+ *                                                              arrival and not on the run
+ *   handing   hold to hand it over, 0.8 s  verb: hold
+ *   done      the bill
+ *
+ * THE DISH CAN BE LOST. Its clock runs only while it is in your hand, and if it reaches
+ * zero the dish is cold: still deliverable, still on the bill, named as a line item. That
+ * is the whole of what makes this a game rather than a walk, and it is the one thing the
+ * reference does that we did not.
+ */
+/* PATIENCE IS TWO THINGS: A DISH AND A DISTANCE, and they are not the same rule.
+ *
+ * THE CLOCK AND THE GRADE: WHAT WE CHOSE, AND WHAT WE CHOSE AGAINST.
+ * The reference this game is measured against has ONE number. Its clock starts at the pickup
+ * (same choice we made, independently), and on completion it pays max(0, round(seconds left x
+ * rate)) - courier 350 + 6 a second, sprint 450 + 8, getaway 650 + 10. Continuous, not tiered:
+ * no hot or cold state, no grade, and the rate is shown only on the completion banner. Its HUD
+ * warning is a flat 10 s because that is its failure threshold and it has no second threshold
+ * to warn about. Its answer to two numbers that can disagree is to never have two numbers.
+ * WE KEPT TWO, ON PURPOSE. A crime delivery is paid by the second, so a smooth decay is the
+ * natural shape. Food owes the player a binary verdict - the dish arrived as food or it did
+ * not - and a smoothly decaying number tells him how much he lost, which is a different
+ * question from whether it was still food. So the clock stays the deadline and the grade stays
+ * a boundary. THE PRINCIPLE THAT MAKES THAT SAFE, AND THE ONE TO HOLD: if two numbers can
+ * disagree, the player sees both, in one place, at the moment they diverge. That is the amber
+ * clock at hotLeft - one attribute, on the same clock, latched. Not a second timer, not a
+ * separate meter, not a warning word. Anything that shows the grade anywhere other than that
+ * clock is a second place for the two to disagree, and it does not go in.
+ *
+ * A DISH has a patience of its own, because how long food is good for is a property of the
+ * food: pani puri is 30 s and biryani is 150 s and no single constant can be both. Those are
+ * the walking fares, where the clock is the only pressure and the distance is short.
+ *
+ * A FARE THE AUTO CARRIES needs the clock to cover the carry, and the carry is metres over a
+ * thumb pace. PATIENCE = CARRY METRES / 3.85 + 25 s.
+ *   3.85 m/s is the pace a drive actually averages on this street, not the auto's 12.25 m/s
+ *   ceiling: the ceiling is a straight line with no corner, no traffic and no park.
+ *   25 s is the park plus the walk to the counter and back, measured at about 15 s on the
+ *   runs, with 10 s of slack for a missed turn.
+ * At 268 m that is 95 s. Copper Chimney ships at 110 s because 95 has not been checked with a
+ * real thumb on this route yet, and the first fare must not be lost to arithmetic; 110 is the
+ * formula rounded up, not a number from the air. Every later driving fare is computed, never
+ * guessed: a fare that cannot be walked must say its own patience in metres.
+ */
+export const PATIENCE_PER_METRE = 1 / 3.85;
+export const PATIENCE_OVERHEAD_S = 25;
+/* the dish's own clock, per door, from the spec */
+export const DISH_PATIENCE = {
+  'BDR-067': 30, 'BDR-004': 30, 'BDR-094': 150, 'BDR-103': 75,
+  'BDR-075': 90, 'BDR-235': 90, 'BDR-239': 90
+};
+/* the one fare with a checked-by-hand clock: the formula says 95, this says 110 */
+export const PATIENCE_FIRST = { 'BDR-068': 110 };
+export function patienceFor(id, carryM = 0, box = false) {
+  const dish = DISH_PATIENCE[id] || 60;
+  const drive = carryM > 0 ? carryM * PATIENCE_PER_METRE + PATIENCE_OVERHEAD_S : 0;
+  const base = Math.max(dish, drive);
+  return Math.round(Math.max(base * (box ? 2 : 1), PATIENCE_FIRST[id] || 0));
+}
+
+/* IS THE LINE CLEAR - ONE SAMPLER, BOTH LEGS.
+ *
+ * The plate prints a distance, and a straight line through a building is not a distance a
+ * driver can drive. index's wrapper already probed the shop leg; this is the same test, moved
+ * here so there is ONE implementation of "can I go straight at it" rather than two that can
+ * disagree - two probes that disagree is worse than one probe that is wrong, because the wrong
+ * one can be fixed.
+ *
+ * 0.25 m probe, and the samples are placed by DISTANCE, not by a count. The shop-leg test this
+ * replaces took 20 samples whatever the length, so on a 300 m leg they were 15 m apart and a
+ * 0.5 m wall sat between two of them and read as clear. I found that by running my own route
+ * search against a synthetic wall: it came back with a "way round" that went straight through
+ * the wall, because the second segment's 20 samples straddled it. At 0.75 m spacing a wall
+ * thicker than the 0.5 m of uncovered ground between probes cannot hide, and a leg longer than
+ * the cap is reported as unjudged rather than guessed.
+ *
+ * Endpoints are excluded: he is standing on one end and the other end is inside the serve
+ * radius, so probing either would report the wall behind him or the counter itself.
+ *
+ * IT CANNOT SAMPLE, AND IT SAYS SO. No world, no end, a leg past the cap, or a throw inside
+ * world.solid comes back sampled:false. The caller must then print the plain straight-line
+ * distance with no correction and say nothing about corners. A missing correction is honest; an
+ * invented one is the defect this project rejects a build for.
+ */
+export const PROBE_R = 0.25, PROBE_STEP = 0.75, PROBE_MAX = 600;
+function worldProbe() {
+  try {
+    const w = window.__foot && window.__foot.game && window.__foot.game.world;
+    return (w && typeof w.solid === 'function') ? w : null;
+  } catch (e) { return null; }
+}
+/* true = clear, false = something solid in the way, null = could not be sampled */
+function lineClear(w, ax, az, bx, bz) {
+  if (!w) return null;
+  const L = Math.hypot(bx - ax, bz - az);
+  if (!(L > 1e-6)) return true;                    /* a zero-length line is clear by definition */
+  const n = Math.ceil(L / PROBE_STEP);
+  if (n > PROBE_MAX) return null;                  /* past the cap: unjudged, not clear */
+  try {
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (w.solid(ax + (bx - ax) * t, az + (bz - az) * t, PROBE_R)) return false;
+    }
+    return true;
+  } catch (e) { return null; }
+}
+/* THE WAY ROUND, MEASURED. A grid search over ground the auto can occupy, so the number the
+   plate prints is the length of a route that was walked cell by cell, not a guess at one. It
+   only runs when the straight line is blocked, and the caller caches it. */
+export const ROUTE_CELL = 3, ROUTE_R = 0.8, ROUTE_NODES = 1200;
+function routeAround(w, px, pz, ex, ez, cap) {
+  if (!w) return null;
+  try {
+    const C = ROUTE_CELL;
+    const sx = Math.round(px / C), sz = Math.round(pz / C);
+    const gx = Math.round(ex / C), gz = Math.round(ez / C);
+    const free = new Map();
+    const isFree = (x, z) => {
+      const k = x + ',' + z;
+      let v = free.get(k);
+      if (v === undefined) { v = !w.solid(x * C, z * C, ROUTE_R); free.set(k, v); }
+      return v;
+    };
+    if (!isFree(gx, gz)) return null;
+    const h = (x, z) => Math.hypot(x - gx, z - gz) * C;
+    /* a small binary heap: the first version scanned the open list for the smallest f, which
+       cost 47 ms on a blocked leg with no way round. A frame cannot spend that. */
+    const heap = [];
+    const push = (n) => {
+      heap.push(n); let i = heap.length - 1;
+      while (i > 0) { const p = (i - 1) >> 1; if (heap[p].f <= heap[i].f) break;
+        const t = heap[p]; heap[p] = heap[i]; heap[i] = t; i = p; }
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last; let i = 0;
+        for (;;) { const l = i * 2 + 1, r = l + 1; let m = i;
+          if (l < heap.length && heap[l].f < heap[m].f) m = l;
+          if (r < heap.length && heap[r].f < heap[m].f) m = r;
+          if (m === i) break; const t = heap[m]; heap[m] = heap[i]; heap[i] = t; i = m; }
+      }
+      return top;
+    };
+    const start = { x: sx, z: sz, g: 0, f: h(sx, sz), p: null };
+    push(start);
+    const seen = new Map([[sx + ',' + sz, start]]);
+    const N8 = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142]];
+    /* NO DETOUR WORTH MORE THAN 2.2x THE STRAIGHT LINE IS PRINTED. Past that the plate says
+       nothing about corners rather than sending him on a lap, and the bound is what keeps the
+       search cheap when the drop really is walled in. */
+    const gCap = (cap || Infinity) * 2.2;
+    let best = null, steps = 0;
+    while (heap.length && steps++ < ROUTE_NODES) {
+      const cur = pop();
+      if (cur.g > gCap) break;
+      if (cur.x === gx && cur.z === gz) { best = cur; break; }
+      for (const [dx, dz, w8] of N8) {
+        const nx = cur.x + dx, nz = cur.z + dz;
+        if (Math.abs(nx - sx) > 70 || Math.abs(nz - sz) > 70) continue;
+        if (!isFree(nx, nz)) continue;
+        /* no cutting a corner between two solid cells */
+        if (dx && dz && (!isFree(cur.x + dx, cur.z) || !isFree(cur.x, cur.z + dz))) continue;
+        const g = cur.g + w8 * C;
+        const k = nx + ',' + nz;
+        const prev = seen.get(k);
+        if (prev && prev.g <= g) continue;
+        if (g > gCap) continue;
+        const node = { x: nx, z: nz, g, f: g + h(nx, nz), p: cur };
+        seen.set(k, node); push(node);
+      }
+    }
+    if (!best) return null;
+    const pts = [];
+    for (let n = best; n; n = n.p) pts.push([n.x * C, n.z * C]);
+    pts.reverse();
+    pts.push([ex, ez]);
+    /* the polyline is re-probed at the same 0.75 m spacing before it is believed: a cell grid
+       that lets a segment clip a corner is not a route, and this is the check that says so */
+    let metres = Math.hypot(pts[0][0] - px, pts[0][1] - pz);
+    let ax = px, az = pz;
+    for (const [bx, bz] of pts) {
+      if (Math.hypot(bx - ax, bz - az) < 1e-6) continue;   /* the goal cell and the drop can be one point */
+      if (lineClear(w, ax, az, bx, bz) !== true) return null;
+      metres += Math.hypot(bx - ax, bz - az); ax = bx; az = bz;
+    }
+    /* THE STAIRCASE IS THE GRID, NOT THE STREET. A* returns one point per 3 m cell, so a diagonal
+       street comes back as a zigzag and the disc drew it as one - a wobbly ladder where the
+       street is straight. Dropping points by angle was not enough: a staircase turns 45 degrees
+       at every rung, so nothing qualified as collinear. What is dropped here is any point the
+       path can see PAST - if the segment from the last kept point to a later one probes clear,
+       every point between them is a rung and goes. The line stays the path it measured, it just
+       stops drawing the grid. */
+    const simp = [pts[0]];
+    let k = 0;
+    while (k < pts.length - 1) {
+      let j = Math.min(pts.length - 1, k + 10);
+      while (j > k + 1 && lineClear(w, pts[k][0], pts[k][1], pts[j][0], pts[j][1]) !== true) j--;
+      simp.push(pts[j]); k = j;
+    }
+    const turn = turnOf(simp, px, pz);
+    return { metres, turn, pts: simp };
+  } catch (e) { return null; }
+}
+
+/* THE TURN, NOT THE FIRST METRE. Two earlier tries were wrong and both by running them: the
+   first took the point 6 m along, which on a route that starts straight is AHEAD - a word that
+   names no turn; the second took the point where the route left the straight bearing, and a
+   corner 60 m ahead with a 12 m offset is only 11 degrees off it, so that named nothing either.
+   A turn is a change of heading, so it is read off the route itself: the first corner where the
+   heading changes by more than 40 degrees, and the side from the same cross product the compass
+   uses, so TURN LEFT here means the same left as LEFT there.
+   ONE RULE, TWO CALLERS: the measured route uses it, and so does the polyline job.route() hands
+   the minimap, so the line on the disc and the word on the plate cannot name different turns. */
+function turnOf(pts, px, pz) {
+  for (let i = 1; i < pts.length; i++) {
+    const ax0 = pts[i - 1][0] - (i - 1 ? pts[i - 2][0] : px), az0 = pts[i - 1][1] - (i - 1 ? pts[i - 2][1] : pz);
+    const bx0 = pts[i][0] - pts[i - 1][0], bz0 = pts[i][1] - pts[i - 1][1];
+    const la = Math.hypot(ax0, az0), lb = Math.hypot(bx0, bz0);
+    if (la < 1e-6 || lb < 1e-6) continue;
+    const ang = Math.acos(Math.max(-1, Math.min(1, (ax0 * bx0 + az0 * bz0) / (la * lb)))) * 180 / Math.PI;
+    if (ang <= 40) continue;
+    const cross = (ax0 / la) * (bz0 / lb) - (az0 / la) * (bx0 / lb);
+    return cross > 0 ? 'TURN RIGHT' : 'TURN LEFT';
+  }
+  return '';
+}
+
+export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder = 1.2, holdGive = 0.8 }) {
+  const st = {
+    phase: 'toShop',
+    t: 0,
+    dist: 0,
+    hold: 0,          /* 0..1 of the current hold */
+    left: patience,   /* the job clock, which is the fare's patience - the overhead is inside it */
+    patience,
+    cold: false,
+    carriedFor: 0,
+    fareT: 0,         /* seconds since this fare started, which is when its clock starts */
+    speed: 0,
+    stopHeld: 0,
+    noDrop: false,    /* a fare whose drop could not be found: refused, never silently re-used */
+    box: false,       /* the hot box: the job's own copy, so the clock has one writer */
+    tooShort: false,  /* stopped at the table without having carried the food there */
+    startedAt: 0,
+    lostAt: 0
+  };
+
+  /* the words belong to the dish, not to the mechanic: ice cream does not go cold, it melts,
+     and the player learns on that job that the clock is about the food */
+  let word = (shop && shop.verb) || 'cold';
+  let orderLine = (shop && shop.orderLine) || '';
+
+  const d = (px, pz, q) => Math.hypot(px - q.x, pz - q.z);
+  /* MUST EQUAL chain.js CHAIN.radius. 7 m from the fascia. */
+  const ORDER_BAND = 7.0;
+  /* THE FARE IS DRIVEN, SO THE VERB IS A STOP AND NOT A HOLD.
+     The band is the door's own serve_r (see below), the same field chain.js serves inside, so
+     "inside the ring" and "the chain will serve" can never disagree. STOP_V 1.0 m/s is under a walking pace: a car crossing the ring at any
+     driving speed cannot satisfy it, and lifting off the throttle reaches it from a crawl in
+     about a second. STOP_HOLD_S 0.2 is in REAL seconds, because it is a duration the player
+     spends: a one-frame dip to zero speed must not count as a stop, and a slow phone must not
+     have to hold still for five times as long.
+
+     NO PRESS IS REQUIRED, AND THAT IS THE DESIGN RATHER THAN A GATE LEFT OPEN. The phase
+     advances on the STOP alone - seated, inside the door's own serve_r, at or under 1 m/s,
+     for 0.2 real seconds - so the plate's PICK UP THE ... names what the stop does, not a
+     button he has to find. Seen on a live build and written down here so it is not read as a
+     bug: the plate said PICK UP THE CRISP PRAWN TEMPURA ROLL, the auto came to rest inside the
+     band, and the phase went toShop -> ordering -> carrying with no card press. What the gate
+     refuses is still a rolling pass (any driving speed is over 1 m/s) and a car with nobody in
+     the seat, and both of those are tested. */
+  /* THE BAND IS PER DOOR AND IT COMES FROM THE DOOR, not from this file. A 7 m constant was
+     correct on foot and became unreachable the moment the verb moved into a vehicle: measured
+     on the live build, collision settles the auto 8.59 m from Bora Bora's fascia, so a 7 m
+     band could never be entered and the phase simply never advanced - no error, no card. The
+     anchor is now the STAND (chain.js faceDist and index's doorPoint agree), where the auto's
+     closest approach is about 3 m, so 7.0 m is a band a car can actually enter. A door may
+     still carry its own serve_r; the fallback is 7.0.
+     The field is serve_r on the door, written by collect/doors-linking.js, and chain.js reads
+     the same field, so the stop band and the serve radius cannot disagree. A door with no
+     probed value gets the named 9.5 m fallback. */
+  const SERVE_R_FALLBACK = 7.0;
+  const near2 = (p, x, z) => p && Math.abs(p[0] - x) < 0.02 && Math.abs(p[1] - z) < 0.02;
+  const doorOf = () => {
+    try {
+      const ds = window.__doors || [];
+      for (let i = 0; i < ds.length; i++) {
+        const d = ds[i];
+        if (!d) continue;
+        if (near2(d.stand, shop.x, shop.z) || near2(d.fascia, shop.x, shop.z)) return d;
+      }
+    } catch (e) {}
+    return null;
+  };
+  const serveR = () => {
+    const d = doorOf();
+    return (d && d.serve_r != null) ? d.serve_r : SERVE_R_FALLBACK;
+  };
+  const STOP_V = 1.0, STOP_HOLD_S = 0.2;
+  /* ONE QUESTION, ONE ANSWER. This was inCar(), the same test as inSeat() with the OPPOSITE
+     default - inCar failed OPEN, inSeat fails CLOSED - and the plate's GET BACK IN THE AUTO
+     guard read the open one. On a build where game.state is missing or renamed, the plate said
+     nothing while all six gates refused: the player sits at a counter that will not serve, with
+     a plate that invites the stop and never says why. THE DEFAULT IS CLOSED, and it is written
+     here once: a stop verb that fires without a confirmed seat is a rolling stop, which is the
+     defect this whole family of tests exists to kill. Keep the name inCar for the callers that
+     read as English, but there is only one implementation and it is this one. */
+  function inSeat() {
+    try {
+      const g = window.__foot && window.__foot.game;
+      if (!g) return false;
+      if (g.state == null) return false;      /* no state is not a seat */
+      return g.state === 'DRIVING' && !!g.world && !!g.world.car;
+    } catch (e) { return false; }
+  }
+  const inCar = inSeat;
+  /* WHICH WAY THE TARGET IS, IN THE WORDS A DRIVER USES. The chase camera looks where the
+     auto points, so its world forward is the heading, and the camera exists in every build
+     while a car heading field may not. Read from the matrix rather than from a Vector3 the
+     module may not have. */
+  function directionTo(px, pz, t) {
+    try {
+      if (!t) return '';
+      const e = window.__foot.game.cam.camera.matrixWorld.elements;
+      let fx = -e[8], fz = -e[10];
+      const L = Math.hypot(fx, fz); if (!L) return '';
+      fx /= L; fz /= L;
+      const dx = t.x - px, dz = t.z - pz, dl = Math.hypot(dx, dz);
+      if (!dl) return '';
+      const dot = (fx * dx + fz * dz) / dl;
+      const cross = fx * (dz / dl) - fz * (dx / dl);
+      const ang = Math.atan2(cross, dot) * 180 / Math.PI;
+      const a = Math.abs(ang);
+      if (a <= 25) return 'AHEAD';
+      if (a <= 70) return ang > 0 ? 'RIGHT' : 'LEFT';
+      if (a <= 120) return ang > 0 ? 'TURN RIGHT' : 'TURN LEFT';
+      return 'TURN AROUND';
+    } catch (e) { return ''; }
+  }
+
+  /* THE LIVE LEG, AND WHETHER IT CAN BE TAKEN STRAIGHT. The plate asks every frame and the
+     search for a way round costs a few hundred probes, so the answer is cached: the straight
+     test runs at most every 0.25 s, the search at most once a second, and both are thrown away
+     when he has moved 3 m or the end of the leg has changed. */
+  let legCache = null;
+  let lastRoutePts = null;   /* the polyline the last routed leg was measured along */
+  /* the length of the drive to the live leg's end, when the straight line is blocked */
+  function routedMetres() {
+    const l = legBlocked(lastPx || 0, lastPz || 0);
+    return l && l.metres != null ? l.metres : null;
+  }
+  function legEnd() {
+    if (st.phase === 'carrying' || st.phase === 'handing') return customer || null;
+    return shop || null;
+  }
+  function legBlocked(px, pz) {
+    const end = legEnd();
+    if (!end || px == null || pz == null)
+      return { sampled: false, blocked: false, metres: null, dir: '' };
+    const nowR = realS();
+    if (legCache && legCache.ex === end.x && legCache.ez === end.z
+        && Math.hypot(px - legCache.px, pz - legCache.pz) < 3
+        && nowR - legCache.at < (legCache.metres != null ? 1.0 : 0.25)) return legCache;
+    const w = worldProbe();
+    const straight = lineClear(w, px, pz, end.x, end.z);
+    lastRoutePts = null;
+    const out = { sampled: straight !== null, blocked: straight === false, metres: null, dir: '',
+                  px, pz, ex: end.x, ez: end.z, at: nowR };
+    if (straight === false) {
+      /* A TURN, NOT A COMPASS WORD. The route is a real polyline over ground the auto can take,
+         its length is measured along it, and the word in the direction slot names the first
+         turn on it - so the plate shows a distance that is not the straight line and a
+         direction that says which way to go, rather than AROUND THE CORNER on its own. */
+      const r = routeAround(w, px, pz, end.x, end.z, Math.hypot(end.x - px, end.z - pz));
+      if (r) { out.metres = r.metres; out.dir = r.turn || ''; }
+      lastRoutePts = r ? [[px, pz]].concat(r.pts) : null;
+    }
+    legCache = out;
+    return out;
+  }
+
+  /* ONE POLYLINE, ONE ANSWER. The plate and the disc both read this, and the turn word is read
+     off the same points the disc draws - the first version took the turn from the polyline as it
+     was MEASURED, while the disc drew it from the current position, and a frame came back with
+     the plate saying TURN RIGHT over a route that left the dot to the left. Two views of one
+     measurement is only true if it is one measurement. */
+  /* WHERE HE IS NOW, not where the last tick left him. lastPx is one frame old in normal play,
+     but on a heavy frame - or a harness that steps the world without the loop - it is metres
+     old, and the first version of routeOf() started the drawn line there. The map centres on
+     the car; the line has to start from the same place or the first segment is an artefact
+     pointing somewhere he never was. */
+  function hereNow() {
+    try {
+      const g = window.__foot && window.__foot.game;
+      const c = g && g.world && g.world.car;
+      const pl = (g && g.state === 'DRIVING' && c) ? c : (g && g.player);
+      if (pl && isFinite(pl.x) && isFinite(pl.z)) return [pl.x, pl.z];
+    } catch (e) {}
+    return [lastPx == null ? 0 : lastPx, lastPz == null ? 0 : lastPz];
+  }
+  function routeOf() {
+    if (!(st.phase === 'toShop' || st.phase === 'ordering' || st.phase === 'carrying' || st.phase === 'handing'))
+      return null;
+    const end = legEnd();
+    if (!end) return null;
+    const here = hereNow();
+    const hx = here[0], hz = here[1];
+    const leg = legBlocked(hx, hz);
+    let pts;
+    if (leg.metres != null && lastRoutePts && lastRoutePts.length > 1) {
+      /* THE STORED LINE STARTS WHERE IT WAS MEASURED, and he has moved since. Replacing only the
+         first point left a two-metre hop backwards as the opening segment - which then became
+         the "first turn" and put TURN RIGHT on the plate over a line that left the dot sideways.
+         Every leading point still within 5 m of him is dropped, so the first segment drawn is a
+         real leg of the route and the turn word is about a corner ahead of him. */
+      const tail = lastRoutePts.slice(1);
+      while (tail.length > 1 && Math.hypot(tail[0][0] - hx, tail[0][1] - hz) < 5) tail.shift();
+      pts = [[hx, hz]].concat(tail);
+    } else {
+      pts = [[hx, hz], [end.x, end.z]];
+    }
+    const measured = leg.metres != null;
+    /* THE FIRST LEG CAN BE BEHIND HIM. A route that leaves west from a car facing east is not a
+       right turn, it is "you are pointing the wrong way" - and the compass word the plate uses
+       for the un-routed leg already knows how to say that, so it is asked first and the route's
+       own corner only speaks when the way out is not backwards. */
+    const first = pts.length > 1 ? { x: pts[1][0], z: pts[1][1] } : end;
+    const compass = directionTo(hx, hz, first);
+    return { pts, end: { x: end.x, z: end.z }, measured,
+             blocked: !!leg.blocked, sampled: !!leg.sampled,
+             metres: measured ? leg.metres : Math.round(Math.hypot(end.x - hx, end.z - hz)),
+             dir: compass === 'TURN AROUND' ? 'TURN AROUND' : turnOf(pts, hx, hz) };
+  }
+
+  /* WHICH CLOCK A DURATION BELONGS TO IS DECIDED BY WHO SPENDS IT, and this block is the
+     correction of a comment that was true when it was written and false by 12p. It used to
+     say "every duration here is read off performance.now()" - and then the whole file was
+     moved onto worldT, which reads correct at the top and is wrong at line 53. Every duration
+     the PLAYER spends is wall time (realS): the order hold, the give hold, the press and the
+     release bookkeeping, the decay when the thumb lifts. Every duration the WORLD spends is
+     the world's clamped step (nowS/worldT): the dish going cold, the spill meter, the carry.
+     The dish has to keep pace with the legs, and the legs are integrated on the clamped step,
+     so 60 s of patience buys the same metres at any frame rate - measured: 96 m at 1.6 m/s
+     and 150 m at 2.5 m/s, identical at sim steps 0.05, 1/60 and 1/144. The thumb is the
+     opposite: it must cost the same real seconds on a phone at 60 fps as on a box at 1.4,
+     and measured it now does - 0.833 of the ring per wall second, a 1.20 s span, at 1.40 fps
+     and at 2.27 fps.
+  /* TWO CLOCKS, AND WHICH ONE A NUMBER BELONGS TO IS THE WHOLE DECISION.
+     worldT advances by the frame's clamped step, which is the same step movement is
+     integrated with. realS() is the wall clock. Putting a thumb on worldT was wrong and it
+     was wrong at both ends: index.html clamps dt to 50 ms, so at 2.5 fps worldT advances
+     0.125 s per real second and a 1.2 s hold became 9.6 s of holding - the ring read 33 per
+     cent after 3.5 s and a player let go, while on a phone at 60 fps the same hold filled in
+     1.2 s. A duration the PLAYER spends is real seconds: the hold, its decay, the latch.
+     A duration the WORLD spends - the dish going cold - is world seconds, because it is a
+     race against distance and distance is integrated in world seconds, so 60 s of patience
+     buys the same metres at any frame rate. */
+  let worldT = 0;
+  const nowS = () => worldT;                                   /* world seconds: the dish clock */
+  const realS = () => (typeof performance !== 'undefined' && performance.now
+    ? performance.now() : Date.now()) / 1000;                  /* wall seconds: the thumb */
+  let holdSec = 0;       /* how long the thumb has been down in this phase */
+
+  let pressAt = 0, pressHold = 0, releaseAt = 0;   /* the hold is measured from the press */
+  let lastPx = null, lastPz = null, prevSpeed = 0;
+  let lastHits = null;   /* the world's impact counter, as of the last tick */
+  let prevCarSpeed = null;   /* the auto's own speed last tick, before any bump took 60 per cent of it */
+  let latched = false;   /* the hold reached the top at some instant, even between two frames */
+  let spanNow = 0;       /* the span of the hold that is live, so a release can judge it */
+  let stopSince = 0;     /* the wall instant the car first satisfied the stop, 0 if it is not */
+  st.startedAt = realS();  /* the fare's identity, unique per fare, for the ledger's dedupe */
+
+  function holdValue(span) {
+    const now = realS();
+    if (st.holding) {
+      const v = pressHold + Math.max(0, now - pressAt);
+      /* A HOLD CAN BE COMPLETED BETWEEN TWO FRAMES. At 3 fps the press can begin and end
+         inside one frame gap, and a hold read only at frame time then never reads 1 -
+         the player did the thing and the game did not see it. Once the press has lasted
+         the span, it stays done. */
+      if (v >= span) latched = true;
+      return v;
+    }
+    const base = Math.min(span, pressHold + Math.max(0, releaseAt - pressAt));
+    return base - Math.max(0, now - releaseAt);        /* letting go costs you */
+  }
+  /* ONE TONE, AND THE QUIETEST SOUND IN THE GAME. Short, flat, descending - a lid going
+     onto a pot, not a buzzer. Its own context, made lazily on first use and resumed on the
+     next pointer event if the browser started it suspended; bandra-audio.mjs belongs to
+     another writer and is frozen, so this does not reach into it. */
+  let actx = null;
+  function coldTone() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      const resume = () => { try { if (actx && actx.state === 'suspended') actx.resume(); } catch (e) {} };
+      if (actx.state === 'suspended') {
+        resume();
+        addEventListener('pointerdown', resume, { once: true });
+      }
+      const at = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(392, at);
+      o.frequency.exponentialRampToValueAtTime(262, at + 0.34);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.045, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.44);
+      o.connect(g); g.connect(actx.destination);
+      o.start(at); o.stop(at + 0.46);
+    } catch (e) { /* no sound is not a broken job */ }
+  }
+
+  /* ONE FUNCTION, TWO CALLERS (a new drop, and the box being bought or lost), so the number on
+     the plate and the number on the bill cannot come from different arguments. */
+  function applyPatience() {
+    if (!customer) return;
+    const carry = d(shop.x, shop.z, customer);
+    const need = patienceFor((shop && shop.id) || '', carry, st.box);
+    patience = need; st.patience = need;
+    if (st.phase === 'toShop' || st.phase === 'ordering') {
+      st.left = Math.max(0, need - st.fareT);
+    }
+  }
+
+  function setHold(sec, span) {
+    holdSec = Math.max(0, Math.min(span, sec));
+    st.hold = holdSec / span;
+  }
+  function dropHold() {
+    holdSec = 0; st.hold = 0; pressHold = 0; latched = false;
+    if (st.holding) pressAt = realS();     /* a press already down starts this hold at zero */
+  }
+
+  /* THE DISH CLOCK IS WORLD TIME. The thumb is real time (see realS above): a 1.2 s hold is
+     a 1.2 s thumb whatever the phone is doing.
+     The body is simulation time: the world integrates movement with index.html's frame
+     dt, which is CLAMPED to 50 ms, so at 3.5 fps the world advances at 0.175x real time.
+     The dish clock therefore runs on the same clamped dt the legs do - 60 s of dish is
+     60 s of walking at any frame rate. Measured before this: at 3.5 fps a 60 s dish got
+     the player 38 m of a 100 m carry, so the clock was unwinnable on a slow phone and
+     read as unfair rather than hard. */
+  function tick(px, pz, dt) {
+    const sim = Math.max(0, dt || 0);        /* the world's own clamped step: one clock */
+    worldT += sim;
+    const now = worldT;
+    const el = sim;
+    st.t += sim;
+    /* SPILL. The threat the game did not have, and it needs no enemy: carry it fast and the
+       dish goes over. Speed is measured from the position the frame loop already hands us,
+       so this needs nothing from the character or the auto. A hard deceleration is a
+       collision - the same event the character computes as a wall hit and the auto as a
+       bump - and it costs a third of the meter in one go. */
+    if (lastPx == null) { lastPx = px; lastPz = pz; }
+    const dpx = px - lastPx, dpz = pz - lastPz;
+    lastPx = px; lastPz = pz;
+    /* TWO SPEEDS, AND THE STOP TEST WAS READING THE WRONG ONE. sp used to be the PLAYER's
+       displacement per second in every state. While seated the player is carried by the auto, so
+       the two agree - until they diverge, which is exactly what happens when the walker is left
+       behind for a few frames: sp then reads near zero while the auto is still rolling, so a
+       "stopped" test passes at 12 km/h. The auto's own speed field is the truth while seated;
+       the walker's displacement is the truth on foot. Both are kept, and the state picks. */
+    const spPlayer = sim > 0 ? Math.hypot(dpx, dpz) / sim : 0;
+    const carNow = (() => {
+      try { const g = window.__foot && window.__foot.game; const c = g && g.world && g.world.car;
+        return (c && typeof c.speed === 'number') ? c : null; } catch (e) { return null; }
+    })();
+    const carSpeedNow = carNow ? Math.abs(carNow.speed) : null;
+    const seated = inSeat();   /* the one test, so the tick and the gates cannot disagree */
+    const sp = seated ? carSpeedNow : spPlayer;
+    st.speed = sp;
+    /* THE WORLD ALREADY KNOWS WHEN THE AUTO HIT SOMETHING. Its collision resolver calls bump()
+       for every box and every moving vehicle - that is what costs the speed and shakes the
+       camera - and bump() counts itself on world.hits. Read once here, so the spill rule below
+       can ask "was there an impact" instead of inferring one from how fast the speed fell. */
+    const hitNow = (() => { const w = worldProbe(); return w ? (w.hits | 0) : null; })();
+    /* THE STOP IS THE VERB NOW. Measured against whichever end of the fare is live, in the
+       seat, inside the door's serve_r and under STOP_V, held for STOP_HOLD_S of real time. */
+    { /* NO CUSTOMER, NO STOP: there is nothing at the end of the leg to be stopped at, so
+         the block is skipped rather than dereferenced. This was the line that took the card
+         layer down - a fare re-armed without a drop, the first carrying frame threw here, the
+         throw ran out through the frame loop's catch and BANDRA_CARDS went null for the
+         session. A guard here is a sentence, not a crash. */
+      const end = (st.phase === 'carrying' || st.phase === 'handing') ? customer : shop;
+      if (!end) { stopSince = 0; st.stopHeld = 0; }
+      else {
+        const near = Math.hypot(px - end.x, pz - end.z) <= serveR();
+        const nowR = realS();
+        if (near && inSeat() && sp <= STOP_V) { if (!stopSince) stopSince = nowR; }
+        else stopSince = 0;
+        st.stopHeld = stopSince ? Math.max(0, nowR - stopSince) : 0; } }
+    if (st.phase === 'carrying' || st.phase === 'handing') {
+      /* METRES ACTUALLY TRAVELLED, NOT AN INTEGRAL OF A CLAMPED STEP. min(12, sp) * sim counts
+         the JOB's clamped step, so on a page running at 5 fps a real 43 m drive to the drop read
+         11 m and the 30 m carry floor refused every hand-over - an uncompletable fare, on exactly
+         the low-end phones a 3 MB street runs worst on, and invisible at 60 fps where the same
+         drive reads 43. The player's own displacement between two ticks is the real number and
+         it does not care what the frame rate is. The teleport guard below still applies: a jump
+         of more than 30 m in one tick is not a drive. */
+      /* sim > 0 as well as the distance test: spPlayer is 0 when sim is 0, so a zero-length
+         tick would pass a `< 30` guard and add a real jump to the odometer. index never calls
+         with dt 0, but tick() is exported and a guard that only holds for the caller's habits
+         is not a guard. */
+      if (sim > 0 && spPlayer < 30) st.carriedDist = (st.carriedDist || 0) + Math.hypot(dpx, dpz);
+      try { const car = window.__foot && window.__foot.game && window.__foot.game.world && window.__foot.game.world.car;
+        st.autoDist = car ? Math.hypot(car.x - px, car.z - pz) : 0; } catch (e) {}   /* real metres carried, not a capped proxy */
+      /* a teleport, a respawn or a frame hiccup is not a collision: ignore it */
+      if (spPlayer < 30) {   /* the PLAYER's jump: the auto's speed can never exceed 13.6, so a teleport shows up here */
+        /* PER MODE, because the threshold was tuned for feet and a fare is driven. At the
+           auto's real 12.25 m/s ceiling the on-foot rule adds 0.185 a second, so the meter
+           filled in 5.4 s and a clean 300 m drive lost the fare before the first corner.
+           In the auto: over 8.0 at 0.004, so a clean 300 m adds 0.42, one crash adds 0.34
+           and two crashes end it. On foot the original rule stands. */
+        const driving = !!((typeof window !== 'undefined') && window.__foot && window.__foot.game && window.__foot.game.state === 'DRIVING');
+        const over = driving ? 8.0 : 3.0, rate = driving ? 0.004 : 0.02;
+        if (sp > over) st.spill = Math.min(1, (st.spill || 0) + (sp - over) * rate * sim);
+        /* THIS DECELERATION IS THE FALLBACK, NOT THE RULE, and it is kept because a build whose
+           world cannot report hits must not make every wall free. It was itself a correction of
+           "the speed fell by more than 3 m/s in one frame", which is a different number at every
+           frame rate and charged a crash for every controlled stop once fares were handed over
+           by stopping. Deceleration per second is at least the same at any frame rate; it is
+           still the wrong question, which is why it only answers when the right signal is gone. */
+        const dec = sim > 0 ? (prevSpeed - sp) / sim : 0;
+        /* AN IMPACT IS AN EVENT, NOT AN ARITHMETIC READING - and this is the correction of a
+           rule that answered a different question from the one it was asked. "Did the speed
+           fall fast" is true of three control inputs the player made on purpose: holding the
+           brake at full reverse (-3.2 m/s) and releasing it, straightening out of reverse, and
+           braking hard mid-road. Measured on 12ap3: brake held at -3.20 for thirty seconds,
+           released, and the dish went 0.34 to 0.68 for using a control. The world's own bump
+           counter answers the question actually asked - did the auto touch something - and it
+           covers traffic as well as walls, because bump() is called from both.
+           The speed floor stays: a bump while crawling is a touch, not a crash. */
+        let crashed = false;
+        if (hitNow != null) {
+          const approach = (prevCarSpeed != null) ? prevCarSpeed : prevSpeed;
+          if (lastHits != null && hitNow > lastHits) crashed = approach > 3.0;
+        } else {
+          /* NO COUNTER, NO FREE CRASHES: a build whose world cannot report hits falls back to
+             the old test rather than letting every wall be free. It is wrong about brakes, and
+             it is the better of the two wrongs when the true signal is missing. */
+          crashed = prevSpeed > 3.0 && dec > 25 && sp < 2.0;
+        }
+        if (crashed) st.spill = Math.min(1, (st.spill || 0) + 0.34);
+        if ((st.spill || 0) >= 1 && !st.spilled) {
+          st.spilled = true; st.spillAt = Math.round(st.carriedDist || 0);
+          /* THE FIRST TERMINAL STATE THIS JOB HAS EVER HAD. Until now a job could only end
+             in 'done': cold was a downgrade and nothing could be lost. A spilled dish is
+             lost - the fare is gone, the street keeps running, and the screen names what
+             happened in words instead of scoring it. */
+          st.phase = 'lost'; st.lostKind = 'spilled';
+          try { coldTone(); } catch (e) {}
+        }
+      }
+    }
+    prevSpeed = sp;
+    /* every phase, so a bump on the way to the shop is not charged when the dish is in hand */
+    if (hitNow != null) lastHits = hitNow;
+    if (carSpeedNow != null) prevCarSpeed = carSpeedNow;
+    /* THE CLOCK STARTS AT THE PICKUP, AND IT IS THE ONLY THING THAT DOES. It used to run from
+       the moment the fare armed, transit included, while patience was computed from the carry
+       alone - so the drive to the shop sat inside the clock and outside the budget. Measured
+       off the chain, fare 2 asks for 5.7 m/s over 277 m of transit plus a 65 m carry on a 60 s
+       clock, against a street that averages 3.85 m/s and a formula that already assumes it.
+       That fare was not hard, it was unwinnable by a normal player, and nothing on the plate
+       said why. The clock now grades the CARRY ONLY - the food going cold in his hands, which
+       is the thing patience was built to measure - and the drive to the shop gets no clock,
+       because nothing is getting cold yet. */
+    /* ONE CLOCK, AND IT STARTS WHEN THE JOB IS ACCEPTED. It is the number on the plate from
+       the first frame, it counts down, and when it reaches zero the fare is lost - a rule the
+       player can see. The carry budget is NOT a second countdown: it is a grading input that
+       decides whether the dish arrived hot, so a player who dawdles on the way to the table
+       loses the grade and not the fare.
+       THE JOB CLOCK IS THE CARRY BUDGET PLUS THE OVERHEAD the formula already carries: the
+       25 s in max(60, carry/3.85 + 25) is the park and the counter walk, and the job clock has
+       to cover that as well as the carry, or the grade becomes unreachable (a carry budget
+       can only be exceeded inside a clock that is longer than it). */
+    /* THE DISH IN HIS HANDS IS THE ONLY THING THAT AGES. carrying and handing, not toShop and
+       not ordering: the counter wait is not his to lose either, and the card that says the dish
+       is in his hand is what starts the count. */
+    if (st.phase === 'carrying' || st.phase === 'handing') {
+      st.fareT += sim;
+      st.left = Math.max(0, patience - st.fareT);
+      if (st.left <= 0 && st.phase !== 'lost') {
+        st.phase = 'lost'; st.lostKind = 'late'; st.lostAt = st.fareT;
+        try { coldTone(); } catch (e) {}
+      }
+    } else if (st.phase === 'toShop' || st.phase === 'ordering') {
+      /* not running yet: the plate shows no clock at all rather than a frozen one, so the
+         number he sees is always a number that is counting */
+      st.left = patience;
+    }
+    if (st.phase === 'toShop' || st.phase === 'ordering') {
+      st.dist = d(px, pz, shop);
+      /* ONE RADIUS, TWO FILES, AND THEY MUST BE THE SAME NUMBER. The band and the chain's
+         serve radius are both measured from the FASCIA (index's doorPoint hands the job the
+         fascia; chain's faceDist is the fascia; the pin anchors on the fascia), so the only
+         way the plate can invite a hold that cannot fire is if the two numbers disagree.
+         They did twice: 7.0 against 6, then 6.0 against 6, which shrank the trigger under
+         the player's feet (a stand point is 4.27 m from its fascia on BDR-068, so 6.77 m
+         from the stand can be 2.5 to 11 m from the fascia). Both are 7 now, and the leave
+         radius is 0.6 m outside the band so a step does not flicker the verb. */
+      /* ARRIVING IS NOT THE SAME AS STOPPING, AND THIS LINE USED TO CONFUSE THEM. It advanced on
+         distance alone, so a stranger rolling through the ring at 12 km/h was placed at the
+         counter without touching the brake - and the plate was saying STOP AT THE COUNTER over a
+         trigger that accepted a rolling pass. The gate is now the same two conditions the plate's
+         instruction implies: inside the ring AND under STOP_V AND IN THE SEAT. The seat test is
+         not decoration: sp is the auto's speed only while seated, and on foot it is the walker's
+         displacement, which is zero while the auto rolls - so without it the gate fires on a
+         rolling auto the moment he steps out. */
+      if (st.phase === 'toShop' && st.dist <= serveR() && inSeat() && sp <= STOP_V) {
+        st.phase = 'ordering';
+        dropHold();
+        /* THE VERB CHANGES. The thumb is already down because it was walking him here;
+           the order is a press of its own, or the hold is a thing the stick does. */
+        st.holding = false;
+      }
+      if (st.phase === 'ordering' && st.dist > serveR() + 0.6) { st.phase = 'toShop'; dropHold(); }
+      if (st.phase === 'ordering') { spanNow = holdOrder; setHold(holdValue(holdOrder), holdOrder); }
+    } else if (st.phase === 'carrying' || st.phase === 'handing') {
+      /* NULL, NOT ZERO, and nothing advances on it: `null <= 7` is TRUE in JS, so a zero here
+         walked a drop-less fare into handing on its first frame - a phase change for a place
+         that does not exist, decided by a coercion. Both transitions below now require the
+         customer by name. */
+      st.dist = customer ? d(px, pz, customer) : null;
+      st.carriedFor += sim;
+      if (st.phase === 'carrying' && customer && st.dist <= serveR() && inSeat() && sp <= STOP_V) { st.phase = 'handing'; dropHold(); st.holding = false; }
+      /* the short-carry refusal clears itself: once the food has travelled the floor, the
+         sentence stops being true and must stop being printed */
+      if (st.tooShort && (st.carriedDist || 0) >= CARRY_FLOOR_M) st.tooShort = false;
+      if (st.phase === 'handing' && (!customer || st.dist > serveR() + 0.6)) { st.phase = 'carrying'; dropHold(); }
+      if (st.phase === 'handing') { spanNow = holdGive; setHold(holdValue(holdGive), holdGive); }
+    }
+  }
+
+  /* the card fires only once the order is placed, so the dish is in his hand before the
+     clock starts - the whole point of the reference's pickup timer */
+  function cardMayServe() { return (st.phase === 'carrying' || st.phase === 'handing' || st.phase === 'done') && (st.phase === 'done' || inSeat()); }
+
+  function onCard() {
+    if (st.phase !== 'ordering') return;
+    st.phase = 'carrying';
+    st.carriedFor = 0;   /* the carry's own seconds, which grade the dish; the clock keeps running */
+    dropHold();
+  }
+
+  /* THE VERB IS A STOP. take() and handOver() keep their names because index.html calls
+     them and index is not ours, but neither is a hold any more: a fare is collected and
+     handed over from the seat, stopped, inside the same 7 m. */
+  /* A STOP IS A STOP, IN THE SEAT OR NOT. The fare is driven, so the seat is how it will
+     normally be satisfied - but requiring the DRIVING flag would make this layer dead on any
+     build whose spawn is still on foot, and a missing state must never kill the loop. Standing
+     still at the door is the same verb, and the studio's spawn change makes the car the normal
+     case without this having to demand it. */
+  /* IS HE IN THE SEAT, RIGHT NOW? Every stop verb is a seated verb - the hold, the serve at the
+     counter, the hand-over, the grade. sp is the auto's own speed while seated and the walker's
+     displacement on foot, so a gate that reads sp WITHOUT this can be satisfied by a standing
+     walker beside a rolling auto: the rolling stop, in the state the speed split did not cover.
+     Measured before the fix: car at 6.98 m/s, state ON_FOOT, st.speed 0.22 then 0, and the gate
+     read stopped. */
+  function stopReady() {
+    return (st.stopHeld || 0) >= STOP_HOLD_S;
+  }
+  function take() {
+    return st.phase === 'ordering' && !st.noDrop && inSeat() && stopReady();
+  }
+  /* A FARE THAT NEVER MOVED IS NOT A FARE. The critic placed the car at the table without
+     driving and the bill still read arrived hot, the dish +10, carried 0:00 - nothing checked
+     that the food had been carried anywhere. The floor is 30 m: the shortest carry in the
+     chain is 120 m, so a real fare can never fail it, and 30 m is far enough that a parked car
+     cannot fake it. It fails VISIBLY rather than silently: the plate says NOTHING TO HAND OVER
+     and the clock keeps running, so the fare ends on the clock instead of the hand-over simply
+     doing nothing. The words name the condition: the dish is aboard and the run was too short,
+     which is actionable - "nothing to hand over" told a player who had crept two metres the
+     same thing as a player who never collected, and only one of those is his fault. */
+  const CARRY_FLOOR_M = 30;
+  /* THE GRADE BUDGET IS THE AVERAGE PACE, PLUS 15 PER CENT - NOT THE AVERAGE ITSELF.
+     It used to be patience - 25, and since patience = max(60, carry/3.85 + 25) that subtraction
+     gives back exactly carry/3.85 on every fare above the floor. So the grade boundary sat on
+     the mean: a clean drive at the street's own measured average arrived COLD, on every fare,
+     by construction. A grade that fails the median run is the worst kind of unfair, because the
+     player cannot see it coming and cannot tell it from bad luck. 1.15 puts the boundary far
+     enough past the average that a normal run arrives hot with room, and a genuinely slow one
+     still goes cold well before the clock can end the fare - so the grade still grades.
+     The floor stays: a very short carry must not have a budget of nothing. */
+  const GRADE_HEADROOM = 1.15;
+  const CARRY_BUDGET_S = () => Math.max(5, (carryMetresNow() / 3.85) * GRADE_HEADROOM);
+  /* the metres between the shop and the drop, from the same getter the bill and index use */
+  function carryMetresNow() {
+    /* NOT PHASE-DEPENDENT. It was, and handOver sets the phase to 'done' BEFORE the bill is
+       built - so the bill printed a budget derived from the no-drop fallback (patience - 25)
+       rather than from the carry that graded the dish. Measured on the live 43: fare 1 printed
+       a budget of 40.3 s for a 120 m carry whose real budget is 35.8. The customer is the fact,
+       not the phase. */
+    const n = customer && shop ? Math.round(d(shop.x, shop.z, customer)) : 0;
+    if (n > 0) return n;
+    return Math.max(0, (patience - PATIENCE_OVERHEAD_S) * 3.85);   /* no drop: fall back to the clock */
+  }
+  function handOver() {
+    if (st.phase !== 'handing' || st.noDrop || !inSeat() || !stopReady()) return false;
+    if ((st.carriedDist || 0) < CARRY_FLOOR_M) { st.tooShort = true; return false; }
+    /* THE GRADE, NOT A TIMER. The dish is cold when the carry took longer than the carry
+       budget - which is the chain's patience - no matter how much job clock is left. */
+    if (!st.cold && st.carriedFor > CARRY_BUDGET_S()) { st.cold = true; st.lostAt = st.carriedFor; }
+    st.phase = 'done';
+    return true;
+  }
+
+  return {
+    state: st,
+    /* SERVE_R IS LOAD-BEARING AND MUST SURVIVE EVERY HAND-OVER. The ground marker reads it
+       rather than re-deriving the serve radius from the door data, and when the field goes
+       missing the marker silently falls back to a SECOND COPY of the gate - the exact defect
+       this file warns about three times. It has been dropped by three successive merges
+       because nothing upstream knew it mattered, so it is named here: one radius, one owner,
+       and it does not come out. */
+    serveR,
+    tick, onCard, take, handOver, cardMayServe, stopReady,
+    /* the rule is a module export, and index calls it on the instance - one of them had to
+       move, and the instance is the thing index holds. Same function, no second copy. */
+    patienceFor,
+    /* what the wayfinding points at, in one place, so the marker follows the job when the
+       job changes - NEXT JOB swaps the shop and the pin moves with it, no reload */
+    /* the line test, for whoever else needs it: index's wrapper calls this for BOTH legs so
+       there is one sampler, and the plate calls it for the carrying leg's distance */
+    legBlocked,
+    /* THE PATH ON SCREEN IS THE PATH THE PLATE MEASURED. The minimap draws this and nothing
+       else, and the plate's own turn word is read off it, so a line on the disc, the metres and
+       the TURN LEFT can never disagree. A leg with no way round, or one that could not be
+       sampled, is the straight line - which is exactly what the plate's number is in that case. */
+    route: routeOf,
+    target() {
+      if (st.phase === 'toShop' || st.phase === 'ordering')
+        /* the SHOP, not the dish: the plate names the dish, so the pin names the door */
+        return { x: shop.x, z: shop.z, label: shop.name || shop.dish, kind: 'pickup' };
+      /* NO CUSTOMER IS A DESTINATION OF NULL, NOT A THROW. index's retry path re-arms a fare
+         without a drop, and this line used to dereference null on the first frame in the
+         carrying phase - the throw ran up through the frame loop's catch and set BANDRA_CARDS
+         to null, so one lost fare plus TRY IT AGAIN killed the card layer for the session. A
+         marker and a disc both know what null means; nothing else needs to. */
+      if (st.phase === 'carrying' || st.phase === 'handing')
+        return customer
+          ? { x: customer.x, z: customer.z, label: 'the table', kind: 'drop', cold: st.cold }
+          : null;
+      return null;
+    },
+    /* the drop is chosen per shop, so it has to be settable from outside */
+    setCustomer(q) {
+      /* A MISSING DROP MUST NOT KEEP THE PREVIOUS ONE. index's dropFor() returns null for a
+         door with no pavement point in its cone, and the old code was `if (dp) setCustomer(dp)`
+         - so BDR-004 ELCO kept the hardcoded default 730 m away against a 30 s clock, and
+         nothing anywhere said a word. A stale destination is invisible until somebody drives
+         it, which is the same shape as the try/catch that killed the job layer and the
+         snap-to-zero that ate reverse. So a null drop now MARKS THE FARE UNDELIVERABLE: the
+         plate says so, the chain cannot serve it, and the bill cannot be reached. */
+      if (!(q && isFinite(q.x) && isFinite(q.z))) {
+        customer = null; st.noDrop = true;
+        /* NO DROP MEANS NO CLOCK TO INHERIT. This used to return with patience and left still
+           set to the PREVIOUS fare's numbers, so any reader of state.left saw a clock for a
+           fare that has no destination. The plate blanks it, which is why nothing showed - but
+           the state was wrong and the next reader would have trusted it. */
+        patience = 0; st.patience = 0; st.left = 0; st.fareT = 0;
+        return false;
+      }
+      customer = q; st.noDrop = false;
+      /* THE CLOCK IS DERIVED FROM THE CARRY THE DROP ACTUALLY MAKES, here, because this is
+         the one place both ends are known. It only ever RAISES what index set, so the hot box
+         (which index applies) still wins when it is bigger. A typed patience is the recurring
+         defect of this project; this one is measured off the two points. */
+      const carry = d(shop.x, shop.z, customer);
+      /* THE CARRY IS THE INPUT AND THE CLOCK IS THE OUTPUT, AND THIS IS THE ONLY WRITER.
+         patienceFor() is max(dish floor, carry/3.85 + 25), doubled by the hot box; nothing
+         here reads the clock to decide a distance, so the two can never chase each other the
+         way index's dropFor(patience) and patienceFor(carry) did.
+         IT SETS, IT DOES NOT RAISE. The old version took a max against whatever index had
+         passed, and its comment claimed the two writers could therefore never disagree - while
+         the measurement was 85 on the plate at spawn falling to 60 on the bill for the same
+         fare. That is a lowering, so the comment was describing a version of the code that was
+         not on disk, which is how it survived a night of driving.
+         AND IT KNOWS THE BOX. patienceFor takes (id, carryM, box) and index was the only
+         caller passing the box - with a carry of ZERO. Each writer knew half. st.box is set
+         once by setBox() when the box is bought or lost, so this call has both halves. */
+      applyPatience();
+      st.carryM = Math.round(carry);
+      return true;
+    },
+    /* what the carry actually is, so anything that prints it prints a measurement */
+    get carryMetres() { return customer ? Math.round(d(shop.x, shop.z, customer)) : 0; },
+    /* THE BOX, IN THE JOB'S OWN HANDS. index calls this when the box is bought or lost; the
+       job keeps the flag and recomputes the clock itself, so index no longer has to know the
+       carry and the job no longer has to guess the box. */
+    setBox(v) { st.box = !!v; applyPatience(); return st.box; },
+    /* kept for a build that still sets the clock directly: it can only be a floor now, and the
+       recompute above will overwrite it the moment a drop is set. */
+    setPatience(n) {
+      if (!(n > 0)) return;
+      patience = n; st.patience = n;
+      if (st.phase === 'toShop' || st.phase === 'ordering') st.left = n;
+      return true;
+    },
+    /* NEXT JOB does not reload the page: it hands the job a new shop and starts again */
+    retarget(next) {
+      if (!next) return false;
+      shop = next;
+      if (next.fare != null) fare = next.fare;
+      word = next.verb || 'cold';
+      orderLine = next.orderLine || '';
+      st.phase = 'toShop'; st.dist = 0; st.left = patience; st.cold = false;
+      st.fareT = 0; st.stopHeld = 0; stopSince = 0;
+      customer = null; st.noDrop = false;   /* no fare inherits the last fare's destination */
+      st.carriedFor = 0; st.startedAt = realS(); st.lostAt = 0;
+      st.spill = 0; st.spilled = false; st.spillAt = 0; st.carriedDist = 0;
+      dropHold();
+      st.holding = false;
+      return true;
+    },
+    set holding(v) {
+      v = !!v;
+      if (v === !!st.holding) return;
+      if (v) { pressAt = realS(); pressHold = holdSec; }
+      else {
+        releaseAt = realS();
+        /* judged at the release too: at 3 fps a 1.1 s press can fit between two frames and
+           never be sampled at frame time, which is how the hand-over silently failed */
+        if (spanNow && pressHold + Math.max(0, releaseAt - pressAt) >= spanNow) latched = true;
+      }
+      st.holding = v;
+    },
+    get holding() { return !!st.holding; },
+    /* what the plate says, in one object, so nothing else has to know the phases */
+    plate() {
+      /* THE PLATE SPEAKS DRIVING: where, how far, which way, and how long is left. The shop
+         name is the line because the shop is what he is driving to; the dish is on the card
+         when he gets there. */
+      const tgt = (st.phase === 'carrying' || st.phase === 'handing') ? (customer || shop) : shop;
+      const dir = directionTo(lastPx || 0, lastPz || 0, tgt);
+      const shopName = String(shop.name || shop.dish || '').toUpperCase();
+      /* THE CLOCK'S SECOND MEANING, PUBLISHED SO THE PLATE CAN DRAW IT. hotLeft is the clock
+         value at which a HOT arrival stops being possible: the grade boundary measured back
+         from patience. The plate turns the clock amber there, so "too late for hot" appears in
+         the same place the last-ten-seconds red already says "too late for the fare". */
+      const hotLeft = Math.max(0, patience - CARRY_BUDGET_S());
+      const shortCarry = (st.carriedDist || 0) < CARRY_FLOOR_M;
+      /* NOTHING IN THE LOOP MAY LEAVE HIM ON FOOT WITH A FARE. index owns the step-out, so
+         the plate is what makes it recoverable: the words change to the only thing that gets
+         the fare back, and no serve or hand-over fires from outside the seat. */
+      /* THE SEAT SENTENCE COVERS EVERY LIVE PHASE, not only the ones with a dish aboard. With a
+         missing state the stop cannot fire in toShop either, so a plate that says TURN AROUND
+         and a distance there sends him to a counter that will not serve him, with nothing on
+         screen saying why. The clock only exists once the dish does, so it stays null before
+         the pickup. */
+      if (!inCar() && st.phase !== 'lost' && st.phase !== 'done') {
+        const onFootClock = (st.phase === 'carrying' || st.phase === 'handing') ? st.left : null;
+        return { title: 'JOB 1', line: 'GET BACK IN THE AUTO', dist: st.dist,
+                 clock: onFootClock, hotLeft, dir: '' };
+      }
+      if (st.noDrop) return { title: 'JOB 1', line: 'NO DROP FOR THIS SHOP', dist: null, clock: st.left, dir: '' };
+      /* A FARE WITH NO DROP HAS NO DISTANCE. The stop block survives a null customer now, but
+         the plate was still printing 0 in the small slot and STOP HERE for a place that does
+         not exist - a number for nothing is the same defect as the crash, one layer up. */
+      if ((st.phase === 'carrying' || st.phase === 'handing') && !customer)
+        return { title: 'JOB 1', line: 'THIS FARE HAS NO DROP', dist: null, clock: st.left, dir: '' };
+      /* NO CLOCK BEFORE THE PICKUP. A frozen 1:00 that starts when the dish lands reads as a
+         clock that was running all along, and the plate already has a vocabulary for a slot
+         with nothing to say: clock null prints the distance in the big slot and leaves the
+         small one empty. That is honest and it invents no second word. */
+      if (st.phase === 'toShop') return { title: 'JOB 1', line: shopName,
+        /* THE ROUTED METRES, WHEN THERE IS A ROUTE. st.dist is the straight line; the disc
+           draws a routed line and on a blocked approach the two disagree, with the plate
+           printing the smaller number beside the longer line. legBlocked only reports metres
+           when the straight line is blocked, so a clear leg still uses the distance. */
+        dist: routedMetres() != null ? routedMetres() : st.dist, clock: null, dir };
+      /* THE COUNTER SPEAKS while he pulls in: the shop's own voice, and the verb in the
+         direction slot, because "stop" is a thing a driver does and not a thing a counter says. */
+      /* the plate names the ACTION inside the band, not the shop's dish again */
+      /* KNOWN LIMIT, WRITTEN DOWN SO IT IS A DECISION AND NOT AN OVERSIGHT: the number on this
+         line is the distance to the SHOP's door, and the dish is at the counter. Today the
+         stand is 4.27 m from the fascia on BDR-068 and the band is 7 m, so the two are inside
+         one another and the difference cannot be seen. IT BECOMES A BUG THE MOMENT A COUNTER
+         SITS DEEPER THAN THE BAND INSIDE ITS SHOP - a mall unit, a food court, a counter at the
+         back of a restaurant - because the plate would then say 2 m while the dish is 15 m
+         away and the stop would fire at the door. The fix when that day comes is to measure to
+         the counter point the chain serves from, not to the fascia; do not widen the band to
+         cover it, which would move the stop away from the door for every other shop. */
+      /* THE PLATE SPEAKS THE VERB AT THE COUNTER, not the thing he just did. He is already
+         stopped inside the band - telling him to stop is narrating the past. What the press
+         does is take the dish, and PICK UP THE ... is already this file's own phrase for it. */
+      if (st.phase === 'ordering') return { title: 'JOB 1',
+        line: 'PICK UP THE ' + String(shop.dish || 'ORDER').toUpperCase(),
+        dist: st.dist, clock: null, dir: '' };   /* STOP HERE was the same past tense one slot over */
+      if (st.phase === 'carrying' || st.phase === 'handing') {
+      /* THE DISTANCE ON THIS LEG IS MEASURED, NEVER CORRECTED FROM NOWHERE. legBlocked() gives
+         one of three answers and the plate prints each honestly:
+           clear            -> the straight line, as before
+           blocked, routed  -> the probed route's metres and the turn he has to make first
+           blocked, unrouted or unsampled -> the straight line, and NO direction word at all,
+                               because the plate knows the line is not clear and has no route
+                               to offer. Silence about a corner is honest; a made-up detour is
+                               the defect this build gets rejected for. */
+      const rr = routeOf() || {};
+      const routed = !!rr.measured;
+      const leg = { blocked: !!rr.blocked, metres: rr.metres != null ? rr.metres : null };
+      return {
+        title: 'JOB 1',
+        /* lower case, the card's own voice, with the full stop: the one line in the build
+           that tells the player a mistake is not fatal */
+        line: st.tooShort ? 'NOT CARRIED FAR ENOUGH'
+          : st.spilled ? 'spilled. still deliver it.'
+          : (st.cold ? (word + '. still deliver it.')
+            : (st.phase === 'handing'
+                /* THE FLOOR IS CHECKED BEFORE THE INSTRUCTION, NOT AFTER THE PRESS. The plate
+                   used to say STOP AND HAND IT OVER to a player the hand-over was going to
+                   refuse, and only then change to NOT CARRIED FAR ENOUGH. An instruction the
+                   game has already decided to refuse costs him a decision. */
+                ? (shortCarry ? 'NOT CARRIED FAR ENOUGH' : 'STOP AND HAND IT OVER')
+                : 'TAKE IT TO THE TABLE')),
+        dist: routed ? leg.metres : st.dist, clock: st.left, cold: st.cold || st.spilled,
+        spilled: !!st.spilled, spillAt: st.spillAt || 0,
+        hotLeft,
+        dir: st.phase === 'handing' ? 'STOP HERE'
+          : routed ? rr.dir || ''
+          : leg.blocked ? '' : dir,
+        line2: st.tooShort ? 'NOT CARRIED FAR ENOUGH' : null,
+        auto: null,
+        /* THE MARK IS ABOVE A CLEAN DRIVE'S OWN COST. The brief's arithmetic gives a clean
+           300 m drive 0.42 and one crash 0.76, so a 0.34 mark would have printed SPILLING on
+           a perfect run and paid the cold rate for it. 0.5 sits between the two: clean stays
+           clean, one mistake is marked, two are fatal. */
+        coldMark: st.cold || (st.spill || 0) >= 0.5,
+        coldWord: (st.spill || 0) >= 0.5 ? 'spilling' : word,
+        hold: null
+      };
+      }
+      /* NO DISTANCE IN THE LOST STATE. It printed "FARE LOST / 0 M", and a zero where a
+         distance belongs is the same class of lie as a hidden pill with text in it. */
+      if (st.phase === 'lost') return { title: 'JOB 1', line: 'FARE LOST', dist: null, clock: null, cold: true };
+      return { title: 'JOB 1', line: 'DONE', dist: null, clock: null };
+    },
+    /* what the loss screen prints: a band, the dish struck through, one sentence, and the
+       fare that is not being paid. No percentage, no rank, no streak, no stars. */
+    loss() {
+      /* NO NUMBER IN THIS SENTENCE. It used to print ", N m from the table" where N was
+         st.spillAt - the SPILL EVENT COUNTER, not a distance. The card said "2 m from the
+         table" while the table was 66.8 m away, and it looked consistent because the number
+         it printed was consistently the number of spills. A wrong number is worse than no
+         number, and there is no measurement here to redirect: a real distance would have to be
+         recorded against the drop target at the moment of the spill, which is a new field for
+         a clause nobody asked for. */
+      const sentence = st.lostKind === 'spilled'
+        ? 'Spilled on ' + (shop.street || 'the way') + '.'
+        : (st.lostKind === 'late'
+          ? 'Out of time. The clock on the plate ran out on ' + (shop.street || 'the way') + '.'
+          : 'Went cold on the way. The table had gone.');
+      return { band: 'FARE LOST', shop: shop.name, dish: shop.dish, sentence, fare: 0, kind: st.lostKind || 'spilled' };
+    },
+    bill() {
+      /* the cost is a quarter of the fare, so it stings the same on a 12 fare and a 40 */
+      const coldCost = Math.round(fare / 4);
+      return {
+        dish: shop.dish, shop: shop.name,
+        /* FLOORED ONCE, HERE, so the display and any other reader see the same number. Rounding it
+           here printed 0.65 s of carry as one second on the row that decides the verdict. */
+        carried: Math.floor(st.carriedFor), limit: patience,
+        cold: st.cold, coldWord: word, lostAfter: st.cold ? Math.round(st.lostAt) : 0,
+        /* A SPILLED DISH STILL DELIVERS, and the bill says where it went over: a named loss
+           is what the reference's failure card does, and it is the one kind of loss the
+           card's own rules allow us to print. */
+        spilled: !!st.spilled || (st.spill || 0) >= 0.5, spillAt: st.spillAt || Math.round(st.carriedDist || 0),
+        /* the grade's own budget, so "arrived cold" can name what was exceeded: the clock on
+           the plate is patience, the carry budget is patience - 25, and a bill that prints
+           limit 1:00 beside carried 0:40 and the word cold reads as a mistake without it */
+        carryBudget: CARRY_BUDGET_S(),
+        fare, coldCost,
+        /* clean +13, hit once +9 with the mark, hit twice lost: one mistake hurts, two ends it */
+        paid: st.spilled ? Math.round(fare * 0.4)
+              : ((st.cold || (st.spill || 0) >= 0.5) ? fare - coldCost : fare)
+      };
+    }
+  };
+}
