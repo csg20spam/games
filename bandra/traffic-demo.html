@@ -18,7 +18,7 @@
 <div id="hud"></div>
 <div id="note">Stub world: a straight 600 m street with footpaths, stalls, a junction and two crossings. Behaviour only — the engine build renders this with the instanced meshes in traffic.js.</div>
 <script type="module">
-import {createTrafficSim} from './traffic.js?v=3';
+import {createTrafficSim} from './traffic.js?v=4';
 
 // ---------- stub world ----------
 const ROAD = 18, FOOT = 4, HALF = ROAD/2, ZLEN = 600;
@@ -58,7 +58,7 @@ for (const [x, side] of [[-6.2, 1], [-2.4, 1], [2.4, -1], [6.2, -1]]){
 const sim = createTrafficSim({
   lanes, pavementAt, nearestPavement, solid, groundHeight,
   attractors: stalls, crossings,
-  seed: 11, vehicleCount: 70, pedestrianCount: 220, staticPerMover: 6
+  seed: 11, pedestrianCount: 220, staticPerMover: 6
 });
 
 // ---------- draw ----------
@@ -117,14 +117,14 @@ function draw(){
     ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.2, sz(0.22)), 0, 7); ctx.fill();
   }
   // vehicles
-  const col = {auto: '#f3c400', taxi: '#dfe3e6', bus: '#c2352a', two: '#7fd1ff'};
+  const col = {auto: '#f3c400', car: '#dfe3e6', taxi: '#ffffff', bus: '#c2352a', truck: '#5a7f3a', two: '#7fd1ff'};
   for (const v of sim.vehicles){
     const [sx, sy] = toS(v.x, v.z);
     if (sy < -40 || sy > H + 40) continue;
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(-v.ang);
     ctx.fillStyle = col[v.kind];
     ctx.fillRect(-sz(v.spec.wid/2), -sz(v.spec.len/2), sz(v.spec.wid), sz(v.spec.len));
-    if (v.kind === 'bus'){ ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-sz(v.spec.wid/2)+2, -sz(v.spec.len/2)+4, sz(v.spec.wid)-4, sz(v.spec.len)-8); }
+    if (v.kind === 'bus' || v.kind === 'truck'){ ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-sz(v.spec.wid/2)+2, -sz(v.spec.len/2)+4, sz(v.spec.wid)-4, sz(v.spec.len)-8); }
     ctx.restore();
   }
 }

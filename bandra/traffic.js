@@ -387,9 +387,9 @@ export function createTrafficSim(opts){
         const gap = (list[i].t - list[i-1].t) - list[i-1].spec.len;
         if (gap < -2) continue;              // overlapping spawn, ignore
         gaps.push(gap);
-        if (gap < 3){ run++; } else { if (run >= 3) { platoons++; inPlatoon += run; } run = 0; }
+        if (gap < 3){ run++; } else { if (run >= 3) { platoons++; inPlatoon += run + 1; } run = 0; }
       }
-      if (run >= 3){ platoons++; inPlatoon += run; run = 0; }
+      if (run >= 3){ platoons++; inPlatoon += run + 1; run = 0; }
     }
     gaps.sort((a, b) => a - b);
     const mean = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0;
