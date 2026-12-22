@@ -705,6 +705,47 @@ try {
      their verified dishes live in collect/doors-linking.js, so the cards, the album page
      and the run strip cannot disagree about what is on this street. */
   const DOORS = CARD_DOORS;
+  /* the card itself, and it is declared HERE because the block it used to live in was
+     the two-door layer this port replaced: up() and the watchdog both read it, and a
+     missing declaration threw on every frame, which is why the card layer never
+     assigned window.__cards while the atlas and the run came up fine. */
+  let card = null;
+
+  /* built on the first card, never before: an empty overlay in the DOM reads as a card
+     that failed to draw. This is next11e's own openCard, restored with one addition -
+     the chip is wired to the album instead of to nothing. */
+  function openCard() {
+    const hint = document.getElementById('hint');
+    if (hint){ hint.classList.add('hide'); setTimeout(() => { if (hint.parentNode) hint.remove(); }, 700); }
+    if (card) return card;
+    const root = document.createElement('div');
+    root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6';
+    document.body.appendChild(root);
+    card = createPayoffScene(root, {
+      onNext: () => card.dismiss(),
+      /* the chip is not inert: tapping the card or the chip opens the album page of the
+         street it came from */
+      onExpand: () => { if (BANDRA_ATLAS) BANDRA_ATLAS.openStreet(STREET.id); }
+    });
+    card.resize({ w: innerWidth, h: innerHeight });
+    addEventListener('resize', () => card.resize({ w: innerWidth, h: innerHeight }));
+    /* AGLA UNDER A REAL THUMB - next11e's fix, unchanged: one listener on the ROOT, the
+       whole slip is the target, pointerup plus click as a fallback, and dismiss() is
+       idempotent so both arriving cannot close two cards. */
+    const agla = (e) => {
+      if (!card) return;
+      const ph = card.state.phase;
+      if (ph !== 'landing' && ph !== 'read') return;
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('.gl-payoff .slip')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      card.dismiss();
+    };
+    root.addEventListener('pointerup', agla, true);
+    root.addEventListener('click', agla, true);
+    return card;
+  }
 
   const complete = createComplete(document.body);
   const runCv = document.createElement('canvas');
@@ -786,6 +827,10 @@ try {
     if (wdT < 0 || Math.abs(t - wdT) > 0.01){ wdT = t; wdAt = now; return; }
     if (now - wdAt > 1500){ wdT = -1; try { card.skip(); } catch (e) {} }
   }, 250);
+  /* the handle the page, the atlas and the run all read. It was assigned at the end of
+     the two-door block this port replaced, and that line went with it: the card layer
+     armed and nothing could see it. */
+  window.__cards = BANDRA_CARDS;
   console.log('[cards] armed: ' + DOORS.length + ' doors, ' + STREET.name);
 } catch (e) { console.warn('[cards] off tonight:', e); BANDRA_CARDS = null; }
 
