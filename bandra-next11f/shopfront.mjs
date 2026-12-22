@@ -19,7 +19,7 @@
 
 const NAME_DEV = 'गुरु कृपा पानी पुरी';
 const NAME_LAT = 'GURU KRIPA PANI PURI';
-const SUB_LAT  = 'SINCE 1974 · PANI PURI · SEV PURI · BHEL';
+const SUB_LAT  = 'PANI PURI · SEV PURI · BHEL · DAHI PURI';
 
 // The wall, measured out of the baked data (walls[2], the shopfront band of the
 // near face at the spawn). Two segments, slightly kinked, a 1 m recess between

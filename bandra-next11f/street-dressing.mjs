@@ -368,7 +368,9 @@ function makeAtlas(){
     const x = 1024, y = 768, w = 512, h = 192;
     g.fillStyle = '#1d3b2c'; g.fillRect(x, y, w, h);
     g.strokeStyle = '#d8c98a'; g.lineWidth = 6; g.strokeRect(x + 10, y + 10, w - 20, h - 20);
-    text('EST. 1962', x + w / 2, y + 70, 54, HEAVY, '#d8c98a');
+    // no founding year: a date on a board is a claim about THIS shop, and this one
+    // is invented. A trade is safe, a year is not.
+    text('TAILORS & DRAPERS', x + w / 2, y + 70, 46, HEAVY, '#d8c98a');
     text('BOMBAY  ·  BANDRA (W)', x + w / 2, y + 136, 32, SANS, '#c9c3ae');
     dirt(x, y, w, h, 24, 0.1);
   }
@@ -820,41 +822,49 @@ export function mountStreetDressing(ctx = {}){
   }
 
   // ---------- 3. wires ----------
+  // The wire pass draws from its own stream. It used to share the seeded stream with
+  // the boards and the ground props, so cutting cables in the sky moved the shops:
+  // 43 boards became 40 and 49 props became 46 between two frames. Two things that
+  // should be independent must not be coupled by draw order.
+  const rndW = mulberry32((seed ^ 0x9e3779b9) >>> 0);
+  const rrW = (a, b) => a + (b - a) * rndW();
+  const riW = (a, b) => Math.floor(a + (b - a + 1) * rndW());
+  const pickW = arr => arr[Math.floor(rndW() * arr.length)];
   const nearPoles = poles.filter(p => p.side === 'near').sort((a, b) => a.s - b.s);
   const farPoles = poles.filter(p => p.side === 'far').sort((a, b) => a.s - b.s);
   const C_WIRE = [col(0x111318), col(0x1b1d22), col(0x25262b), col(0x3a3b3d)];
   const C_WIRE_PALE = col(0x7d7f7e);
 
-  function runWires(list){
+  function runWires(list, dens){
     for (let i = 0; i < list.length - 1; i++){
       const A = list[i], B = list[i + 1];
       const gap = Math.abs(B.s - A.s);
       if (gap > 42) continue;
-      const n = ri(4, 8);
+      const n = Math.max(1, Math.round(riW(3, 5) * dens));
       for (let k = 0; k < n; k++){
-        const yfA = 0.58 + 0.055 * k + rr(-0.02, 0.02);
-        const yfB = 0.58 + 0.055 * k + rr(-0.02, 0.02);
-        const offA = (k - (n - 1) / 2) * 0.17 + rr(-0.06, 0.06);
-        const offB = (k - (n - 1) / 2) * 0.17 + rr(-0.06, 0.06);
-        const sag = 0.3 + 0.1 * k + rr(0, 0.35) + gap * 0.006;
+        const yfA = 0.58 + 0.055 * k + rrW(-0.02, 0.02);
+        const yfB = 0.58 + 0.055 * k + rrW(-0.02, 0.02);
+        const offA = (k - (n - 1) / 2) * 0.17 + rrW(-0.06, 0.06);
+        const offB = (k - (n - 1) / 2) * 0.17 + rrW(-0.06, 0.06);
+        const sag = 0.3 + 0.1 * k + rrW(0, 0.35) + gap * 0.006;
         const a = A.attach(offA, yfA), b = B.attach(offB, yfB);
-        const c = k === 0 && rnd() < 0.25 ? C_WIRE_PALE : pick(C_WIRE);
+        const c = k === 0 && rndW() < 0.25 ? C_WIRE_PALE : pickW(C_WIRE);
         addWire(a[0], a[1], a[2], b[0], b[1], b[2], sag, c, 10);
-        if (k === 0 || (k === 3 && rnd() < 0.6)) addTube(a, b, sag, rr(0.032, 0.05), C_CABLE, 12);
+        if (k === 0 || (k === 3 && rndW() < 0.6)) addTube(a, b, sag, rrW(0.032, 0.05), C_CABLE, 12);
       }
       {
-        const a = A.attach(rr(-0.3, 0.3), 0.52), b = B.attach(rr(-0.3, 0.3), 0.53);
-        const sag = rr(1.0, 1.7);
-        addWire(a[0], a[1], a[2], b[0], b[1], b[2], sag, pick(C_WIRE), 12);
+        const a = A.attach(rrW(-0.3, 0.3), 0.52), b = B.attach(rrW(-0.3, 0.3), 0.53);
+        const sag = rrW(1.0, 1.7);
+        addWire(a[0], a[1], a[2], b[0], b[1], b[2], sag, pickW(C_WIRE), 12);
         stat.spans++;
       }
-      if (rnd() < 0.55){
-        const sag0 = rr(0.35, 0.9);
+      if (rndW() < 0.55){
+        const sag0 = rrW(0.35, 0.9);
         const a = A.attach(0, 0.7), b = B.attach(0, 0.7);
-        const tt = rr(0.25, 0.75);
+        const tt = rrW(0.25, 0.75);
         const lx = a[0] + (b[0] - a[0]) * tt, lz = a[2] + (b[2] - a[2]) * tt;
         const ly = a[1] + (b[1] - a[1]) * tt - 4 * sag0 * tt * (1 - tt);
-        const R = rr(0.14, 0.3);
+        const R = rrW(0.14, 0.3);
         const cy = ly - R;
         lineP.push(lx, ly, lz, lx, cy + R, lz);
         lineC.push(C_CABLE[0], C_CABLE[1], C_CABLE[2], C_CABLE[0], C_CABLE[1], C_CABLE[2]);
@@ -870,49 +880,61 @@ export function mountStreetDressing(ctx = {}){
       }
     }
   }
-  runWires(nearPoles);
-  runWires(farPoles);
+  runWires(nearPoles, 1);
+  // the far side is across the road: its bundle reads as a web against the sky because
+  // nothing else is up there. Thin it until the sky above the far pavement is mostly sky.
+  runWires(farPoles, 0.34);
 
+  // Road crossings are SPARSE on a Bandra street: a few spans carry a line to the
+  // other side, and the middle of the road is mostly sky. Crossing at every pole turned
+  // the carriageway into an overhead line and the street into a railway.
+  let crossings = 0;
   for (const np of nearPoles){
+    if (crossings >= 4) break;
+    if (Math.abs(np.s + 18) > 6 && Math.abs(np.s + 74) > 6 && Math.abs(np.s + 132) > 6 && Math.abs(np.s + 196) > 6) continue;
+    crossings++;
     let best = null, bd = 1e9;
     for (const fp of farPoles){
       const d = Math.abs(fp.s - np.s);
       if (d < bd){ bd = d; best = fp; }
     }
     if (!best || bd > 17) continue;
-    const n = ri(3, 6);
+    const n = riW(2, 3);
     for (let k = 0; k < n; k++){
-      const yfA = 0.6 + 0.05 * k + rr(-0.03, 0.03);
-      const yfB = 0.58 + 0.05 * k + rr(-0.03, 0.03);
-      const a = np.attach(rr(-0.25, 0.25), yfA);
-      const b = best.attach(rr(-0.25, 0.25), yfB);
-      const sag = rr(0.55, 1.5);
-      addWire(a[0], a[1], a[2], b[0], b[1], b[2], sag, pick(C_WIRE), 12);
-      if (k === 1) addTube(a, b, sag, rr(0.03, 0.045), C_CABLE, 14);
+      const yfA = 0.6 + 0.05 * k + rrW(-0.03, 0.03);
+      const yfB = 0.58 + 0.05 * k + rrW(-0.03, 0.03);
+      const a = np.attach(rrW(-0.25, 0.25), yfA);
+      const b = best.attach(rrW(-0.25, 0.25), yfB);
+      const sag = rrW(0.55, 1.5);
+      addWire(a[0], a[1], a[2], b[0], b[1], b[2], sag, pickW(C_WIRE), 12);
+      if (k === 1) addTube(a, b, sag, rrW(0.03, 0.045), C_CABLE, 14);
     }
     stat.spans++;
   }
 
   // a second, higher diagonal across the street: the upper sky needs wire in it too
+  let diagonals = 0;
   for (const np of nearPoles){
-    if (rnd() < 0.35) continue;
+    if (diagonals >= 2) break;
+    if (rndW() < 0.7) continue;
+    diagonals++;
     let best = null, bd = 1e9;
     for (const fp of farPoles){
       const d = Math.abs(fp.s - np.s);
       if (d < bd && d > 3){ bd = d; best = fp; }
     }
     if (!best) continue;
-    const n = ri(2, 4);
+    const n = riW(2, 4);
     for (let k = 0; k < n; k++){
-      const a = np.attach(rr(-0.4, 0.4), 0.9 + 0.03 * k + rr(-0.02, 0.02));
-      const b = best.attach(rr(-0.4, 0.4), 0.88 + 0.03 * k + rr(-0.02, 0.02));
-      addWire(a[0], a[1], a[2], b[0], b[1], b[2], rr(0.5, 1.3), pick(C_WIRE), 12);
+      const a = np.attach(rrW(-0.4, 0.4), 0.9 + 0.03 * k + rrW(-0.02, 0.02));
+      const b = best.attach(rrW(-0.4, 0.4), 0.88 + 0.03 * k + rrW(-0.02, 0.02));
+      addWire(a[0], a[1], a[2], b[0], b[1], b[2], rrW(0.5, 1.3), pickW(C_WIRE), 12);
       if (k === 0) addTube(a, b, 0.9, 0.03, C_CABLE, 14);
     }
-    const far = farPoles[Math.floor(rnd() * farPoles.length)];
+    const far = farPoles[Math.floor(rndW() * farPoles.length)];
     if (far && Math.abs(far.s - np.s) < 30){
       const a = np.attach(0.3, 0.86), b = far.attach(-0.3, 0.72);
-      addWire(a[0], a[1], a[2], b[0], b[1], b[2], rr(1.1, 2.0), pick(C_WIRE), 14);
+      addWire(a[0], a[1], a[2], b[0], b[1], b[2], rrW(1.1, 2.0), pickW(C_WIRE), 14);
     }
   }
 
@@ -921,36 +943,36 @@ export function mountStreetDressing(ctx = {}){
   {
     const runs = [[-46, -24], [-18, 2], [6, 26], [-70, -52]];
     for (const [s0, s1] of runs){
-      const n = 2 + (rnd() < 0.5 ? 1 : 0);
+      const n = 2 + (rndW() < 0.5 ? 1 : 0);
       for (let k = 0; k < n; k++){
-        const hgt = 4.15 + k * 0.24 + rr(-0.05, 0.05);
+        const hgt = 4.15 + k * 0.24 + rrW(-0.05, 0.05);
         let prev = null;
         for (let ss = s0; ss <= s1; ss += 3.2){
           const wf = wallFrame(ss, 0.14 + k * 0.05);
           const pt = [wf.x + wf.nx * 0.04, groundY(wf.x, wf.z) + hgt, wf.z + wf.nz * 0.04];
-          if (prev) addWire(prev[0], prev[1], prev[2], pt[0], pt[1], pt[2], rr(0.03, 0.12), pick(C_WIRE), 4);
+          if (prev) addWire(prev[0], prev[1], prev[2], pt[0], pt[1], pt[2], rrW(0.03, 0.12), pickW(C_WIRE), 4);
           prev = pt;
         }
       }
-      for (let ss = s0 + 4; ss < s1; ss += rr(7, 12)){
+      for (let ss = s0 + 4; ss < s1; ss += rrW(7, 12)){
         const wf = wallFrame(ss, 0.12);
-        const y0 = groundY(wf.x, wf.z) + rr(4.0, 4.5);
+        const y0 = groundY(wf.x, wf.z) + rrW(4.0, 4.5);
         addWire(wf.x + wf.nx * 0.02, y0, wf.z + wf.nz * 0.02,
-                wf.x + wf.nx * 0.5, y0 - rr(1.2, 2.0), wf.z + wf.nz * 0.5, 0.12, pick(C_WIRE), 5);
+                wf.x + wf.nx * 0.5, y0 - rrW(1.2, 2.0), wf.z + wf.nz * 0.5, 0.12, pickW(C_WIRE), 5);
       }
     }
   }
 
   for (const np of nearPoles){
-    const nd = ri(0, 2);
+    const nd = riW(0, 2);
     for (let k = 0; k < nd; k++){
-      const ds = rr(-7, 7);
+      const ds = rrW(-7, 7);
       const f = frameAt(np.s + ds);
       const wx = f.x - f.sx * f.roadSign * (f.wallT - 0.06);
       const wz = f.z - f.sz * f.roadSign * (f.wallT - 0.06);
-      const a = np.attach(rr(-0.2, 0.2), rr(0.5, 0.68));
-      const wy = groundY(wx, wz) + rr(3.4, 4.4);
-      addWire(a[0], a[1], a[2], wx, wy, wz, rr(0.3, 0.8), pick(C_WIRE), 8);
+      const a = np.attach(rrW(-0.2, 0.2), rrW(0.5, 0.68));
+      const wy = groundY(wx, wz) + rrW(3.4, 4.4);
+      addWire(a[0], a[1], a[2], wx, wy, wz, rrW(0.3, 0.8), pickW(C_WIRE), 8);
     }
   }
 
@@ -980,6 +1002,12 @@ export function mountStreetDressing(ctx = {}){
   }
 
   // ---------- 4. wall signage and hoardings ----------
+  // Boards get their own stream too, for the same reason as the wires: a number that
+  // tunes cables in the sky must never move a shop.
+  const rndB = mulberry32((seed ^ 0x85ebca6b) >>> 0);
+  const rrB = (a, b) => a + (b - a) * rndB();
+  const riB = (a, b) => Math.floor(a + (b - a + 1) * rndB());
+  const pickB = arr => arr[Math.floor(rndB() * arr.length)];
   const atlas = (typeof document !== 'undefined') ? makeAtlas() : null;
   const T = atlas ? atlas.tiles : null;
   const SHOP_S0 = -21.5, SHOP_S1 = -6.0;      // the dressed shopfront: its band tops out at 3.30 m
@@ -1036,7 +1064,7 @@ export function mountStreetDressing(ctx = {}){
       const wf = wallFrame(s, 0.04);
       if (!wf.ok) continue;
       addBoard(T.poster, wf.x + wf.nx * 0.02, y, wf.z + wf.nz * 0.02, 0.58, 0.87,
-               faceYaw(wf.nx, wf.nz), rr(-0.06, 0.06));
+               faceYaw(wf.nx, wf.nz), rrB(-0.06, 0.06));
     }
 
     // hanging boards on brackets, square to the pavement so you read them walking
@@ -1048,7 +1076,7 @@ export function mountStreetDressing(ctx = {}){
       const wp = wallPoint(s, 0.0);
       const f = frameAt(s);
       const yawT = faceYaw(f.ux, f.uz);
-      const by = rr(3.45, 3.7);
+      const by = rrB(3.45, 3.7);
       // bracket: out from the wall over the pavement
       addBox(wp.x + wp.rd.x * 0.32, by, wp.z + wp.rd.z * 0.32, 0.62, 0.04, 0.04,
              alongYaw(wp.rd.x, wp.rd.z), C_STEEL);
@@ -1089,7 +1117,7 @@ export function mountStreetDressing(ctx = {}){
       const wp = wallPoint(s, 0.0);
       const f = frameAt(s);
       const yawA = alongYaw(wp.rd.x, wp.rd.z);
-      const tarp = rnd() < 0.5 ? col(0x2f5f4a) : col(0x2b4a7a);
+      const tarp = rndB() < 0.5 ? col(0x2f5f4a) : col(0x2b4a7a);
       addBox(wp.x + wp.rd.x * 0.6, 3.18, wp.z + wp.rd.z * 0.6, 1.25, 0.04, 2.6, yawA, tarp, 0, 0.16);
       addBox(wp.x + wp.rd.x * 1.15, 2.88, wp.z + wp.rd.z * 1.15, 0.05, 0.05, 2.5, yawA, C_STEEL);
       addBox(wp.x + wp.rd.x * 0.15, 3.1, wp.z + wp.rd.z * 0.15, 0.05, 0.05, 2.5, yawA, C_STEEL);
@@ -1186,23 +1214,43 @@ export function mountStreetDressing(ctx = {}){
     const g = spot || gutterSpot(s, 0.36, 0.3);
     if (!g) return;
     const yaw = alongYaw(g.f.ux, g.f.uz) + yawOff;
-    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
     const y = g.y;
     const seat = col(0x3a3f45);
-    // wheels
-    addTorus(g.x + dx * 0.58, y + 0.22, g.z + dz * 0.58, 0.2, 0.065, C_BLACK, yaw, Math.PI / 2, lean);
-    addTorus(g.x - dx * 0.58, y + 0.22, g.z - dz * 0.58, 0.2, 0.065, C_BLACK, yaw, Math.PI / 2, lean);
-    // body: floorboard, apron, seat, front shield. Every scooter gets its own stance:
-    // a kerb of parked two-wheelers is never one machine repeated.
+    // The machine is built in its own frame and then set down: local +x is the length,
+    // +z the width, y = 0 the tyre contact. What this replaces: every body box had its
+    // length and width swapped, so the body sat ACROSS the width while the two wheels
+    // were placed fore and aft along that same axis - the wheels ended up beside the
+    // machine, a wheel's width clear of the body, which is the floating, detached wheel
+    // on screen. One uniform size over the whole machine, so a bigger scooter cannot
+    // lift its body off its own wheels. hs and ws are drawn in the same order as they
+    // always were: the seeded layout of the street depends on the order of these draws.
     const hs = rr(0.9, 1.08);                       // ride height, so they are not one silhouette
     const ws = rr(0.94, 1.06);                      // and not one width
-    addBox(g.x, y + 0.34 * hs, g.z, 0.42 * ws, 0.12, 0.75, yaw, bodyC, 0, lean);
-    addBox(g.x + dx * 0.42, y + 0.55 * hs, g.z + dz * 0.42, 0.36 * ws, 0.62, 0.14, yaw, bodyC, 0, lean);
-    addBox(g.x - dx * 0.3, y + 0.62 * hs, g.z - dz * 0.3, 0.34, 0.14, 0.66, yaw, seat, 0, lean);
-    addBox(g.x - dx * 0.72, y + 0.5 * hs, g.z - dz * 0.72, 0.3 * ws, 0.3, 0.28, yaw, bodyC, 0, lean);
-    addBox(g.x + dx * 0.5, y + 0.92 * hs, g.z + dz * 0.5, 0.5, 0.05, 0.05, yaw, C_STEEL, 0, lean);
+    const k = hs;
+    const cl = Math.cos(lean), sl = Math.sin(lean);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const at = (lx, ly) => {                        // lean about the contact line, then turn onto the kerb
+      const X = lx * k, Y = ly * k, rz = Y * sl;
+      return { x: g.x + X * cy + rz * sy, y: y + Y * cl, z: g.z - X * sy + rz * cy };
+    };
+    const part = (lx, ly, sx, sy2, sz, c) => {
+      const p = at(lx, ly);
+      addBox(p.x, p.y, p.z, sx * ws, sy2 * k, sz * k, yaw, c, lean, 0);
+    };
+    const wheel = (lx) => {
+      const p = at(lx, 0.265);                      // radius 0.2 + tube 0.065 = on the ground
+      addTorus(p.x, p.y, p.z, 0.2 * k, 0.065 * k, C_BLACK, yaw, Math.PI / 2, lean);
+    };
+    wheel(0.58); wheel(-0.58);
+    // floorboard, front shield, seat, tail, bars. Every scooter gets its own stance:
+    // a kerb of parked two-wheelers is never one machine repeated.
+    part(0, 0.34, 0.75, 0.12, 0.42, bodyC);
+    part(0.42, 0.55, 0.14, 0.62, 0.36, bodyC);
+    part(-0.30, 0.62, 0.66, 0.14, 0.34, seat);
+    part(-0.72, 0.50, 0.30, 0.30, 0.28, bodyC);
+    part(0.50, 0.92, 0.05, 0.05, 0.50, C_STEEL);
     // a top box or a folded cover on some of them
-    if (rnd() < 0.45) addBox(g.x - dx * 0.78, y + 0.72 * hs, g.z - dz * 0.78, 0.26, 0.22, 0.24, yaw, col(0x1e2022), 0, lean);
+    if (rnd() < 0.45) part(-0.78, 0.72, 0.26, 0.22, 0.24, col(0x1e2022));
     stat.props++;
   }
 
@@ -1213,8 +1261,8 @@ export function mountStreetDressing(ctx = {}){
     const yaw = alongYaw(g.f.ux, g.f.uz) + yawOff;
     const dx = Math.cos(yaw), dz = -Math.sin(yaw);
     const y = g.y;
-    addTorus(g.x + dx * 0.52, y + 0.33, g.z + dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
-    addTorus(g.x - dx * 0.52, y + 0.33, g.z - dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
+    addTorus(g.x + dx * 0.52, y + 0.332, g.z + dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
+    addTorus(g.x - dx * 0.52, y + 0.332, g.z - dz * 0.52, 0.31, 0.022, C_STEEL, yaw, Math.PI / 2, 0);
     addBox(g.x, y + 0.55, g.z, 0.9, 0.035, 0.035, yaw, col(0x8a3b2a));
     addBox(g.x + dx * 0.1, y + 0.42, g.z + dz * 0.1, 0.55, 0.03, 0.03, yaw, col(0x8a3b2a), 0, 0.35);
     addBox(g.x - dx * 0.35, y + 0.62, g.z - dz * 0.35, 0.03, 0.3, 0.03, yaw, col(0x8a3b2a), 0.3);
@@ -1304,8 +1352,8 @@ export function mountStreetDressing(ctx = {}){
     addBox(g.x - dx * 0.7, y + 0.9, g.z - dz * 0.7, 0.06, 0.3, 0.95, yaw, C_WOOD2);
     addBox(g.x, y + 0.72, g.z + 0.47, 1.7, 0.14, 0.05, yaw, C_WOOD2);
     addBox(g.x, y + 0.72, g.z - 0.47, 1.7, 0.14, 0.05, yaw, C_WOOD2);
-    addTorus(g.x + dx * 0.1, y + 0.34, g.z + dz * 0.1, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
-    addTorus(g.x - dx * 0.95, y + 0.34, g.z - dz * 0.95, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x + dx * 0.1, y + 0.38, g.z + dz * 0.1, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x - dx * 0.95, y + 0.38, g.z - dz * 0.95, 0.32, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
     addBox(g.x + dx * 1.25, y + 0.6, g.z + dz * 1.25, 0.9, 0.06, 0.06, yaw, C_WOOD2, 0, 0.06);
     addBox(g.x + dx * 1.25, y + 0.6, g.z + dz * 1.25 - 0.3, 0.9, 0.06, 0.06, yaw, C_WOOD2, 0, 0.06);
     // a sack of onions on the bed
@@ -1397,8 +1445,8 @@ export function mountStreetDressing(ctx = {}){
     const wood = col(0x8a6a45);
     addBox(g.x, y + 0.78, g.z, 1.9, 0.07, 0.95, yaw, wood);
     addBox(g.x, y + 0.62, g.z, 1.9, 0.06, 0.9, yaw, col(0x6b4f34));
-    addTorus(g.x + dx * 0.2, y + 0.36, g.z + dz * 0.2, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
-    addTorus(g.x - dx * 1.0, y + 0.36, g.z - dz * 1.0, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x + dx * 0.2, y + 0.4, g.z + dz * 0.2, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
+    addTorus(g.x - dx * 1.0, y + 0.4, g.z - dz * 1.0, 0.34, 0.06, C_BLACK, yaw, Math.PI / 2, 0);
     addBox(g.x + dx * 1.35, y + 0.66, g.z + dz * 1.35, 0.85, 0.06, 0.06, yaw, col(0x6b4f34), 0, 0.05);
     addBox(g.x + dx * 1.35 + nx * 0.32, y + 0.66, g.z + dz * 1.35 + nz * 0.32, 0.85, 0.06, 0.06, yaw, col(0x6b4f34), 0, 0.05);
     // crates of fruit on the bed
