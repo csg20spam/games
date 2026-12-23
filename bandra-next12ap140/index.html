@@ -2034,9 +2034,14 @@ try {
   fareLive = function(){
     if (!WALK_FARE) {
       try {
-        const p0 = job && job.state ? job.state.phase : '';
+        /* NO JOB IS NOT A FARE. A guard that blocks on failure is right while a fare is in progress
+           and wrong when there is nothing to protect: if the job layer ever fails to mount, a blanket
+           block strands the player in the seat with no way out. So an absent job permits, and only a
+           live phase blocks. */
+        if (!job || !job.state) return false;
+        const p0 = job.state.phase;
         return p0 === 'toShop' || p0 === 'ordering' || p0 === 'carrying' || p0 === 'handing';
-      } catch (e) { return true; }
+      } catch (e) { return false; }
     }
     try {
       const ph = job && job.state ? job.state.phase : '';
