@@ -269,7 +269,7 @@ function newRun(){
   var d = dailySetup();
   var w = { speed: d.ws, x: d.cross, z: d.along, tail: d.tail };
   var gTrim = (K.trimSpeed + w.z) / K.trimSink;
-  var alt = (d.dist / gTrim) * 0.95;
+  var alt = (d.dist / gTrim) * 0.98;
 
   run = { day:d.day, site:d.site, chal:d.chal, dist:d.dist, startAlt:alt, wind:w, tgtX:0, tgtZ:0 };
 
