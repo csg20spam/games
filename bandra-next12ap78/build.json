@@ -1,0 +1,218 @@
+{
+ "build": "bandra-next12ap78",
+ "files": 53,
+ "manifest": {
+  "bandra-audio.mjs": {
+   "bytes": 35388,
+   "sha256": "2dbaea0703098ae31e0cbfaa163b11fee3e6b07c2ec011ce9986481301b42d60"
+  },
+  "bandra-crowd-gait-4648aaeb418c.mjs": {
+   "bytes": 7502,
+   "sha256": "4648aaeb418c6a124030cad6ea9cd1897c6bc133d2e83d3bdd7a45c2da64b1ac"
+  },
+  "bandra-world-2km.d3a0e6bdfe7e.gz": {
+   "bytes": 3145412,
+   "sha256": "d3a0e6bdfe7e44b8ed4fdc386660557d671f23d496ee3038b237083cfb0c2389"
+  },
+  "boards.mjs": {
+   "bytes": 28697,
+   "sha256": "e2f9ab80df33fe1b68ef13f5c2b0bf55ad01ed0ce46e1120530555c7ce4fd2af"
+  },
+  "character.js": {
+   "bytes": 39221,
+   "sha256": "f3d7859ded30da7ade16b6412e910e2d6b6b5473626bf12ad7e34c5d2708e432"
+  },
+  "collect/atlas.js": {
+   "bytes": 14943,
+   "sha256": "ccd3d1821d27eb0095ab9da63f2946f4f6e1aa9dae1cb677bff2b931a561eae9"
+  },
+  "collect/atlasview.js": {
+   "bytes": 9546,
+   "sha256": "dfdcc65d499f2c435b6b66b1f8c055543933b3fa08cb9d75f125b9d0c5232248"
+  },
+  "collect/cardface.js": {
+   "bytes": 17311,
+   "sha256": "ad8177596eb9a77d47c0485460328deb0f5f6687575842de13f8bba05114c4f3"
+  },
+  "collect/data.js": {
+   "bytes": 45010,
+   "sha256": "b120923503edd5347661e7bfeb66a192c2c7950523e87aaa0271a1bdeed35b91"
+  },
+  "collect/doors-linking.js": {
+   "bytes": 12360,
+   "sha256": "bdf7206b1f427ec16600d1754c22e18f0b617c5ab2c4b3c6017235cf6fd0c864"
+  },
+  "collect/handover.js": {
+   "bytes": 3173,
+   "sha256": "cf374b0215b4dbf8cdf4714ce48dde93ed16b841076a78aee42f0c042367bb2d"
+  },
+  "collect/model.js": {
+   "bytes": 8208,
+   "sha256": "4e44354bc43a5d4326c147f972e25afa728668621200c3537cf8f6c1ab15ba6c"
+  },
+  "collect/runend.js": {
+   "bytes": 5446,
+   "sha256": "c41170ea8e773835ed78a2250674c6e401132ccefffb3feddca87f3273a3c751"
+  },
+  "collect/save.js": {
+   "bytes": 13580,
+   "sha256": "0810131c9db07dc58e0eb77299e422feab5dfc703b0e56185dbb0ae83725efdb"
+  },
+  "collect/share.js": {
+   "bytes": 9070,
+   "sha256": "d7b372ffff8c3931fb8940a073fc435ca43fcf076af750b6ddfbcb2c62a06496"
+  },
+  "crowd.mjs": {
+   "bytes": 54256,
+   "sha256": "b0432d8a3817fc1736fac57c58d04de8ae35151f0ba83c78535e4d3eb3afebd7"
+  },
+  "facades.mjs": {
+   "bytes": 50192,
+   "sha256": "45effdc830dcf23b70ad6f6e9ff65b90b1264cf0f439976f8b13b3dea2f88d57"
+  },
+  "game/astar-route.mjs": {
+   "bytes": 8844,
+   "sha256": "1828f58d407cb3be633057f03c5c9e835d1c746f79243d66969ba018ab1845a6"
+  },
+  "game/atlas.js": {
+   "bytes": 14943,
+   "sha256": "ccd3d1821d27eb0095ab9da63f2946f4f6e1aa9dae1cb677bff2b931a561eae9"
+  },
+  "game/atlasview.js": {
+   "bytes": 9341,
+   "sha256": "a0f1f2edf29093b3aba24773ea3281012a53f5b94be5809decd030962ef35591"
+  },
+  "game/bill.js": {
+   "bytes": 12759,
+   "sha256": "af3f6defe0148578bae18c72464d16ad8d1c735c09b48c54a9ebca9c09383174"
+  },
+  "game/chain.js": {
+   "bytes": 16938,
+   "sha256": "046086ef06fdd45adb6daadde797aaa22db6513b27396365867e6b257d8381aa"
+  },
+  "game/complete.js": {
+   "bytes": 5933,
+   "sha256": "178c2042a966ffe259c0f9f5703406d66b08159d033c6b745a462a800ff0d05d"
+  },
+  "game/doors-linking.js": {
+   "bytes": 7165,
+   "sha256": "dceb540eb7adf7703d9b3791d62aca4aa4a8af321780b432296c0cdc0720a955"
+  },
+  "game/job.js": {
+   "bytes": 96064,
+   "sha256": "ba9cd9200a12eb607a17069f9b493b261a3bcf472ffd6b1a802e004c98685d86"
+  },
+  "game/lost.js": {
+   "bytes": 4878,
+   "sha256": "638fc0e7089a1b2bebf389cb3b5aa8e929caf7cf91a634664f8cf96e556330c9"
+  },
+  "game/marker.js": {
+   "bytes": 8321,
+   "sha256": "1194c9c10311a0e51e5f409221774961b0d851bf7746d968ca61334060d7172f"
+  },
+  "game/minimap.js": {
+   "bytes": 31859,
+   "sha256": "7facd7cd1fd021d3f669a1c5ea507b49b3fad1899043c4cc0704c31c873138a9"
+  },
+  "game/payoff.js": {
+   "bytes": 1973,
+   "sha256": "34a5689df968ab5bfc13e240dcbacf2b08cc58bf60cb381559e83f24dbaf1772"
+  },
+  "game/payoffscene.js": {
+   "bytes": 31666,
+   "sha256": "911456f4118451068b6211ac8126494a43b14fd5a57d1862fc24ca07c99d4377"
+  },
+  "game/phase2.js": {
+   "bytes": 54143,
+   "sha256": "9532022c4dceb88044add8c8332e71c6a045298c2f05ca3b1f43c6351e9a941a"
+  },
+  "game/plate.js": {
+   "bytes": 18605,
+   "sha256": "fb31bb2de86731a72b6aa419e847c89c620ecf0ccf3f29ef524e1bce3cc21910"
+  },
+  "game/run.js": {
+   "bytes": 4015,
+   "sha256": "d73406bd2f76f2c05d6ea0783bee1964859e6ded9daa6ff5203e1db84ce254f2"
+  },
+  "game/runend.js": {
+   "bytes": 5446,
+   "sha256": "c41170ea8e773835ed78a2250674c6e401132ccefffb3feddca87f3273a3c751"
+  },
+  "game/runendview.js": {
+   "bytes": 2092,
+   "sha256": "f6a2ca2904783de6133c81f52eb438e8622229e507088f00c61ecc0494477220"
+  },
+  "game/runhud.js": {
+   "bytes": 4324,
+   "sha256": "e123fed30c3ae33c87d42799849bc671fe7ec49760b25a4316a7865744d3789e"
+  },
+  "game/shift.js": {
+   "bytes": 4603,
+   "sha256": "ffb849b09993329cc29f35e26cd64753f96cc5d4a95fdaa45cac7eb11271515e"
+  },
+  "game/speedring.js": {
+   "bytes": 9524,
+   "sha256": "b1535f56d7b0175b64a6bc71eb6231b651b808069bbed06ac8dfcf3add8d7407"
+  },
+  "index.html": {
+   "bytes": 157563,
+   "sha256": "ac7ff591d25cc56d4c0897a21cb43cbbc5a2f7639c0e2086add24147ce88a859"
+  },
+  "lighting.mjs": {
+   "bytes": 19546,
+   "sha256": "76512df213e74773077878e6935b18796c853c0b65fc1dd8610e48fe83881346"
+  },
+  "mount-world-touch.js": {
+   "bytes": 9633,
+   "sha256": "dcdcd23c3f6870fa0f8acf827b71fbfc891c6cc133c89bcf6777cc31b2d5e426"
+  },
+  "mount-world.js": {
+   "bytes": 4396,
+   "sha256": "6fe4e44a1fc231c19d929527aa1edf4d45f39bb6cd976caa2318e5920f8f1a7e"
+  },
+  "open-fronts.mjs": {
+   "bytes": 24041,
+   "sha256": "689213f33ba5dc0558433c298eec59035a79911aa3f24048db193800ad146434"
+  },
+  "people.mjs": {
+   "bytes": 154506,
+   "sha256": "9dd17e557c7820f2f68f2e4eb60964274f26e923fc5821ee443c7d5060f5cfc6"
+  },
+  "player.glb": {
+   "bytes": 51500,
+   "sha256": "beca3e8e871c8e0e16e8b592c7c322e3f596348af7f4c1610c480018c4d55eb4"
+  },
+  "props.mjs": {
+   "bytes": 11472,
+   "sha256": "9bb6b141d9f6abf98869848aa886709609d81f807ea709236d721611072c378b"
+  },
+  "road-mumbai.mjs": {
+   "bytes": 29508,
+   "sha256": "9995df0b553392262e9c8cf92132e7da1b563565b7263a2cdf20f4833709250a"
+  },
+  "shop-uv.mjs": {
+   "bytes": 19299,
+   "sha256": "0802d813babff551c3f1db244b61733c561e29db4052d12b003b08507e7c2d50"
+  },
+  "shopfront.mjs": {
+   "bytes": 12543,
+   "sha256": "ff4663b4319da65d8aad3b051c663320f786bafb51810469d4f9655debf825ff"
+  },
+  "street-dressing.mjs": {
+   "bytes": 79452,
+   "sha256": "381c74277f285790b06766b5dd0cd3f3781c36d70ab595c9ad8229aedd7b2e01"
+  },
+  "traffic.mjs": {
+   "bytes": 58968,
+   "sha256": "48dbdc1ffbbcb89ca540ef2bd47fef0e5614d7ad1c67271405e17a792f60debd"
+  },
+  "walls.mjs": {
+   "bytes": 23753,
+   "sha256": "c06cfe2e4099a86463dd20d40460afa5bfa6a1da1f51e8fb763845278d12527b"
+  },
+  "world-r1.mjs": {
+   "bytes": 120396,
+   "sha256": "5e9aeed7d09a6cac073a7c4987480e86a9ac899612f5b98bc44dd131bafc7f78"
+  }
+ }
+}
