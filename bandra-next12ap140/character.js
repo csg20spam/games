@@ -838,7 +838,11 @@ export function bindControls(dom, cam) {
 
   const onKeyDown = (e) => {
     state.keys.add(e.key.toLowerCase());
-    if (e.key === 'e' || e.key === 'E') state.action = true;
+    /* the keyboard route to the same verb, invisible to index - gated the same way */
+    if (e.key === 'e' || e.key === 'E') {
+      if (typeof window !== 'undefined' && window.__exitBlocked && window.__exitBlocked()) return;
+      state.action = true;
+    }
   };
   const onKeyUp = (e) => state.keys.delete(e.key.toLowerCase());
   addEventListener('keydown', onKeyDown);
@@ -896,7 +900,11 @@ export function bindControls(dom, cam) {
     e.preventDefault(); state.run = !state.run;
     dom.run.classList.toggle('on', state.run);
   });
-  if (dom.action) dom.action.addEventListener('pointerdown', (e) => { e.preventDefault(); state.action = true; });
+  /* THE SECOND ENTRANCE TO THE SAME VERB. #act carries this listener and index's gated one, so a
+     press fired both and the ungated one won. It asks the page's own predicate now. */
+  if (dom.action) dom.action.addEventListener('pointerdown', (e) => { e.preventDefault();
+    if (typeof window !== 'undefined' && window.__exitBlocked && window.__exitBlocked()) return;
+    state.action = true; });
 
   return state;
 }

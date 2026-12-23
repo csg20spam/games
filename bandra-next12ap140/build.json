@@ -19,16 +19,16 @@
    "sha256": "b5404693ae290a7e4dc7205c7186908f23fc7206770daf8ef02c2572ec7ae4c7"
   },
   "character.js": {
-   "bytes": 40059,
-   "sha256": "00eb7e36e645023cf071b8f013a6f3f4061e65bd1e537d12eda17dec0898801e"
+   "bytes": 40546,
+   "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
    "bytes": 27236,
    "sha256": "f01511b7eba97d61c934cca221651a21bc754c38f1ecc9ea408c3cf26d8a01a2"
   },
   "collect/atlasview.js": {
-   "bytes": 21606,
-   "sha256": "55bd804c6c03ea2a6992d25622b48abb46ad4f68d3d9eac698e4298fe3a92515"
+   "bytes": 21601,
+   "sha256": "5e20f51a85547d0de3613401adbc3b1a17c7cd642b8948d8a2c17947c8ca519a"
   },
   "collect/cardface.js": {
    "bytes": 19935,
@@ -55,8 +55,8 @@
    "sha256": "92a99de36410acc9cc18672984a5c1263bd246a354f899e719d3418f22cd51bc"
   },
   "collect/save.js": {
-   "bytes": 15866,
-   "sha256": "d36f3dfcef9913743323006419778e49059a98f37222ce687ab859708fb52486"
+   "bytes": 16143,
+   "sha256": "ba441cf4dfe9638e8ad4db7b0852a0ef83cb98ce5ebbe165c47287f9db08774c"
   },
   "collect/share.js": {
    "bytes": 9070,
@@ -159,8 +159,8 @@
    "sha256": "b1535f56d7b0175b64a6bc71eb6231b651b808069bbed06ac8dfcf3add8d7407"
   },
   "index.html": {
-   "bytes": 196195,
-   "sha256": "fce4dc70dd2dec4a18b27fdec39b8642645d9f32c8275629fb23f43726e18360"
+   "bytes": 197859,
+   "sha256": "0d0bd2dd9a66a62bbf1e1e4444fc398ad244e23db971663f3766b1f433db3730"
   },
   "lighting.mjs": {
    "bytes": 19546,

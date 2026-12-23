@@ -2011,11 +2011,33 @@ try {
      being the hosting agent's bisect - tick before the table instant, next tick answers. Flipping it is
      this one line and no redesign; the fare gates behind it already take an on-foot player at the ring
      (job.js canServe/atRing), the plate already reads one threshold (stopHere), and the parcel is written.
-     Read by job.js through createJob, so there is one value and not two copies. */
+     Read by job.js through createJob, so there is one value and not two copies.
+     *** THE FIRST THING TO SOLVE WHEN THIS FLIPS IS NOT THE WEDGE, IT IS THE WINDOW. *** job.js assigns
+     only six phases - toShop, ordering, carrying, handing, done, lost - and a fare is armed from boot
+     in toShop, so with the flag false #act is hidden from page load until the run ends or a fare is
+     lost. That is 137's behaviour and it is what "off" means. With the flag TRUE the walk is legal in
+     every live phase, which is also wrong: the player needs a NAMED free window - a phase outside the
+     fare, or an explicit idle state - or the flag is correct and the feature is unplayable. Name that
+     window first, then turn this on. */
+
   const WALK_FARE = false;
   try { job.setWalkFare(WALK_FARE); } catch (e) { console.warn('[walk] flag not taken:', e && e.message); }
+  /* THE GATE IS NOT THE ONLY DOOR. character.js carries its own pointerdown listener on the same
+     #act element (character.js:899) and its own E key (character.js:841), and neither consulted
+     fareLive - so a stopped car plus a press or an E stepped the player out mid-fare whatever the
+     flag said. Both now ask this before they set state.action. One predicate, one writer. */
+  window.__exitBlocked = () => { try { return !!fareLive(); } catch (e) { return true; } };
+  /* TRUE MEANS BLOCKED. The gate that reads this is `if (fareLive()) return;` at :969, so returning
+     false let the action through - with the flag off the exit was legal for the whole fare, which is
+     138's behaviour and the exact thing the flag exists to switch off. The comment and the code were
+     opposites. 137's rule, spelled: the exit is refused in every phase a fare can be live in. */
   fareLive = function(){
-    if (!WALK_FARE) return false;               /* 137's rule: the exit is refused for the whole fare */
+    if (!WALK_FARE) {
+      try {
+        const p0 = job && job.state ? job.state.phase : '';
+        return p0 === 'toShop' || p0 === 'ordering' || p0 === 'carrying' || p0 === 'handing';
+      } catch (e) { return true; }
+    }
     try {
       const ph = job && job.state ? job.state.phase : '';
       return ph === 'toShop' || ph === 'ordering';

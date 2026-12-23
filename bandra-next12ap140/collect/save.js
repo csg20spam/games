@@ -345,10 +345,13 @@ export function createSave({ data, store = memoryStore(), now = () => Date.now()
           const prev = Number(state.best[id]);
           if (!(prev > 0) || ms < prev) state.best[id] = Math.round(ms);
         }
-        /* the lifetime best shift: one number, the shortest hand-over-to-hand-over the player has
-           ever had, and the row that prints it reads this and nothing else */
-        const pb = Number(state.bestShiftMs);
-        if (!(pb > 0) || ms < pb) state.bestShiftMs = Math.round(ms);
+        /* THE LIFETIME BEST FARE, AND IT IS NAMED FOR WHAT IT IS. It was bestShiftMs and the album
+           row said BEST SHIFT, which printed a fare's duration under the word shift - two different
+           quantities under one label. A shift's own time belongs where the shift ends (now minus
+           shiftStart, on the RUN OVER card) and it is not this number; this is the shortest
+           hand-over-to-hand-over the player has ever driven. */
+        const pb = Number(state.bestFareMs);
+        if (!(pb > 0) || ms < pb) state.bestFareMs = Math.round(ms);
       }
     } catch (e) {}
     if (v || (opts && opts.ms)) write();

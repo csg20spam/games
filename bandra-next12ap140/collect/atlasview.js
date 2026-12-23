@@ -227,7 +227,7 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
         ['CARDS', n(d.cards) + ' of ' + d.cardsTotal],
         ['STAMPS', n(d.stamps) + ' of ' + d.stampsTotal],
         ['FARES', '\u20b9' + n(d.fares) + ' earned'],
-        ['BEST SHIFT', d.best == null ? '\u2014' : d.best]
+        ['BEST FARE', d.best == null ? '\u2014' : d.best]
       ];
       let y = 470;
       for (let i = 0; i < rows.length; i++) {
@@ -241,7 +241,7 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
         ctx.fillStyle = RULE; ctx.fillRect(M, y + 26, W - M * 2, 1);
         y += 92;
       }
-      if (d.best == null) cap('no shift time is recorded yet', M, y - 52, 18, FADED, 2, 500);
+      if (d.best == null) cap('no fare time is recorded yet', M, y - 52, 18, FADED, 2, 500);
       ctx.save();
       ctx.font = '600 32px ' + FONT;
       ctx.fillStyle = INK;
@@ -304,12 +304,12 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
       const done = stampRows.filter(r => r.finishedOn).length;
       const cards = doors.filter(d => seen(d.id) > 0).length;
       const fares = (save && save.state && save.state.fares) || 0;
-      /* BEST SHIFT NOW HAS A WRITER: save.credit() records state.bestShiftMs at the hand-over,
+      /* BEST FARE NOW HAS A WRITER: save.credit() records state.bestFareMs at the hand-over,
          from the job's own clock, so this row prints the player's shortest fare rather than an
          em dash. It still prints the em dash when nothing has been delivered yet - a zero would be
          a claim that he has a best time of nothing. Formatted m:ss from the stored milliseconds,
          the same number the slip prints. */
-      const bestMs = (save && save.state && Number(save.state.bestShiftMs)) || 0;
+      const bestMs = (save && save.state && Number(save.state.bestFareMs)) || 0;
       const best = bestMs > 0
         ? (Math.floor(bestMs / 60000) + ':' + String(Math.floor(bestMs / 1000) % 60).padStart(2, '0'))
         : null;
