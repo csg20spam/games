@@ -1,0 +1,146 @@
+#!/bin/sh
+# publish.sh <build-folder> "<commit message>" [--dry-run]
+#
+# ONE COMMAND, AND IT REFUSES TO COMMIT IF ANYTHING IS WRONG. Written after a build went out
+# whose patch script had failed an assertion: a step that can fail silently is a step that
+# has not run, so every check here aborts the publish instead of printing and carrying on.
+#
+#   set -e            any failing command stops the script
+#   prepare-index     inserts the walls/boards/props mounts and FAILS if one is still missing
+#   mount grep        the mounts are checked in the final text, not in the script's intent
+#   node --check      every .js and .mjs in the folder must parse
+#   --dry-run         everything above, then stop before git add
+set -e
+
+FOLDER="$1"
+MSG="$2"
+DRY="$3"
+
+if [ -z "$FOLDER" ] || [ -z "$MSG" ]; then
+  echo "usage: ./publish.sh <build-folder> \"<commit message>\" [--dry-run]" >&2
+  exit 2
+fi
+if [ ! -f "$FOLDER/index.html" ]; then
+  echo "FAIL: $FOLDER/index.html not found" >&2
+  exit 1
+fi
+
+echo "== 1/4 prepare-index"
+node prepare-index.mjs "$FOLDER"
+
+echo "== 1b/4 this folder is not a byte copy of the previous build"
+# 12al WAS AN EMPTY DUPLICATE AND IT GOT PUBLISHED. A patch script asserted out before writing, so
+# the folder was a copy of 12ak, and the publish ran on the next line of the same shell command and
+# shipped it. An assertion that stops a write must stop the publish too, structurally, so the build
+# step now refuses a folder that differs from the newest previous build by nothing at all.
+PREV=$(ls -dt bandra-next* 2>/dev/null | grep -v "^$FOLDER$" | head -1)
+if [ -n "$PREV" ] && [ -d "$PREV" ]; then
+  if diff -rq "$PREV" "$FOLDER" >/dev/null 2>&1; then
+    echo "FAIL: $FOLDER is byte-identical to $PREV - nothing was patched, so nothing is published" >&2
+    exit 1
+  fi
+  echo "   differs from $PREV"
+fi
+
+echo "== 2/4 mounts present in the final text"
+for m in mountWallGrime mountBoards mountProps; do
+  n=$(grep -c "$m" "$FOLDER/index.html" || true)
+  if [ "$n" -lt 1 ]; then echo "FAIL: $m missing from $FOLDER/index.html" >&2; exit 1; fi
+  echo "   $m x$n"
+done
+
+echo "== 2b/4 no code reaches through a global before it is assigned"
+# THE 12aa BUG, AS A GATE. patienceFor() read window.__job.patienceFor while window.__job was
+# only assigned 96 lines below its first call; the TypeError was caught and printed as one
+# warn line, so the build passed every check we had and shipped with no errand in it.
+if grep -n 'window\.__job\.' "$FOLDER/index.html"; then
+  echo "FAIL: index.html reads window.__job as a property - use the local 'job'" >&2
+  exit 1
+fi
+if [ "$(grep -c 'window.__jobReady = true' "$FOLDER/index.html")" -lt 1 ]; then
+  echo "FAIL: index.html never sets window.__jobReady - the job layer cannot be probed" >&2
+  exit 1
+fi
+echo "   window.__job. absent, __jobReady declared"
+
+echo "== 2c/4 the job object has every method index.html calls"
+node check-job-api.mjs "$FOLDER"
+
+# ---- import resolution: every relative import in the folder must point at a file that exists.
+# A missing module does not degrade the build, it deletes it: job.js importing an absent
+# astar-route.mjs left the page with no job object at all, and no string check inside a file
+# could see it. Comment-only specifiers are ignored because they are examples, not edges.
+python3 - "$FOLDER" <<'PYIMPORTS' || exit 1
+import os, re, sys
+root = sys.argv[1]
+bad = []
+for dirpath, dirs, files in os.walk(root):
+    if '.git' in dirpath: continue
+    for f in files:
+        if not f.endswith(('.js', '.mjs')): continue
+        p = os.path.join(dirpath, f)
+        src = open(p, encoding='utf-8', errors='replace').read()
+        # strip block comments and line comments so an example import is not read as an edge
+        src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+        src = re.sub(r'^\s*//.*$', '', src, flags=re.M)
+        for spec in re.findall(r"(?:from|import)\s*\(?\s*['\"](\.[^'\"]+)['\"]", src):
+            tgt = os.path.normpath(os.path.join(dirpath, spec))
+            if not os.path.exists(tgt):
+                bad.append((os.path.relpath(p, root), spec))
+if bad:
+    for p, spec in bad:
+        print('FAIL: %s imports %s which is not in the folder' % (p, spec), file=sys.stderr)
+    sys.exit(1)
+print('== 2c import resolution: every relative import resolves inside the folder')
+PYIMPORTS
+
+echo "== 3/4 syntax"
+# node --check on a .js file that uses import/export parses it as CommonJS and can return 0
+# on a file with a syntax error. Copying each .js to a .mjs first makes node parse it as a
+# module, which is how the browser will parse it. Found by feeding it a deliberately broken
+# job.js and watching it pass.
+for f in $(find "$FOLDER" -type f \( -name '*.js' -o -name '*.mjs' \) | sort); do
+  tmp="/tmp/pubcheck-$$.mjs"
+  cp "$f" "$tmp"
+  node --check "$tmp" || { rm -f "$tmp"; echo "FAIL: $f does not parse" >&2; exit 1; }
+  rm -f "$tmp"
+done
+echo "   $(find "$FOLDER" -type f \( -name '*.js' -o -name '*.mjs' \) | wc -l) files parse"
+
+echo "== 3b/4 the inline module script in index.html parses"
+# node --check covers every .js and .mjs in the folder and NONE of index.html's own module
+# script, which is where most of the game layer lives. A patch that removed a hint block left
+# a stray ", 12000);" behind and every gate passed. Extract and parse it.
+python3 - "$FOLDER" <<'PYEOF'
+import re, sys, subprocess
+folder = sys.argv[1]
+s = open(folder + '/index.html').read()
+blocks = re.findall(r'<script[^>]*type="module"[^>]*>(.*?)</script>', s, re.S)
+if not blocks:
+    print('FAIL: no module script found in index.html', file=sys.stderr); sys.exit(1)
+open('/tmp/pubcheck-inline.mjs', 'w').write('\n'.join(blocks))
+r = subprocess.run(['node', '--check', '/tmp/pubcheck-inline.mjs'], capture_output=True, text=True)
+if r.returncode:
+    print('FAIL: index.html inline module script does not parse\n' + r.stderr, file=sys.stderr); sys.exit(1)
+print('   ' + str(len(blocks)) + ' module block(s), ' + str(sum(len(b) for b in blocks)) + ' chars, parse OK')
+PYEOF
+
+echo "== 3c/4 build.json manifest"
+node make-build-json.mjs "$FOLDER"
+
+echo "== 3d/4 every armed door is on the fare board"
+# THE 142 DEFECT, AS A GATE. Five doors were armed in collect/doors-linking.js and absent from
+# game/phase2.js's own DOORS table. They counted in the album's denominator and no fare could
+# reach them, so five of twenty-one cards were uncollectable and the album could not be finished.
+# Every gate above passed on that build. This one imports both tables and refuses the publish.
+node check-fare-board.mjs "$FOLDER"
+
+echo "== 4/4 commit"
+if [ "$DRY" = "--dry-run" ]; then
+  echo "   dry run: stopping before git add. Everything above passed."
+  exit 0
+fi
+git add "$FOLDER"
+git commit -m "$MSG"
+git push origin main
+echo "PUBLISHED $(git rev-parse --short HEAD) at $(date -u +%H:%M:%SZ)"
