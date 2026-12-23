@@ -129,7 +129,7 @@
     <div class="row"><span class="k">SPEED</span><span class="v" id="v-spd">0.0<small>m/s</small></span></div>
   </div>
 
-  <div class="hud" id="target"><div class="d" id="v-dist">—</div><div class="l">TO THE CIRCLE</div></div>
+  <div class="hud" id="target"><div class="d" id="v-dist">—</div><div class="l">TO THE CIRCLE</div><div class="l" id="v-side" style="margin-top:4px;color:#ffe9b0">ON THE LINE</div></div>
 
   <div class="hud" id="windbox">
     <canvas id="wcv" width="128" height="128"></canvas>
@@ -176,7 +176,7 @@
 (function(){
 'use strict';
 /* ------------------------------------------------------------------ *
- *  FINAL APPROACH - a paragliding landing game
+ *  SPOT LANDING - a daily paragliding landing
  *  One scene, one skill, one score. No levels, no shop, no backend.
  * ------------------------------------------------------------------ */
 
@@ -258,7 +258,7 @@ function dailySetup(){
   var ws = 2.0 + rng() * 2.6;
   var tail = rng() < 0.34;
   var crossSign = rng() < 0.5 ? -1 : 1;
-  var cross = crossSign * ws * (0.25 + rng() * 0.5);
+  var cross = crossSign * ws * (0.04 + rng() * 0.10);
   var along = tail ? ws * 0.45 : -ws * 0.92;
   return { day:day, site:site, chal:chal, dist:dist, ws:ws, tail:tail, cross:cross, along:along };
 }
@@ -269,13 +269,13 @@ function newRun(){
   var d = dailySetup();
   var w = { speed: d.ws, x: d.cross, z: d.along, tail: d.tail };
   var gTrim = (K.trimSpeed + w.z) / K.trimSink;
-  var alt = (d.dist / gTrim) * 1.12;
+  var alt = (d.dist / gTrim) * 0.95;
 
   run = { day:d.day, site:d.site, chal:d.chal, dist:d.dist, startAlt:alt, wind:w, tgtX:0, tgtZ:0 };
 
   var side = (d.day % 2) ? 1 : -1;
   G = {
-    alt: alt, z: -d.dist, x: side * (7 + (d.day % 11)),
+    alt: alt, z: -d.dist, x: side * (2 + (d.day % 7)),
     bank: 0, brake: 0, energy: 1, speed: K.trimSpeed, sink: K.trimSink,
     t: 0, stall: false, landed: false, result: null, flareAlt: null
   };
@@ -572,10 +572,13 @@ function drawGround(){
     var idx = Math.round(z / 11);
     groundQuad(-120, 120, z, z + 11, (idx % 2) ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)');
   }
-  // the strip you are landing on
-  groundQuad(-15, 15, cam.z + 6, 60, 'rgba(216,226,168,0.10)');
-  groundQuad(-15.4, -15, cam.z + 6, 60, 'rgba(255,255,255,0.10)');
-  groundQuad(15, 15.4, cam.z + 6, 60, 'rgba(255,255,255,0.10)');
+  // the strip you are landing on, with a centre line to hold
+  groundQuad(-15, 15, cam.z + 6, 60, 'rgba(216,226,168,0.12)');
+  groundQuad(-15.6, -15, cam.z + 6, 60, 'rgba(255,255,255,0.38)');
+  groundQuad(15, 15.6, cam.z + 6, 60, 'rgba(255,255,255,0.38)');
+  groundQuad(-0.45, 0.45, cam.z + 6, 60, 'rgba(255,255,255,0.55)');
+  groundQuad(-0.9, -0.45, cam.z + 6, 60, 'rgba(255,246,230,0.18)');
+  groundQuad(0.45, 0.9, cam.z + 6, 60, 'rgba(255,246,230,0.18)');
 }
 
 function hash(n){
@@ -800,6 +803,44 @@ function drawShadow(){
   ctx.fill();
 }
 
+function drawSpotMarker(){
+  var p = proj(0, 0, 0);
+  var pad = 46;
+  var on = p.ok && p.x > pad && p.x < W - pad && p.y > pad && p.y < H - pad;
+  if (on) return;
+  var cx = W / 2, cy = H * 0.52;
+  var dx, dy;
+  if (p.ok){
+    dx = p.x - cx; dy = p.y - cy;
+    var m = Math.max(Math.abs(dx) / (W / 2 - pad), Math.abs(dy) / (H / 2 - pad));
+    if (m > 0){ dx /= m; dy /= m; }
+  } else {
+    dx = 0; dy = 1;
+  }
+  var x = cx + dx, y = cy + dy;
+  x = clamp(x, pad, W - pad); y = clamp(y, pad, H - pad);
+  var d = Math.hypot(G.x, G.z);
+  var ang = Math.atan2(dy, dx);
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = 'rgba(9,13,26,0.62)';
+  ctx.strokeStyle = 'rgba(255,246,230,0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + Math.cos(ang) * 34, y + Math.sin(ang) * 34);
+  ctx.lineTo(x + Math.cos(ang + 2.5) * 22, y + Math.sin(ang + 2.5) * 22);
+  ctx.lineTo(x + Math.cos(ang - 2.5) * 22, y + Math.sin(ang - 2.5) * 22);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,246,230,0.85)';
+  ctx.fill();
+  ctx.fillStyle = '#ffe9b0';
+  ctx.font = '700 13px ui-monospace, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(d.toFixed(0), x, y);
+  ctx.restore();
+}
+
 /* ---------------- the glider ---------------- */
 
 function drawGlider(){
@@ -946,9 +987,9 @@ function drawPrediction(){
   var r = Math.abs(edge.x - c.x);
   if (r < 2 || r > W) return;
   ctx.save();
-  ctx.setLineDash([5, 5]);
-  ctx.strokeStyle = 'rgba(255,246,230,0.75)';
-  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 6]);
+  ctx.strokeStyle = 'rgba(255,214,120,0.95)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.ellipse(c.x, c.y, r, r * 0.42, 0, 0, Math.PI * 2);
   ctx.stroke();
@@ -976,6 +1017,12 @@ function updateHud(force){
   elSpd.innerHTML = G.speed.toFixed(1) + '<small>m/s</small>';
   var d = Math.hypot(G.x - run.tgtX, G.z - run.tgtZ);
   elDist.textContent = d.toFixed(0) + ' m';
+  var side = G.x - run.tgtX;
+  var elSide = document.getElementById('v-side');
+  if (elSide){
+    elSide.textContent = Math.abs(side) < 1.2 ? 'ON THE LINE'
+      : (side > 0 ? 'RIGHT ' : 'LEFT ') + Math.abs(side).toFixed(0) + ' m';
+  }
   var w = run.wind;
   elWind.textContent = w.speed.toFixed(1) + ' m/s · ' + (w.tail ? 'TAILWIND' : 'HEADWIND');
   drawWindDial();
@@ -1059,6 +1106,7 @@ function render(dt){
     }
   }
 
+  drawSpotMarker();
   if (G) drawGlider();
 
   var vg = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.78);
@@ -1187,7 +1235,7 @@ function postLine(total, verdict, parts){
   }).join(' · ');
   return 'Spot Landing #' + run.day + ' \u00B7 ' + run.site + '\n' +
          total + '/1000 \u00B7 ' + verdict + '\n' + sq + '\n' + bits + '\n' +
-         'Beat me: https://csg20spam.github.io/games/paraglide.html';
+         'Beat me: https://csg20spam.github.io/games/spot-landing.html';
 }
 
 function countdownToMidnight(){
@@ -1327,7 +1375,7 @@ function makeCard(){
   g.fillText(total + ' / 1000', x + 48, y + 190);
   g.fillStyle = '#8a7f66';
   g.font = '400 30px Georgia, serif';
-  g.fillText('Final Approach #' + run.day + ' \u00B7 ' + run.site, x + 48, y + 232);
+  g.fillText('Spot Landing #' + run.day + ' \u00B7 ' + run.site, x + 48, y + 232);
 
   g.fillStyle = r.kind === 'crash' ? '#c0392b' : '#1f7a4d';
   g.font = '800 64px Georgia, serif';
@@ -1347,7 +1395,7 @@ function makeCard(){
 
   g.fillStyle = '#ffd479';
   g.font = '700 34px ui-monospace, monospace';
-  g.fillText('csg20spam.github.io/games/paraglide.html', 72, 1288);
+  g.fillText('csg20spam.github.io/games/spot-landing.html', 72, 1288);
   g.fillStyle = '#8fa3c8';
   g.font = '400 24px ui-monospace, monospace';
   g.fillText('20 seconds a run. One thumb. No sign-up.', 72, 1326);
@@ -1401,13 +1449,12 @@ muteBtn.addEventListener('click', function(){
 /* ---------------- autopilot (tests and screenshots) ---------------- */
 
 function autoPilot(s){
-  var remaining = -s.z;
-  var need = remaining / Math.max(0.6, s.alt);
-  var nat = (K.trimSpeed + run.wind.z) / K.trimSink;
+  var need = (-s.z) / Math.max(0.6, s.alt);
   var bank = 0;
-  if (need < nat) bank = clamp((nat - need) / 1.5, 0, 1);
-  if (Math.abs(s.x) > 2.2) bank = Math.sign(-s.x) * Math.max(bank, 0.45);
-  var brake = (s.alt < 3.4 && s.energy > 0.12) ? 1 : 0;
+  if (Math.abs(s.x) > 1.2) bank = Math.sign(-s.x) * clamp(Math.abs(s.x) / 10, 0.2, 0.9);
+  var nat = (K.trimSpeed + run.wind.z) / (K.trimSink + K.bankSink * Math.abs(bank));
+  var brake = (need > nat * 1.01 && s.energy > 0.25) ? 1 : 0;
+  if (s.alt < 3.4 && s.energy > 0.12) brake = 1;
   return { bank: bank, brake: brake };
 }
 
