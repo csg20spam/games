@@ -1572,7 +1572,16 @@ function step(dt){
         mask cell - and any sample on pavement refuses the move.
      3. IT CANNOT TRAP. Where both axes are refused, the move is allowed if it takes the car
         FARTHER from the nearest pavement, so a car that reached a boxed cell across the
-        pavement can always reverse out.
+        pavement can always reverse out. That escape is the one place the rule lets a car over
+        pavement on purpose: it applies the whole move, diagonal included, so a thin pavement
+        wedge at a corner could in principle be crossed corner to corner in one frame rather
+        than driven round. It is bounded by the distance test and by the fact that a car only
+        reaches this branch already boxed; it is NOT prevented.
+     3b. THE ORDER IS KERB, THEN WALLS. This runs before collide(), so a wall push-out later in
+        the same frame can still leave the car on a pavement cell and nothing re-tests it - from
+        the next frame bodyOnPav(start) is true and the rule stands down until the car drives
+        off. Same excursion the teleport note below accepts, reached by a wall instead of a
+        teleport.
      4. IT SPENDS THE SPEED. A kerb stop costs speed the way a wall does (x0.4 plus bump), so
         the car is not left pinned at 12 m/s against a kerb with the throttle down - which
         would keep the fare's own stop test (sp <= 1.0) from ever passing at a shop beside one.
@@ -1610,8 +1619,15 @@ function step(dt){
     if (!bodyOnPav(px0, pz0) && segOnPav(px0, pz0, nx, nz)) {
       const clearX = !segOnPav(px0, pz0, nx, pz0);
       const clearZ = !segOnPav(px0, pz0, px0, nz);
-      if (clearX) { CAR.z = pz0; }
-      else if (clearZ) { CAR.x = px0; }
+      /* THE SLIDE TAKES THE CLEAR AXIS AND KEEPS THE BLOCKED ONE. Both branches assign BOTH
+         coordinates on purpose: the first cut wrote only the axis that stays, which is a no-op -
+         the car ended every refused frame exactly where it started and paid the 0.4 every frame
+         the throttle was held, so a diagonal grazing a kerb was a dead stop. Measured on 89
+         before the fix: 0.14 m of travel in 24 steps then eighteen steps at zero speed. The
+         penalty below then only fires when neither axis could move, which is the case it was
+         written for. */
+      if (clearX) { CAR.x = nx; CAR.z = pz0; }
+      else if (clearZ) { CAR.x = px0; CAR.z = nz; }
       else {
         const here = nearestPavement(px0, pz0, 12);
         const there = nearestPavement(nx, nz, 12);
