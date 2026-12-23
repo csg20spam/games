@@ -304,11 +304,11 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
       const done = stampRows.filter(r => r.finishedOn).length;
       const cards = doors.filter(d => seen(d.id) > 0).length;
       const fares = (save && save.state && save.state.fares) || 0;
-      /* BEST FARE NOW HAS A WRITER: save.credit() records state.bestFareMs at the hand-over,
-         from the job's own clock, so this row prints the player's shortest fare rather than an
-         em dash. It still prints the em dash when nothing has been delivered yet - a zero would be
-         a claim that he has a best time of nothing. Formatted m:ss from the stored milliseconds,
-         the same number the slip prints. */
+      /* THE ROW IS NAMED FOR WHAT IT WOULD HOLD, AND NOTHING WRITES IT YET. state.bestFareMs is the
+         field a best-time writer will fill at the hand-over; the writer is not in this build because
+         it never ran, so this prints the em dash - which is honest, where a zero would be a claim
+         that he has a best time of nothing. Formatted m:ss from the stored milliseconds when it does
+         exist, the same number the slip prints. */
       const bestMs = (save && save.state && Number(save.state.bestFareMs)) || 0;
       const best = bestMs > 0
         ? (Math.floor(bestMs / 60000) + ':' + String(Math.floor(bestMs / 1000) % 60).padStart(2, '0'))

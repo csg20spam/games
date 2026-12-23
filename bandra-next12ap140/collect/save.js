@@ -326,35 +326,16 @@ export function createSave({ data, store = memoryStore(), now = () => Date.now()
 
   /* THE ONE PLACE MONEY ENTERS THE WALLET. Called once per delivered fare with what the bill says
      was paid, so a fare that is spilled pays 0.4 of it and a fare that is abandoned pays nothing. */
-  /* THE FARE'S OWN DURATION, WRITTEN WHERE THE MONEY IS. It cannot be written in record(), because
-     record() is the SERVE and at the serve the fare has not run yet - the same move the wallet made
-     when it left record() for here. So the caller that owns the clock hands the number across:
-     credit(paid, { cardId, ms }), one value computed once at the hand-over and used for both the
-     card's row and this save, so the album can never print a best time that disagrees with the card
-     beside it. A missing or zero ms writes nothing rather than a zero, because a zero best time is
-     a claim and an absent one is not. */
-  function credit(n, opts) {
+  /* THE BEST-TIME WRITER IS NOT IN THIS BUILD. It was written and it never ran: the harness could
+     not produce a legal hand-over (carriedDist stayed under the 20 m floor however the pose was
+     written), and credit() sits ON THE HAND-OVER PATH - the same call that credits the wallet - so
+     unproven code there is a risk to the fare itself, which is the game. The album's BEST FARE row
+     is a nicety on a screen reached after twenty cards, and it prints the em dash until a writer
+     lands with its test written first. The rename and the reader stay: the row says BEST FARE and
+     reads state.bestFareMs, which nothing writes yet, so the em dash is honest rather than wrong. */
+  function credit(n) {
     const v = Math.max(0, Math.round(Number(n) || 0));
-    if (v) { state.fares = (state.fares || 0) + v; }
-    try {
-      const ms = opts && Number(opts.ms);
-      const id = opts && opts.cardId;
-      if (ms > 0 && isFinite(ms)) {
-        if (id) {
-          state.best = state.best || {};
-          const prev = Number(state.best[id]);
-          if (!(prev > 0) || ms < prev) state.best[id] = Math.round(ms);
-        }
-        /* THE LIFETIME BEST FARE, AND IT IS NAMED FOR WHAT IT IS. It was bestShiftMs and the album
-           row said BEST SHIFT, which printed a fare's duration under the word shift - two different
-           quantities under one label. A shift's own time belongs where the shift ends (now minus
-           shiftStart, on the RUN OVER card) and it is not this number; this is the shortest
-           hand-over-to-hand-over the player has ever driven. */
-        const pb = Number(state.bestFareMs);
-        if (!(pb > 0) || ms < pb) state.bestFareMs = Math.round(ms);
-      }
-    } catch (e) {}
-    if (v || (opts && opts.ms)) write();
+    if (v) { state.fares = (state.fares || 0) + v; write(); }
     return state.fares || 0;
   }
 

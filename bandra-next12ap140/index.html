@@ -2731,12 +2731,7 @@ function frameBody(now){
                  credited inside record() at the serve, so a fare collected and then spilled kept the
                  full base fare. A spilled fare credits its 0.4 here; an abandoned one never reaches
                  this line at all and credits nothing. */
-              /* THE ONE NUMBER THE ALBUM AND THE CARD BOTH PRINT. Computed here, once, from the
-                 job's own clock, and handed to the same writer that credits the wallet - so a best
-                 time on the album row and the time on the slip cannot disagree. fareT is world
-                 seconds of the carry, which is the clock the player watched. */
-              const fareMs = Math.round((job.state.fareT || 0) * 1000);
-              try { if (BANDRA_CARDS.save && typeof BANDRA_CARDS.save.credit === 'function') BANDRA_CARDS.save.credit(bb.paid, { cardId: JOB_SHOP_ID, ms: fareMs }); } catch (e) {}
+              try { if (BANDRA_CARDS.save && typeof BANDRA_CARDS.save.credit === 'function') BANDRA_CARDS.save.credit(bb.paid); } catch (e) {}
               try { earnedThisRun += bb.paid || 0; } catch (e) {}
               try { BANDRA_CARDS.save.write(); } catch (e) {} } }
           /* MOMENT FIRST, THEN THE SLIP. The count is incremented here, once per hand-over,
