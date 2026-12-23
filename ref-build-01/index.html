@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#83bdcc">
+  <title>Vice Streets</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./font.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-screen="loading">
+  <main id="game" aria-label="Vice Streets">
+    <canvas id="world" aria-label="3D city"></canvas>
+    <div id="look" aria-hidden="true"></div>
+    <div id="hud" aria-label="Game status">
+      <div id="mapWrap"><svg viewBox="0 0 156 156" id="map" aria-label="Minimap" role="img"><defs><clipPath id="mapClip"><circle cx="78" cy="78" r="75"/></clipPath></defs><g clip-path="url(#mapClip)"><rect width="156" height="156" fill="#eddfb9"/><g id="mapWorld"></g><g id="mapActors"></g></g><path d="M78 69l7 17-7-4-7 4Z" fill="#fff7df" stroke="#252638" stroke-width="2"/></svg><span class="map-n">N</span></div>
+      <button id="pause" class="small disk" type="button" aria-label="Pause" title="Pause (Esc)">Ⅱ</button>
+      <button id="sound" class="small disk" type="button" aria-label="Toggle sound" title="Sound">◖))</button>
+      <div id="money" class="plate"><span>▣</span><strong id="credits">$0</strong></div>
+      <div id="objective" class="plate"><span id="jobTag">JOB 1</span><i id="bearing" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 23 13h-6v9H7v-9H1z"/></svg></i><span id="jobLine"></span><b id="meters"></b><b id="clock" hidden></b></div>
+      <div id="health" aria-label="Health"><span>♥</span><div><b id="healthFill"></b></div></div>
+      <div id="wanted" aria-label="Wanted level" hidden><b></b><small></small></div>
+      <div id="ammo" hidden></div>
+      <div id="countLeft" class="plate" hidden></div>
+      <div id="weaponCue" class="plate" hidden><i aria-hidden="true"></i><span>Punch</span></div>
+      <div id="bubbles" class="plate" hidden></div>
+      <div id="notice" class="plate" hidden><b></b><small></small></div>
+      <div id="hint" class="plate" hidden></div>
+      <div id="dial" hidden><div><i></i><b>0</b><small>KM/H</small></div></div>
+      <button class="shop" id="shop" type="button">♧ <strong>Tienda</strong> <kbd>B</kbd></button>
+    </div>
+    <div id="touch" data-context="foot" aria-label="Touch controls">
+      <button id="joystick" type="button" aria-label="Move or steer"><i></i></button>
+      <div id="thumb">
+        <button class="turn main foot" data-ctx="foot" data-action="fire" aria-label="Fire"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 12h36v12H24l-5 13H8l5-14H5z"/><path d="M34 12v-4"/></svg></button>
+        <button class="turn main" data-ctx="vehicle" data-action="gas" aria-label="Gas"><b>⬆</b></button>
+        <button class="turn second" data-ctx="foot" data-action="jump" aria-label="Jump"><b>↑</b></button>
+        <button class="turn second" data-ctx="vehicle" data-action="brake" aria-label="Brake"><b>↓</b></button>
+        <button class="turn third" data-ctx="foot" data-action="interact" aria-label="Enter vehicle"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 37V24l10-13h22l5 7v19Z" fill="none" stroke-width="3.3"/><path d="m11 24 8-10h17l3 7v4Z" fill="none" stroke-width="2.7"/><path d="M34 30h6" fill="none" stroke-width="3.3"/></svg></button>
+        <button class="turn third" data-ctx="vehicle" data-action="handbrake" aria-label="Handbrake"><b>Ⓟ</b></button>
+        <button class="turn sprint" data-ctx="foot" data-action="sprint" aria-label="Sprint"><b>↑↑</b></button>
+        <button class="turn sprint" data-ctx="vehicle" data-action="interact" aria-label="Exit vehicle"><b>↪</b></button>
+      </div>
+    </div>
+    <div id="impact" aria-hidden="true"></div>
+    <div id="screen" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./main.mjs"></script>
+</body>
+</html>
