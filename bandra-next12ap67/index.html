@@ -1378,13 +1378,6 @@ try {
      with NOT YET; the run card used to make it anyway ("3 places still out there" on a
      road with none), which is a promise this build cannot keep. `doors` is what this
      build arms, so a street without one is marked, not counted. */
-  const LABELLED_DOORS = RUN_DOORS.map(d => (DEALABLE.has(d.id) ? d : { ...d, note: whyNot(d.id) }));
-  const STREETS = RUN_STREETS.map(s => s.id === 'linking-road'
-    ? { name: s.name, doors: LABELLED_DOORS }
-    : { name: s.name, locked: true });
-  /* THE DENOMINATOR IS WHAT THIS BUILD ARMS. Not the dataset, not the next build. A
-     count that includes cards he cannot reach is a lie he works out inside three
-     minutes, and it makes every other number suspect. */
   /* COUNTED, NOT TYPED, AND COUNTED ON THE WIDEST BAND. TOTAL_PLACES used to be
      RUN_DOORS.length - every door the build arms - which was 17 for a game where 16 can be
      dealt from and 15 can be reached at all. The filter is the LATE ceiling on purpose: filter
@@ -1396,6 +1389,14 @@ try {
   const ON_BOARD = new Set(FARE_BOARD_IDS);
   const whyNot = (id) => DEALABLE.has(id) ? '' : (ON_BOARD.has(id) ? 'no fare reaches this door yet' : 'not on the fare board');
   const TOTAL_PLACES = RUN_DOORS.filter(d => DEALABLE.has(d.id)).length;
+
+  const LABELLED_DOORS = RUN_DOORS.map(d => (DEALABLE.has(d.id) ? d : { ...d, note: whyNot(d.id) }));
+  const STREETS = RUN_STREETS.map(s => s.id === 'linking-road'
+    ? { name: s.name, doors: LABELLED_DOORS }
+    : { name: s.name, locked: true });
+  /* THE DENOMINATOR IS WHAT THIS BUILD ARMS. Not the dataset, not the next build. A
+     count that includes cards he cannot reach is a lie he works out inside three
+     minutes, and it makes every other number suspect. */
   const RUN_MINUTES = 3;
   const seen = id => (RUN_SAVE && RUN_SAVE.state.seen[id]) || 0;
   const when = id => {
@@ -1412,6 +1413,7 @@ try {
     if (!p) return null;
     let best = null;
     for (const d of RUN_DOORS) {
+      if (!DEALABLE.has(d.id)) continue;   /* never point him at a door no fare reaches */
       if (seen(d.id) > 0) continue;
       const m = Math.hypot(p.x - d.stand[0], p.z - d.stand[1]);
       if (!best || m < best.m) best = { name: d.name, dish: d.dish, m };

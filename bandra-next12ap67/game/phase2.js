@@ -451,7 +451,7 @@ function dropFor(fare) {
   return fare && fare.drop ? { x: fare.drop[0], z: fare.drop[1], venue: fare.venueName || '' } : null;
 }
 
-return { DOORS, VENUES, CARRY, TRANSIT, SPAWN_TO_DOOR, BAND, SHIFT_LEN, CLOCK, VENUE_CHEAPEST_MAX, bandFor, clockFor, lineFor, deal, shopFor, dropFor, streetsOf, shortStreet, headline, headlineFromStreets, streetsFromLedger, cardRows, createShiftStore, STORE_KEY };
+return { DOORS, VENUES, CARRY, TRANSIT, SPAWN_TO_DOOR, BAND, SHIFT_LEN, CLOCK, VENUE_CHEAPEST_MAX, bandFor, clockFor, lineFor, deal, shopFor, dropFor, streetsOf, shortStreet, headline, headlineFromStreets, streetsFromLedger, cardRows, createShiftStore, STORE_KEY, DEAD_DOOR_HITS };
 })();
 
 /* ---------- the mount ---------- */
@@ -734,7 +734,7 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
 
   /* the studio and the next agent both need a way to deal a shift without playing one */
   state.nextShift = nextShift;
-  state.deadDoors = DEAD_DOOR_HITS;   /* door id -> how many deals found no legal venue for it */
+  state.deadDoors = shiftLoop.DEAD_DOOR_HITS;   /* door id -> how many deals found no legal venue for it */
   state.paintCard = paintCard;
   return state;
 }

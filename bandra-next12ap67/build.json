@@ -123,8 +123,8 @@
    "sha256": "e5d72319058d3362b0e154b299ab4cb6f4b98f8747ea3d8329ee1ba79ff24a1b"
   },
   "game/phase2.js": {
-   "bytes": 53750,
-   "sha256": "6d64e3753b6b13c82808d3e794f23174a3f64713230a9e53ff8d09efa2ab0f6b"
+   "bytes": 53776,
+   "sha256": "c31d04724ef27ebda49cc38862d66a55515a6fbab052349ead0ec08aca1529c3"
   },
   "game/plate.js": {
    "bytes": 18605,
@@ -155,8 +155,8 @@
    "sha256": "f685507c756b266214c0e56d8f5218dddafb77e538fcc633477ead2238114332"
   },
   "index.html": {
-   "bytes": 141384,
-   "sha256": "22158d43c511e25efa57a1dc5fb5599605b5ea01ebd2544d961bdf3f8a411686"
+   "bytes": 141476,
+   "sha256": "9f3aac280adee8ebf6e1277d3a125a5b369b85a7c5fc2734f99bfd6e93c852b1"
   },
   "lighting.mjs": {
    "bytes": 19546,
