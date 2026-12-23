@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-<title>Final Approach — the paragliding landing game</title>
-<meta name="description" content="You are 60 metres up on final approach. Bank to lose height, hold the flare at the right moment, and put your feet in the circle. One thumb, twenty seconds, no sign-up." />
-<meta property="og:title" content="Final Approach — the paragliding landing game" />
-<meta property="og:description" content="Bank to lose height, flare at the right moment, put your feet in the circle. One thumb, twenty seconds, no sign-up." />
+<title>Spot Landing — the daily paragliding landing</title>
+<meta name="description" content="One landing a day. Bank to lose height, flare in the last few seconds, put your feet in the circle. Scored out of 1000. One thumb, twenty seconds, no sign-up." />
+<meta property="og:title" content="Spot Landing — the daily paragliding landing" />
+<meta property="og:description" content="One landing a day, scored out of 1000. Bank to lose height, flare in the last few seconds, put your feet in the circle." />
 <meta property="og:type" content="website" />
 <meta name="theme-color" content="#0d1120" />
 <meta property="og:image" content="https://csg20spam.github.io/games/share/paraglide-card.png" />
@@ -147,12 +147,12 @@
 
   <div class="screen" id="title">
     <div class="card">
-      <p class="eyebrow">FINAL APPROACH <span id="t-day">#1</span></p>
-      <h1 id="t-site">Kamshet</h1>
+      <p class="eyebrow">SPOT LANDING <span id="t-day">#&mdash;</span></p>
+      <h1 id="t-site">&mdash;</h1>
       <p class="t-wind" id="t-wind">&mdash;</p>
       <p class="t-chal" id="t-chal">&mdash;</p>
       <button class="go" id="fly">Fly today's landing</button>
-      <p class="sub" id="t-sub">One landing a day. Same site, same wind for everyone.</p>
+      <p class="sub" id="t-sub">One landing a day. Retries are free and do not reset the day.</p>
     </div>
   </div>
 
@@ -1191,7 +1191,7 @@ function postLine(total, verdict, parts){
   var bits = parts.map(function(p){
     return p.n.charAt(0) + p.n.slice(1).toLowerCase() + ' ' + p.p;
   }).join(' · ');
-  return 'Final Approach #' + run.day + ' \u00B7 ' + run.site + '\n' +
+  return 'Spot Landing #' + run.day + ' \u00B7 ' + run.site + '\n' +
          total + '/1000 \u00B7 ' + verdict + '\n' + sq + '\n' + bits + '\n' +
          'Beat me: https://csg20spam.github.io/games/paraglide.html';
 }
@@ -1318,7 +1318,7 @@ function makeCard(){
 
   g.fillStyle = '#8a7f66';
   g.font = '600 26px Georgia, serif';
-  g.fillText('FINAL APPROACH', x + 48, y + 78);
+  g.fillText('SPOT LANDING', x + 48, y + 78);
 
   var sc = scoreRun(r);
   var total = r.kind === 'crash' ? 0 : sc.total;
@@ -1358,7 +1358,7 @@ function makeCard(){
 
 function shareNow(){
   var c = makeCard();
-  var name = 'final-approach.png';
+  var name = 'spot-landing.png';
   function done(url){
     var a = document.createElement('a');
     a.href = url; a.download = name;
@@ -1372,7 +1372,7 @@ function shareNow(){
       if (file && navigator.canShare && navigator.canShare({ files: [file] })){
         navigator.share({
           files: [file],
-          title: 'Final Approach',
+          title: 'Spot Landing',
           text: 'Landed ' + (G && G.result ? G.result.dist.toFixed(1) : '?') + ' m from the centre. Can you get closer?'
         }).catch(function(){ done(URL.createObjectURL(blob)); });
       } else {
@@ -1438,7 +1438,7 @@ function boot(){
     (run.wind.tail ? 'tailwind' : 'headwind') + ' · ' + Math.abs(run.wind.x).toFixed(1) + ' across';
   document.getElementById('t-chal').textContent = "Today's challenge: " + run.chal.text + ' (+100)';
   var at = attemptsToday();
-  if (at > 0) document.getElementById('t-sub').textContent = 'Attempt ' + (at + 1) + ' today. Same site, same wind for everyone.';
+  document.getElementById('t-sub').textContent = (at > 0 ? 'Attempt ' + (at + 1) + ' today. ' : '') + 'Retries are free and do not reset the day.';
   var shot = qs.get('shot');
   if (shot){
     mode = 'fly';
