@@ -209,7 +209,7 @@ var K = {
   stallSink: 3.6,
   flareGood: 3.7,        // sink at touchdown above this = too steep
   fastGood: 8.6,         // ground speed at touchdown above this = too fast
-  targetR: 9             // metres, radius of the landing circle
+  targetR: 10            // metres, the scoring circle
 };
 
 var G = null;      // current run state
@@ -289,7 +289,7 @@ function newRun(){
 
 function stepSim(s, dt, inp){
   s.bank += (inp.bank - s.bank) * Math.min(1, dt * 3.4);
-  s.brake += (inp.brake - s.brake) * Math.min(1, dt * 11.0);
+  s.brake += (inp.brake - s.brake) * Math.min(1, dt * 3.4);
   if (s.flareAlt == null && s.brake > 0.5) s.flareAlt = s.alt;
 
   if (s.brake > 0.2) s.energy -= dt * K.drain * s.brake;
@@ -639,6 +639,22 @@ function drawTrees(){
 
 function drawTarget(){
   var R = K.targetR, N = 44;
+  // the outer band the score still counts (0 points at 30 m)
+  ctx.save();
+  ctx.beginPath();
+  for (var o = 0; o <= N; o++){
+    var oa = (o / N) * Math.PI * 2;
+    var op = proj(Math.cos(oa) * 30, 0, Math.sin(oa) * 30);
+    if (!op.ok){ ctx.restore(); return; }
+    if (o === 0) ctx.moveTo(op.x, op.y); else ctx.lineTo(op.x, op.y);
+  }
+  ctx.closePath();
+  ctx.setLineDash([6, 8]);
+  ctx.strokeStyle = 'rgba(255,246,230,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
   ctx.save();
   // outer disc
   ctx.beginPath();
@@ -659,7 +675,7 @@ function drawTarget(){
   ctx.beginPath();
   for (var j = 0; j <= N; j++){
     var b = (j / N) * Math.PI * 2;
-    var q = proj(Math.cos(b) * 2.2, 0, Math.sin(b) * 2.2);
+    var q = proj(Math.cos(b) * 2, 0, Math.sin(b) * 2);
     if (!q.ok){ ctx.restore(); return; }
     if (j === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y);
   }
@@ -1197,20 +1213,21 @@ function finish(){
 function scoreRun(r){
   var parts = [];
   var touch = Math.round(300 * clamp((4.2 - r.sink) / 3.4, 0, 1));
-  var spot  = Math.round(250 * Math.pow(clamp(1 - r.dist / 40, 0, 1), 1.35));
+  var spot;
+  if (r.dist <= 2) spot = 300;
+  else if (r.dist <= 10) spot = Math.round(300 - (r.dist - 2) / 8 * 150);
+  else spot = Math.round(150 - (r.dist - 10) / 20 * 150);
+  spot = Math.max(0, spot);
   var flare = 0;
   if (r.flareAlt != null && !r.stalled){
-    flare = Math.round(200 * clamp(1 - Math.abs(r.flareAlt - 3.2) / 3.6, 0, 1));
+    flare = Math.round(250 * clamp(1 - Math.abs(r.flareAlt - 3.2) / 3.6, 0, 1));
   }
-  var ideal = 3.6 + Math.max(0, r.wind) * 0.9;
-  var windP = Math.round(150 * clamp(1 - Math.abs(r.speed - ideal) / 2.2, 0, 1));
-  var chal  = r.challenge ? 100 : 0;
+  var chal  = r.challenge ? 150 : 0;
   parts.push({ n:'TOUCHDOWN', p:touch, m:300 });
-  parts.push({ n:'SPOT',      p:spot,  m:250 });
-  parts.push({ n:'FLARE',     p:flare, m:200 });
-  parts.push({ n:'WIND',      p:windP, m:150 });
-  parts.push({ n:'CHALLENGE', p:chal,  m:100 });
-  return { parts: parts, total: touch + spot + flare + windP + chal };
+  parts.push({ n:'SPOT',      p:spot,  m:300 });
+  parts.push({ n:'FLARE',     p:flare, m:250 });
+  parts.push({ n:'CHALLENGE', p:chal,  m:150 });
+  return { parts: parts, total: touch + spot + flare + chal };
 }
 
 function verdictWord(total){
