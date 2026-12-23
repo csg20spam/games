@@ -226,7 +226,7 @@ var SITES = ['Bir Billing','Kamshet','Panchgani','Vagamon','Nandi Hills','Saputa
 
 var CHALLENGES = [
   { id:'soft',  text:'feet down under 1.0 m/s',  check:function(r){ return r.sink <= 1.0; } },
-  { id:'spot',  text:'inside 3 m of the spot',   check:function(r){ return r.dist <= 3; } },
+  { id:'spot',  text:'inside 6 m of the spot', check:function(r){ return r.dist <= 6; } },
   { id:'late',  text:'no flare above 5 m',       check:function(r){ return r.flareAlt != null && r.flareAlt <= 5; } },
   { id:'level', text:'wings level at touchdown', check:function(r){ return Math.abs(r.bank) <= 0.18; } },
   { id:'quick', text:'down inside 22 seconds',   check:function(r){ return r.t <= 22; } },
@@ -269,7 +269,7 @@ function newRun(){
   var d = dailySetup();
   var w = { speed: d.ws, x: d.cross, z: d.along, tail: d.tail };
   var gTrim = (K.trimSpeed + w.z) / K.trimSink;
-  var alt = (d.dist / gTrim) * 0.98;
+  var alt = (d.dist / gTrim) * 1.10;
 
   run = { day:d.day, site:d.site, chal:d.chal, dist:d.dist, startAlt:alt, wind:w, tgtX:0, tgtZ:0 };
 
