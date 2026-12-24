@@ -168,7 +168,7 @@ const G = {
   state:'menu', t:0, clock:MATCH, kickoff:KICKOFF_PAUSE, slow:1, slowT:0, goalT:0,
   me:0, them:0, streak:0, best:0, total:0,
   cam:{x:0, y:0, shake:0, zoom:1}, fx:[], flash:0, banner:0, bannerT:0, bannerSub:'',
-  auto:false, lastGoalBy:null, shots:0, goalLog:[], saves:0, lastShotD:0
+  auto:false, lastGoalBy:null, shots:0, switchCd:0, goalLog:[], saves:0, lastShotD:0
 };
 const you = [];
 const foe = [];
@@ -1357,7 +1357,6 @@ function update(dt){
   if(G.state==='goal'){
     G.goalT -= dt;
     updateBall(sdt*0.6);
-    drawBallSpin(sdt);
     if(G.goalT <= 0){
       const conceded = ball.y < FL/2;
       resetPositions(conceded ? 0 : 1);
@@ -1381,13 +1380,14 @@ function update(dt){
   // camera follows the play
   const tx = clamp(ball.x*0.85, -HW*0.30, HW*0.30);
   G.cam.x = lerp(G.cam.x, tx, 1 - Math.exp(-dt*4.2));
-  // the camera travels up the pitch and closes in as the ball goes forward
+  // the camera travels with the play: it closes in and keeps the ball at a steady height on screen
   const u = clamp(ball.y/FL, 0, 1);
   const portrait = H > W*1.02;
-  const ty = portrait ? -H*0.25 : -H*0.18;
-  G.cam.y = lerp(G.cam.y, ty, 1 - Math.exp(-dt*2.4));
   const zTarget = (portrait ? 1 + 0.40*u : 1 + 0.26*u) * (G.state==='goal' ? 1.05 : 1);
   G.cam.zoom = lerp(G.cam.zoom, zTarget, 1 - Math.exp(-dt*2.2));
+  // the view also slides up the pitch as the ball goes forward, so the dead half leaves the frame
+  const ty = portrait ? -(0.22 + 0.10*u)*H : -(0.14 + 0.08*u)*H;
+  G.cam.y = lerp(G.cam.y, ty, 1 - Math.exp(-dt*2.6));
 
   if(G.state==='play' || G.state==='kickoff' || G.state==='goal'){
     const t = Math.max(0, Math.ceil(G.clock));
@@ -1520,7 +1520,7 @@ function boot(){
     G.state = 'menu';
   }
   if(/test/.test(h)){
-    window.__gk = {G, ball, input, ctrl:()=>ctrl, you, foe, startMatch, doKick, shoot, update, draw, aimTarget,
+    window.__gk = {G, ball, input, ctrl:()=>ctrl, you, foe, startMatch, doKick, shoot, update, draw, aimTarget, proj,
       score:()=>({me:G.me, them:G.them, clock:G.clock, state:G.state, shots:G.shots}),
       setAuto:(v)=>{G.auto=v;}};
   }
