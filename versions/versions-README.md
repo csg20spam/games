@@ -6,17 +6,20 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 |---|---|---|
 | `spot-landing-2026-12-24-0113.html` | 70,512 | the build sent to Chirag at 01:13 — four parts, marker predicts the stop, flare row tells the truth, landing verdict on the result screen |
 | `spot-landing-2026-12-24-0148.html` | 71,782 | 01:48 — adds the one shared landing record (`pa-record-v1`) |
+| `spot-landing-2026-12-24-0148-wingslevel.html` | 73,156 | the daily as it was live from 01:48 until 22:00 — 0148 plus the wings-level sink, so `soft` tests the flare and not the bank. **Rollback copy for the daily** (md5 `e3365f39`) |
 | `spot-ladder-2026-12-24-0130.html` | 79,758 | the ladder as first published at 01:30 — five rungs, rung circles, streak/bests/badges on their own key |
 | `spot-ladder-2026-12-24-0148.html` | 81,021 | 01:48 — the ladder reading and writing the shared record |
 | `spot-ladder-2026-12-24-0206.html` | 83,082 | the ladder as it stood at 02:06, kept whole; the file carries no build note of its own |
 | `spot-ladder-2026-12-24-0214.html` | 83,480 | the 02:12 build — five rungs R1-R5, R4 crosswind 0.9, reachability check in `?autotest=1`. Its header still points at `versions/spot-ladder-2026-12-24-0212.html`, which was never uploaded; the file it describes is this one |
-| `spot-ladder-2026-12-24-1128.html` | 83,525 | 11:28 — the canonical ladder, byte-identical to it, with the corrected header. This is the rollback copy for the ladder |
+| `spot-ladder-2026-12-24-1128.html` | 83,525 | 11:28 — the ladder with the corrected header, byte-identical to what was canonical from 11:28 to 22:00 |
+| `spot-ladder-2026-12-24-2155.html` | 83,917 | 21:55 — the 11:28 ladder with the distance wording fixed: the card, the rung line and the share card all say the number measures from the centre. Byte-identical to the canonical ladder. **Rollback copy for the ladder** |
+| `spot-landing-2026-12-24-2210.html` | 73,156 | 22:10 — the daily with the same wording fix at the result card. Byte-identical to the canonical daily. Note it is the **same byte count as the file it replaces** (73,156) with a different md5: check the md5, not the size |
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
 
-Live at 24 Dec 2026, 18:55:
+Live at 24 Dec 2026, 22:06:
 
-- `spot-landing.html` — 73,156 bytes — the daily, unchanged since 01:48
-- `spot-ladder.html` — 83,525 bytes — five rungs with R4 crosswind 0.9
+- `spot-landing.html` — 73,156 bytes, md5 `9fd9240f` — the daily with the centre wording fixed (the same size as before, different md5)
+- `spot-ladder.html` — 83,917 bytes, md5 `d7bc3cdc` — five rungs with R4 crosswind 0.9, centre wording fixed
 
 Rolling back: copy the wanted file over the canonical name and publish. Nothing else refers to these files, so they are safe to keep indefinitely.
 
