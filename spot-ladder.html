@@ -1,4 +1,4 @@
-<!-- BUILD 2026-12-24 11:28 IST · ladder · CANONICAL spot-ladder.html · five rungs R1-R5, R4 crosswind 0.9 (hard, not impossible: 9/12 by controller, 10/12 by search), one shared landing record pa-record-v1 with the daily, wings-level soft check, reachability check inside ?autotest=1 · the rollback copy is versions/spot-ladder-2026-12-24-1128.html, byte-identical to this file: copy it over spot-ladder.html and publish to roll back -->
+<!-- BUILD 2026-12-24 21:55 IST · ladder · CANONICAL spot-ladder.html · the 11:28 ladder with one thing fixed: every number that measures from the centre now says so, on the result card, the rung line and the share card, so a landing inside a rung no longer reads as outside it · five rungs R1-R5, R4 crosswind 0.9 (hard, not impossible: 9/12 by controller, 10/12 by search), one shared landing record pa-record-v1 with the daily, wings-level soft check, reachability check inside ?autotest=1 · the rollback copy is versions/spot-ladder-2026-12-24-2155.html, byte-identical to this file: copy it over spot-ladder.html and publish to roll back -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -1510,8 +1510,8 @@ function showResult(r){
   document.getElementById('res-eyebrow').textContent = crash ? 'THAT WAS A CRASH · ZERO' : 'TOUCHDOWN · DAY ' + run.day;
   document.getElementById('res-score').innerHTML = total + '<span>/1000</span>';
   var bd = document.getElementById('res-bigdist');
-  bd.textContent = (r.kind === 'crash' ? 'crashed ' + r.dist.toFixed(1) + ' m from the circle'
-                                       : r.dist.toFixed(1) + ' m from the circle');
+  bd.textContent = (r.kind === 'crash' ? 'crashed ' + r.dist.toFixed(1) + ' m from the centre'
+                                       : r.dist.toFixed(1) + ' m from the centre');
   document.getElementById('res-verdict').textContent = verdict;
   document.getElementById('res-flourish').textContent = flourish;
 
@@ -1559,12 +1559,13 @@ function recordRung(r, total){
     // the same shared record the daily writes
     recLanding('ladder', run.site, total, r.dist, R.spot, run.chal.id, !!r.challenge);
     line = p.cleared[R.id]
-      ? 'R' + (ladderIdx + 1) + ' CLEARED \u00b7 inside ' + R.spot + ' m' +
+      ? 'R' + (ladderIdx + 1) + ' CLEARED \u00b7 inside ' + R.spot + ' m of the centre' +
         (ladderIdx < LADDER.length - 1 ? ' \u00b7 R' + (ladderIdx + 2) + ' is open' : ' \u00b7 that is the whole ladder')
-      : 'R' + (ladderIdx + 1) + ' needs ' + R.spot + ' m \u00b7 you were ' + r.dist.toFixed(1) + ' m';
+      : 'R' + (ladderIdx + 1) + ' needs you within ' + R.spot + ' m of the centre \u00b7 you were ' +
+        r.dist.toFixed(1) + ' m from it';
     if (r.challenge) line += ' \u00b7 badge: ' + run.chal.text;
   } else {
-    line = 'A crash does not clear anything. R' + (ladderIdx + 1) + ' needs ' + R.spot + ' m.';
+    line = 'A crash does not clear anything. R' + (ladderIdx + 1) + ' needs you within ' + R.spot + ' m of the centre.';
   }
   progSave(p);
   document.getElementById('rungline').textContent = line;
@@ -1846,7 +1847,7 @@ function boot(){
     if (qs.get('land')){
       var gL = 0;
       while (mode === 'fly' && gL++ < 60 * 90){
-        input = ladderPilot(G);
+        input = qs.get('miss') ? { bank:0, brake:0.3 } : ladderPilot(G);   // ?miss=1 lands long on purpose, to frame the failure line
         if (stepSim(G, 1 / 60, input)){ G.result = landNow(G); mode = 'land'; }
       }
       if (G.result) showResult(G.result, G.result.dist);

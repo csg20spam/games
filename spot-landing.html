@@ -1405,8 +1405,8 @@ function showResult(r){
   document.getElementById('res-eyebrow').textContent = crash ? 'THAT WAS A CRASH · ZERO' : 'TOUCHDOWN · DAY ' + run.day;
   document.getElementById('res-score').innerHTML = total + '<span>/1000</span>';
   var bd = document.getElementById('res-bigdist');
-  bd.textContent = (r.kind === 'crash' ? 'crashed ' + r.dist.toFixed(1) + ' m from the circle'
-                                       : r.dist.toFixed(1) + ' m from the circle');
+  bd.textContent = (r.kind === 'crash' ? 'crashed ' + r.dist.toFixed(1) + ' m from the centre'
+                                       : r.dist.toFixed(1) + ' m from the centre');
   document.getElementById('res-verdict').textContent = verdict;
   document.getElementById('res-flourish').textContent = flourish;
 
