@@ -135,6 +135,20 @@ echo "== 3d/4 every armed door is on the fare board"
 # Every gate above passed on that build. This one imports both tables and refuses the publish.
 node check-fare-board.mjs "$FOLDER"
 
+echo "== 3e/4 no synthetic save or daily record in the folder"
+# A FRAME MUST NOT SHIP ITS FIXTURE. The shift card is the writer of bandra.daily.v3, so rendering
+# a card from a synthetic fares array writes a synthetic record into whatever browser it ran in -
+# and a fixture that ever reached the published folder would show a player a day he never played.
+# This refuses a build carrying a JSON-shaped save: a quoted save key with a colon after it.
+if grep -RIn --include=*.js --include=*.html --include=*.json --include=*.mjs \
+     -E '"(startedAt|finishedAt|bestShift|bestFare|seen|stamps)"[[:space:]]*:' "$FOLDER" | grep -v '/\*' | grep -q .; then
+  echo "   REFUSED: a JSON-shaped save record is in the folder:"
+  grep -RIn --include=*.js --include=*.html --include=*.json --include=*.mjs \
+     -E '"(startedAt|finishedAt|bestShift|bestFare|seen|stamps)"[[:space:]]*:' "$FOLDER" | head -5
+  exit 1
+fi
+echo "   no save fixture found"
+
 echo "== 4/4 commit"
 if [ "$DRY" = "--dry-run" ]; then
   echo "   dry run: stopping before git add. Everything above passed."
