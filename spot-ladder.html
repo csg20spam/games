@@ -1,4 +1,4 @@
-<!-- BUILD 2026-12-24 23:40 IST · ladder · CANONICAL spot-ladder.html · the 21:55 ladder with one thing fixed: the page now says what it is - the title, the share title and both descriptions name the ladder, not the daily · five rungs R1-R5, R4 crosswind 0.9, centre wording fixed at 21:55, one shared landing record pa-record-v1 with the daily, reachability check inside ?autotest=1 · the rollback copy is versions/spot-ladder-2026-12-24-2155.html: copy it over spot-ladder.html and publish to roll back -->
+<!-- BUILD 2026-12-25 03:45 IST · ladder · CANONICAL spot-ladder.html · the 24 Dec ladder with one thing fixed: the wind you hear is the wing's speed through the air (forward airspeed plus the sideways airspeed of a turn), not ground speed, so a tailwind no longer sounds like a gale and a turn is audible · five rungs R1-R5, R4 crosswind 0.9, centre wording fixed 24 Dec, title says ladder, one shared landing record pa-record-v1 with the daily · the rollback copy is versions/spot-ladder-2026-12-25-0345.html: copy it over spot-ladder.html and publish to roll back -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -474,6 +474,8 @@ function stepSim(s, dt, inp){
   if (s.stall) sink += K.stallSink;
   if (s.alt < 3.5) sink *= 0.88;
 
+  s.air = air;                       // the wing's speed through the air, before the wind moves the ground under it
+  s.airflow = Math.sqrt(air * air + Math.pow(s.bank * K.bankRate, 2));  // plus the sideways airspeed of a turn
   s.speed = Math.max(0.8, air + run.wind.z);
   s.sink = sink;
 
@@ -1351,7 +1353,7 @@ function frame(ts){
   if (mode === 'fly' && G){
     readInput();
     var done = stepSim(G, dt, input);
-    audioWind(G.speed, G.alt);
+    audioWind(G.airflow, G.alt);
     if (!done) callouts();
     if (done) finish();
   }

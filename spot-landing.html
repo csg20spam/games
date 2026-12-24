@@ -370,6 +370,8 @@ function stepSim(s, dt, inp){
   if (s.stall) sink += K.stallSink;
   if (s.alt < 3.5) sink *= 0.88;
 
+  s.air = air;                       // the wing's speed through the air, before the wind moves the ground under it
+  s.airflow = Math.sqrt(air * air + Math.pow(s.bank * K.bankRate, 2));  // plus the sideways airspeed of a turn
   s.speed = Math.max(0.8, air + run.wind.z);
   s.sink = sink;
 
@@ -1247,7 +1249,7 @@ function frame(ts){
   if (mode === 'fly' && G){
     readInput();
     var done = stepSim(G, dt, input);
-    audioWind(G.speed, G.alt);
+    audioWind(G.airflow, G.alt);
     if (!done) callouts();
     if (done) finish();
   }
