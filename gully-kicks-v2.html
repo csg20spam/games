@@ -1381,11 +1381,13 @@ function update(dt){
   // camera follows the play
   const tx = clamp(ball.x*0.85, -HW*0.30, HW*0.30);
   G.cam.x = lerp(G.cam.x, tx, 1 - Math.exp(-dt*4.2));
-  const ty = -(clamp(ball.y/FL,0,1) - 0.45) * H * 0.30;
-  G.cam.y = lerp(G.cam.y, clamp(ty, -H*0.17, H*0.17), 1 - Math.exp(-dt*3.0));
-  const near = 1 - Math.abs(ball.y/FL - 0.5)*2;
-  const zTarget = G.state==='goal' ? 1.13 : 1 + near*0.05;
-  G.cam.zoom = lerp(G.cam.zoom, zTarget, 1 - Math.exp(-dt*2.4));
+  // the camera travels up the pitch and closes in as the ball goes forward
+  const u = clamp(ball.y/FL, 0, 1);
+  const portrait = H > W*1.02;
+  const ty = portrait ? -H*0.25 : -H*0.18;
+  G.cam.y = lerp(G.cam.y, ty, 1 - Math.exp(-dt*2.4));
+  const zTarget = (portrait ? 1 + 0.40*u : 1 + 0.26*u) * (G.state==='goal' ? 1.05 : 1);
+  G.cam.zoom = lerp(G.cam.zoom, zTarget, 1 - Math.exp(-dt*2.2));
 
   if(G.state==='play' || G.state==='kickoff' || G.state==='goal'){
     const t = Math.max(0, Math.ceil(G.clock));
