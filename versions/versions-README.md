@@ -15,11 +15,13 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-ladder-2026-12-24-2155.html` | 83,917 | 21:55 — the 11:28 ladder with the distance wording fixed: the card, the rung line and the share card all say the number measures from the centre. Byte-identical to the canonical ladder. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-24-2210.html` | 73,156 | 22:10 — the daily with the same wording fix at the result card. Byte-identical to the canonical daily. Note it is the **same byte count as the file it replaces** (73,156) with a different md5: check the md5, not the size |
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
+| `spot-ladder-2026-12-25-0345.html` | 83,741 | 25 Dec 03:45 — the ladder after the title fix and before the wind fix: the sound followed ground speed. **Rollback copy for the ladder** |
+| `spot-landing-2026-12-25-0345.html` | 73,156 | 25 Dec 03:45 — the daily before the wind fix, byte-identical to `spot-landing-2026-12-24-2210.html` above. **Rollback copy for the daily** |
 
-Live at 24 Dec 2026, 22:06:
+Live at 25 Dec 2026, 03:45:
 
-- `spot-landing.html` — 73,156 bytes, md5 `9fd9240f` — the daily with the centre wording fixed (the same size as before, different md5)
-- `spot-ladder.html` — 83,917 bytes, md5 `d7bc3cdc` — five rungs with R4 crosswind 0.9, centre wording fixed
+- `spot-landing.html` — 73,386 bytes, md5 `6675a913` — the daily with the centre wording fixed and the wind sound on airspeed
+- `spot-ladder.html` — 84,033 bytes, md5 `c47cb704` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airspeed
 
 Rolling back: copy the wanted file over the canonical name and publish. Nothing else refers to these files, so they are safe to keep indefinitely.
 
@@ -37,3 +39,9 @@ On a crash every parts row on the result screen is zeroed while still printing i
 The hub is hand-maintained: it is the one page in this repo that no script writes, so its rollback copy lives here rather than next to a build folder.
 
 For the ladder change of the same night (title, share title and descriptions name the ladder rather than the daily) the rollback copy is `spot-ladder-2026-12-24-2155.html` above: it was byte-identical to the canonical ladder until this change, so it is the copy to restore.
+
+## The wind you hear (25 Dec)
+
+Both pages handed `audioWind` the ground speed, `air + wind.z`. On today's run that is 11.74 m/s against a wing doing 9.8, and it does not move when the wing turns: 253 rendered frames, straight and banked, every one of them 11.74. So a tailwind sounded like a gale the wing was not in, and a turn was silent.
+
+It now follows the wing's speed through the air: forward airspeed plus the sideways airspeed of a turn. Straight it is 9.8, at full bank 12.16 (`sqrt(9.8^2 + 7.2^2)`), measured in the same 253 frames. Nothing else moved: the touchdown-speed check still uses ground speed, and the physics audit returns the same twelve distances and the same 1.53 m best as the build before it.
