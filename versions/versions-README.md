@@ -26,3 +26,11 @@ Rolling back: copy the wanted file over the canonical name and publish. Nothing 
 ## Known ambiguity for the next build
 
 On a crash every parts row on the result screen is zeroed while still printing its real number, so a good touchdown reads as `1.8 m/s` beside `0/300`. The loss card now describes what happened in words, but the number beside a zero can still read as credit. Fixing it means deciding what a crash actually banks, which is a scoring decision, not a display one. Not changed on 24 Dec: the crash scores zero everywhere.
+
+## The hub
+
+| file | bytes | what it is |
+|---|---|---|
+| `index-2026-12-24-2310.html` | 39,511 | the hub as it stood before the Spot Ladder was linked: eleven games, no ladder card. Copy it over `index.html` at the repo root and publish to roll the hub back |
+
+The hub is hand-maintained: it is the one page in this repo that no script writes, so its rollback copy lives here rather than next to a build folder.
