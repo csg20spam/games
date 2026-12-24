@@ -32,5 +32,8 @@ On a crash every parts row on the result screen is zeroed while still printing i
 | file | bytes | what it is |
 |---|---|---|
 | `index-2026-12-24-2310.html` | 39,511 | the hub as it stood before the Spot Ladder was linked: eleven games, no ladder card. Copy it over `index.html` at the repo root and publish to roll the hub back |
+| `index-2026-12-24-2335.html` | 39,754 | the hub as it stood for the first half hour of the Spot Ladder being listed: twelve games, and the Spot Landing card reading `pa-best-<day>` (a score out of 1000) and printing it as metres. Copy it over `index.html` at the repo root to roll the hub back |
 
 The hub is hand-maintained: it is the one page in this repo that no script writes, so its rollback copy lives here rather than next to a build folder.
+
+For the ladder change of the same night (title, share title and descriptions name the ladder rather than the daily) the rollback copy is `spot-ladder-2026-12-24-2155.html` above: it was byte-identical to the canonical ladder until this change, so it is the copy to restore.
