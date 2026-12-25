@@ -15,6 +15,8 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-ladder-2026-12-24-2155.html` | 83,917 | 21:55 — the 11:28 ladder with the distance wording fixed: the card, the rung line and the share card all say the number measures from the centre. Byte-identical to the canonical ladder. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-24-2210.html` | 73,156 | 22:10 — the daily with the same wording fix at the result card. Byte-identical to the canonical daily. Note it is the **same byte count as the file it replaces** (73,156) with a different md5: check the md5, not the size |
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
+| `spot-ladder-2026-12-25-1335.html` | 87,288 | 25 Dec 13:35 — the ladder after the closest-landing line, before the marker fix. **Rollback copy for the ladder** |
+| `spot-landing-2026-12-25-1335.html` | 76,571 | 25 Dec 13:35 — the daily in the same state. **Rollback copy for the daily** |
 | `spot-ladder-2026-12-25-1305.html` | 86,867 | 25 Dec 13:05 — the ladder after the audit change, before the closest-landing line. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1305.html` | 75,973 | 25 Dec 13:05 — the daily in the same state. **Rollback copy for the daily** |
 | `index-2026-12-25-1305.html` | 40,212 | 25 Dec 13:05 — the hub before it started reading the closest landing. **Rollback copy for the hub** |
@@ -23,10 +25,10 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-ladder-2026-12-25-0345.html` | 83,741 | 25 Dec 03:45 — the ladder after the title fix and before the wind fix: the sound followed ground speed. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-0345.html` | 73,156 | 25 Dec 03:45 — the daily before the wind fix, byte-identical to `spot-landing-2026-12-24-2210.html` above. **Rollback copy for the daily** |
 
-Live at 25 Dec 2026, 13:10:
+Live at 25 Dec 2026, 13:40:
 
-- `spot-landing.html` — 76,571 bytes, md5 `8703c6d5` — the daily with the centre wording fixed, the wind sound on airflow, the two-row challenge audit and the closest-landing line
-- `spot-ladder.html` — 87,288 bytes, md5 `4294a425` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, two-row challenge audit, closest-landing line
+- `spot-landing.html` — 77,709 bytes, md5 `4cbca4a8` — the daily with the centre wording fixed, the wind sound on airflow, the two-row challenge audit and the closest-landing line
+- `spot-ladder.html` — 88,550 bytes, md5 `a0b614fd` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, two-row challenge audit, closest-landing line
 
 Rolling back: copy the wanted file over the canonical name and publish. Nothing else refers to these files, so they are safe to keep indefinitely.
 
@@ -68,3 +70,15 @@ The first attempt at this row held the bank constant for the whole flight, and i
 The result line carried a score to beat (`BEST TODAY 693/1000`) and nothing else, so a player chasing feet in the circle had no distance to chase. The shared record now keeps `closest`: the smallest distance any landing has stopped from the centre, on either page, kept across days. The result line reads `TRY 4 · CLOSEST 1.9 m · BEST TODAY ...` and adds `(this one)` on the landing that set it. A crash never sets it.
 
 The hub's Spot Landing card reads it too, and falls back to the last landing's distance for a record written before this build, so no player sees a blank line or a stale number.
+
+## The marker was lying about the bank (25 Dec)
+
+Chirag: "Still i am not able to reach landing spot even without pressing flare." He was right, and the physics was fine.
+
+Day 359, Nandi Hills, 3.2 m/s tailwind: spawn 203.2 m out and 45.6 m up. Hands off, the glider stops 19.4 m PAST the centre. The reachable band runs from about 164 m to 223 m from spawn, so the centre sits 20 m inside it and 22 of 50 bank/level-off combinations land inside 4 m.
+
+The fault was the marker. `predict()` held the player's current input for the whole remaining flight, so the moment you banked to lose height - the one lever the title screen tells you to use - it read 63.2 m from the centre at 40 m up, at 30, at 20, at 10 and at 3, and never moved. A hard bank held to the ground really does land 39.4 m short, so the marker was telling the truth about a flight nobody intends to fly.
+
+It now predicts the finish a player intends: level the wing, hold the line, flare at 3.2 m. Against the same 50 combinations the marker's number and the actual landing agree to a median of 0.11 m and a worst of 0.34 m when the player steers as assumed, and stay inside 2 m for every combination when they steer half as hard or twice as hard.
+
+Nothing in the physics, the spawn or the target changed. The other half of his sentence - nothing tells you when to let go - is now a single callout: at 10 m, if you are still banked, it says LEVEL OFF instead of 10 METRES, once.
