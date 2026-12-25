@@ -1540,12 +1540,12 @@ function showResult(r){
 
   document.getElementById('res-line').textContent = postLine(total, verdict, parts);
 
-  var bk = 'pa-best-' + run.day;
+  var bk = 'pa-ladder-best-' + run.day;   // the ladder keeps its own daily best: one key, one meaning
   var best = 0;
   try { best = parseInt(localStorage.getItem(bk) || '0', 10) || 0; } catch(e){}
   if (total > best){ best = total; try { localStorage.setItem(bk, String(total)); } catch(e){} }
   document.getElementById('bestline').textContent =
-    'TRY ' + attemptsToday() + ' · BEST TODAY ' + best + '/1000 · THE SITE AND THE CHALLENGE STAY, THE APPROACH CHANGES';
+    'TRY ' + (ladderOn ? ladderAtt : attemptsToday()) + ' · BEST TODAY ' + best + '/1000 · THE SITE AND THE CHALLENGE STAY, THE APPROACH CHANGES';
   if (ladderOn) recordRung(r, total);
   document.body.classList.add('landed');
   elRes.classList.remove('hide');
@@ -2018,9 +2018,13 @@ function runTests(){
   ladderOn = false; applyBands();
   out.push('REACHABILITY (a lever combination exists)\n  ' + reachLines.join('\n  '));
 
+  var attK = 'pa-att-' + dayNumber(), attWas = null;
+  try { attWas = localStorage.getItem(attK); } catch(e){}
   bumpAttempt(); bumpAttempt();
   out.push('ATTEMPT COUNTER | after two starts attemptsToday() = ' + attemptsToday() +
            ' | the result screen would read TRY ' + attemptsToday());
+  try { if (attWas === null) localStorage.removeItem(attK); else localStorage.setItem(attK, attWas); } catch(e){}
+  attMem = parseInt(attWas || '0', 10) || 0; attMemDay = dayNumber();
   var pre = document.createElement('pre');
   pre.id = 'testout';
   pre.style.cssText = 'position:fixed;inset:0;z-index:99;background:#fff;color:#000;font:12px monospace;white-space:pre-wrap;padding:10px;margin:0;overflow:auto';
