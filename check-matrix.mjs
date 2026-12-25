@@ -66,6 +66,19 @@ for (const d of DOORS) {
   if (SPAWN[d.id] == null) fail('door ' + d.id + ' has no SPAWN_TO_DOOR value');
   if (!CARRY[d.id]) fail('door ' + d.id + ' is on the board with no CARRY row, so no fare can leave it');
 }
+// COVERAGE, because a venue missing from a row is a drop that can never be dealt from that door and
+// nothing on screen says so. A venue carried by only one row means the other rows were measured
+// before that venue existed - adding a venue never re-measures a row.
+const cover = {};
+for (const r of rows) for (const v in CARRY[r]) cover[v] = (cover[v] || 0) + 1;
+const thin = Object.keys(cover).filter((v) => cover[v] < rows.length - 1).sort((a, b) => cover[a] - cover[b]);
+if (thin.length) {
+  console.log('note: venues carried by fewer rows than there are doors - ' + thin.map((v) => v + ' in ' + cover[v] + '/' + rows.length).join(', '));
+  const legs = thin.reduce((n, v) => n + (rows.length - cover[v] - (CARRY[v] ? 1 : 0)), 0);
+  console.log('note: about ' + legs + ' door-to-venue legs are unmeasured for those venues');
+} else {
+  console.log('note: every venue is carried by every row');
+}
 const venueOnly = Object.keys(TRANSIT).filter((id) => !CARRY[id]);
 if (venueOnly.length) console.log('note: ' + venueOnly.length + ' venues appear as a destination only: ' + venueOnly.join(', '));
 
