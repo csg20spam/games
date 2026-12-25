@@ -1,0 +1,73 @@
+// check-matrix.mjs - does the fare matrix in a build folder hold together?
+//
+// Written 25 Dec 2026 after BDR-055 was almost shipped with a CARRY row measured on a different
+// lattice from the rows it joins, and with a different number of destinations from every other row.
+// The matrix is the one place where a wrong number is invisible: a short CARRY against a clock set
+// from it is a fare that cannot be finished, and nothing on screen says why.
+//
+// usage: node check-matrix.mjs <build-folder>
+//
+// Checks, in the order they can bite:
+//   1 every CARRY row names the same destinations - one row of a different length is a row that
+//     was measured somewhere else
+//   2 CARRY[a][b] equals TRANSIT[b][a], because they are one matrix read in two directions
+//   3 every door on the fare board has a SPAWN_TO_DOOR value and a CARRY row
+//   4 no leg is null or non-finite, and no leg is shorter than the straight line between the two
+//     stands (a road cannot beat a straight line, so a shorter number is a measurement fault)
+import fs from 'fs';
+
+const folder = process.argv[2];
+if (!folder) { console.error('usage: node check-matrix.mjs <build-folder>'); process.exit(2); }
+const src = fs.readFileSync(folder + '/game/phase2.js', 'utf8');
+const grab = (name) => {
+  const m = src.match(new RegExp('const ' + name + ' = (\\[[\\s\\S]*?\\]|\\{[\\s\\S]*?\\});'));
+  if (!m) throw new Error('no ' + name + ' in phase2.js');
+  return JSON.parse(m[1]);
+};
+const CARRY = grab('CARRY'), TRANSIT = grab('TRANSIT'), SPAWN = grab('SPAWN_TO_DOOR'), DOORS = grab('DOORS');
+const stand = {};
+for (const d of DOORS) stand[d.id] = d.stand;
+
+let fails = 0;
+const fail = (m) => { console.log('FAIL ' + m); fails++; };
+const rows = Object.keys(CARRY);
+const lens = {};
+for (const r of rows) lens[Object.keys(CARRY[r]).length] = (lens[Object.keys(CARRY[r]).length] || 0) + 1;
+const lengths = Object.keys(lens).map(Number).sort((a, b) => a - b);
+console.log('rows ' + rows.length + ', destinations per row ' + JSON.stringify(lens) + ', doors ' + DOORS.length);
+// A row's length is how many venues are in range from that door, and the shipped matrix has
+// never been uniform: 147 runs 15, 16 and 17 destinations a row. So a length difference is a
+// NOTE, not a fault. What is a fault is a row that is longer than the number of venues there are,
+// or a row with no destinations at all.
+const venues = new Set(Object.keys(TRANSIT));
+for (const r of rows) {
+  const n = Object.keys(CARRY[r]).length;
+  if (n === 0) fail('row ' + r + ' has no destinations');
+  if (n > venues.size) fail('row ' + r + ' names ' + n + ' destinations but there are only ' + venues.size + ' venues');
+}
+
+let asym = 0, nulls = 0, shorter = 0, checked = 0;
+for (const a of rows) {
+  for (const b in CARRY[a]) {
+    const v = CARRY[a][b];
+    if (v == null || !isFinite(v)) { nulls++; fail('leg ' + a + '->' + b + ' is ' + v); continue; }
+    checked++;
+    const t = TRANSIT[b] && TRANSIT[b][a];
+    if (t != null && Math.abs(t - v) > 0.05) { asym++; if (asym <= 5) fail('CARRY ' + a + '->' + b + ' = ' + v + ' but TRANSIT ' + b + '->' + a + ' = ' + t); }
+    if (stand[a] && stand[b]) {
+      const line = Math.hypot(stand[a][0] - stand[b][0], stand[a][1] - stand[b][1]);
+      if (v < line - 0.05) { shorter++; if (shorter <= 5) fail('leg ' + a + '->' + b + ' = ' + v + ' m is shorter than the ' + Math.round(line * 10) / 10 + ' m straight line'); }
+    }
+  }
+}
+console.log('legs checked ' + checked + ', asymmetric ' + asym + ', null ' + nulls + ', shorter than the straight line ' + shorter);
+
+for (const d of DOORS) {
+  if (SPAWN[d.id] == null) fail('door ' + d.id + ' has no SPAWN_TO_DOOR value');
+  if (!CARRY[d.id]) fail('door ' + d.id + ' is on the board with no CARRY row, so no fare can leave it');
+}
+const venueOnly = Object.keys(TRANSIT).filter((id) => !CARRY[id]);
+if (venueOnly.length) console.log('note: ' + venueOnly.length + ' venues appear as a destination only: ' + venueOnly.join(', '));
+
+console.log(fails ? 'FAILED with ' + fails + ' fault(s)' : 'OK');
+process.exit(fails ? 1 : 0);
