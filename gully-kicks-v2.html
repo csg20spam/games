@@ -1508,18 +1508,22 @@ function boot(){
   resetPositions(0);
   load();
   paintSound();
-  const h = location.hash || '';
-  if(/auto|play|goal|end/.test(h)){
+  // Debug hooks run only on an explicit opt-in (?debug=1) and only on exact tokens.
+  // A normal boot never takes this path: a fragment like #weekend used to fabricate a win.
+  const dbg = /[?&]debug=1\b/.test(location.search);
+  const h = dbg ? (location.hash || '').replace(/^#/, '') : '';
+  const hTok = (h.split('&')[0] || '').split('=')[0];
+  if(dbg && (hTok === 'auto' || hTok === 'play' || hTok === 'goal' || hTok === 'end')){
     G.auto = true;
     startMatch();
-    if(/goal/.test(h)){ setTimeout(()=>{ ball.y = FL-0.1; ball.x = 1; ball.owner=null; ball.vz=0; ball.z=0; scoreGoal(0); }, 400); }
-    if(/end/.test(h)){ setTimeout(()=>{ G.me = 3; G.them = 2; G.clock = 0; endMatch(); }, 400); }
-    const ff = /ff=(\d+)/.exec(h);
-    if(ff){ for(let i=0;i<(+ff[1])*60;i++) update(1/60); }
+    if(hTok === 'goal'){ setTimeout(()=>{ ball.y = FL-0.1; ball.x = 1; ball.owner=null; ball.vz=0; ball.z=0; scoreGoal(0); }, 400); }
+    if(hTok === 'end'){ setTimeout(()=>{ G.me = 3; G.them = 2; G.clock = 0; endMatch(); }, 400); }
+    const ffN = new URLSearchParams(h.split('&').slice(1).join('&')).get('ff');
+    if(ffN){ for(let i=0;i<(+ffN)*60;i++) update(1/60); }
   } else {
     G.state = 'menu';
   }
-  if(/test/.test(h)){
+  if(dbg && hTok === 'test'){
     window.__gk = {G, ball, input, ctrl:()=>ctrl, you, foe, startMatch, doKick, shoot, update, draw, aimTarget, proj,
       score:()=>({me:G.me, them:G.them, clock:G.clock, state:G.state, shots:G.shots}),
       setAuto:(v)=>{G.auto=v;}};
