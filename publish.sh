@@ -214,5 +214,17 @@ esac
 
 git add "$FOLDER"
 git commit -m "$MSG"
+
+# THREE LANES PUSH TO THIS REPO. A publish that is rejected because someone pushed first costs a
+# window, so catch up before pushing instead of failing at the last line. If the rebase conflicts,
+# stop and report - never force.
+git fetch origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "== 4c/4 origin moved ahead; rebasing the publish onto it"
+  if ! git pull --rebase origin main; then
+    echo "FAIL: the publish could not rebase onto origin/main. Nothing was pushed; resolve by hand." >&2
+    exit 1
+  fi
+fi
 git push origin main
 echo "PUBLISHED $(git rev-parse --short HEAD) at $(date -u +%H:%M:%SZ)"
