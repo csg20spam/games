@@ -1077,22 +1077,29 @@ function drawGlider(){
 /* ---------------- predicted touchdown ---------------- */
 
 function predict(){
-  // ONE model, and it is the pilot the page asks for: level the wing, keep it on the line to the
-  // circle, flare at the height FLARE NOW names. Every number in it comes from that pilot, so the
-  // marker, the callout and the flare term all describe the same flight. It used to hold the
-  // current bank to the ground (63 m off with the bank held against 20 m hands off, on a run
-  // where 2 m was there), and then it drew a second, unasked-for flight for a stall warning,
-  // which meant two different pilots in one number.
-  var s = {
-    alt: G.alt, z: G.z, x: G.x, bank: G.bank, brake: G.brake,
-    energy: G.energy, speed: G.speed, sink: G.sink, stall: false, t: 0
-  };
-  var dt = 0.06;
-  for (var i = 0; i < 900; i++){
-    if (stepSim(s, dt, { bank: clamp(-s.x * 0.16, -1, 1), brake: s.alt < K.flareCue ? 1 : 0 })) break;
-  }
-  var slide = Math.max(0, s.speed - 4.6) * 0.55;   // the same run-out landNow charges you
-  return { x: s.x, z: s.z + slide, sink: s.sink };
+  // ONE model, and it is the pilot the page asks for: level the wing, hold the line to the circle,
+  // flare at the height FLARE NOW names. Two things it will not do. It will not hold the current
+  // bank to the ground - that read as a permanent miss the moment you banked, which is what it
+  // used to do - and it will not spend height chasing a line it can no longer reach. At 24 m up
+  // and 33 m off the line the correcting pilot landed 67.0 m from the centre while the same pilot
+  // flying it straight landed 48.2 m: correcting was the worse of the two answers, so the pilot
+  // takes the better one. Both policies are the same pilot with one lever (bank toward the line,
+  // or not), the marker shows the flight that finishes closest, and the label under the number
+  // says which of the two it is showing.
+  var best = null, bestD = Infinity, bestZ = 0, straight = false;
+  [0, 0.16].forEach(function(gain){
+    var s = {
+      alt: G.alt, z: G.z, x: G.x, bank: G.bank, brake: G.brake,
+      energy: G.energy, speed: G.speed, sink: G.sink, stall: false, t: 0
+    };
+    for (var i = 0; i < 900; i++){
+      if (stepSim(s, 0.06, { bank: clamp(-s.x * gain, -1, 1), brake: s.alt < K.flareCue ? 1 : 0 })) break;
+    }
+    var z = s.z + Math.max(0, s.speed - 4.6) * 0.55;   // the same run-out landNow charges you
+    var d = Math.hypot(s.x, z);
+    if (d < bestD - 0.05){ bestD = d; best = s; bestZ = z; straight = (gain === 0); }
+  });
+  return { x: best.x, z: bestZ, sink: best.sink, straight: straight };
 }
 
 function drawPrediction(){
@@ -1138,7 +1145,8 @@ function drawPrediction(){
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  var sub = 'if you hold the line';     // whose flight the marker is describing
+  // whose flight the marker is describing, and which of the two answers it found better
+  var sub = p.straight ? 'if you fly it straight' : 'if you hold the line';
   ctx.font = '700 13px ui-monospace, monospace';
   var tw = ctx.measureText(label).width;
   ctx.font = '600 10px ui-monospace, monospace';
