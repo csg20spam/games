@@ -213,6 +213,7 @@ case "$FOLDER" in
 <script>location.replace("../$FOLDER/"+location.search+location.hash);</script>
 </head><body><p>Opening the newest Bandra build... <a href="../$FOLDER/">Continue</a></p></body></html>
 ALIAS
+    grep -q "$FOLDER" bandra/index.html || { echo "REFUSED: the alias was written without $FOLDER in it" >&2; exit 1; }
     git add bandra/index.html
     fi
     ;;
@@ -220,6 +221,19 @@ esac
 
 git add "$FOLDER"
 git commit -m "$MSG"
+
+# A STAGED PUSH MUST NOT MOVE THE ALIAS, AND SAYING SO IN THE FLAG IS NOT ENOUGH.
+# The first --staged run moved games/bandra/ onto an unproven build because the skip used `break`
+# inside a case, which does not skip the rest of the case body in this shell. So the check is made
+# against the commit that was actually made, not against the flag's intent: if the alias file is in
+# this commit and does not name the folder being published, the commit is undone before the push.
+if git show --name-only --format= HEAD | grep -qx 'bandra/index.html'; then
+  if ! grep -q "$FOLDER" bandra/index.html; then
+    echo "REFUSED: this commit moves games/bandra/ and the alias does not name $FOLDER" >&2
+    git reset --soft HEAD~1
+    exit 1
+  fi
+fi
 
 # THREE LANES PUSH TO THIS REPO. A publish that is rejected because someone pushed first costs a
 # window, so catch up before pushing instead of failing at the last line. If the rebase conflicts,
