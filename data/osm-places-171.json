@@ -157,7 +157,9 @@
   "nearest_name": "Pomodoro",
   "street": "Padmashree Mohammed Rafi Marg (16th Road)",
   "osm_street": "Dr. BR Ambedkar Road",
-  "street_m": 7.1
+  "street_m": 7.1,
+  "name_now": "Lashkara by Punjab Sweet House",
+  "name_source": "Zomato listing, Dec 2026"
  },
  {
   "name": "Snack Shack",
@@ -765,7 +767,9 @@
   "nearest_name": "Merwans Cake Shop",
   "street": "Gurunanak Marg",
   "osm_street": "Swami Vivekanand Road",
-  "street_m": 13.5
+  "street_m": 13.5,
+  "street_now": "Hill Road",
+  "street_source": "luckyhotels.in + Zomato: \"Since 1938, Hill Road\""
  },
  {
   "name": "Subko Speciality Coffee Roasters and Bakehouse",
@@ -861,7 +865,9 @@
   "nearest_name": "Eat Around the Corner",
   "street": "24th Road",
   "osm_street": "29th Road",
-  "street_m": 15.7
+  "street_m": 15.7,
+  "name_now": "Joseph's Tandoori Kitchen",
+  "name_source": "Zomato listing, Dec 2026"
  },
  {
   "name": "Good Flippin' Burgers",
@@ -1120,7 +1126,7 @@
   "street_m": 10.4
  },
  {
-  "name": "Veronica\u2018s",
+  "name": "Veronica‘s",
   "amenity": "cafe",
   "cuisine": "",
   "lat": 19.0540462,
@@ -2224,7 +2230,7 @@
   "street_m": 23.2
  },
  {
-  "name": "Caf\u00e9 Mommy Joon",
+  "name": "Café Mommy Joon",
   "amenity": "restaurant",
   "cuisine": "persian",
   "lat": 19.0642542,

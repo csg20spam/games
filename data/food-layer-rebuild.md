@@ -1,4 +1,4 @@
-# The food layer rebuilt from OSM: the list, the proposed 46, and the honest count
+# The food layer rebuilt from OSM: the list, the proposed places, and the honest count
 
 ## 1. Where the list comes from now
 
@@ -16,7 +16,8 @@ The bbox is the payload's +/-1000 m bounds inverted through the build's own tran
 **171 named eat-and-drink places inside the square** (amenity restaurant, cafe, fast_food,
 ice_cream, bakery, food_court). 16 of them are the armed doors under OSM's spelling, and 12 are
 global chains, which leaves **143 candidates**. The full 171 with coordinates and street
-assignments is `osm-places-171.json`; the 46 below is `proposed-46.json`.
+assignments is `osm-places-171.json`; the list below is `proposed-46.json`, which now holds 43
+places and three removed ones with their reasons.
 
 ## 2. What grounding already broke, before a single dish was written
 
@@ -31,29 +32,79 @@ assignments is `osm-places-171.json`; the 46 below is `proposed-46.json`.
 That is the point of doing this in this order: two of the three findings are about the list, not
 about a dish, and the CSV would have hidden both.
 
-## 3. What is grounded, and why the rest is not
+## 3. Grounding: the count, and one line for every place
 
-Zomato and Swiggy render their menus in JavaScript. `web_fetch` returns the header, the ratings
-and the address and **no dish list at all** — Kobe Sizzlers came back as 370 characters of shell
-and Jaihind Lunch Home as 344. So a menu on those platforms cannot be quoted from here, and
-grounding has to come from the place's own site or its own posts. Most own sites are brand-story
-pages or image galleries with no dish text at all (Suzette, Candies, China Gate), which is why
-the yield is low rather than fast.
+**Examined 33, grounded 5, empty 28, not yet examined 13.**
 
-**Grounded: 4 of 46.**
+Three entries have since been removed from the list: Haji Ali Juice Centre (closed), Dakshin (no
+Bandra address I can stand behind), Ranjeet bhelwala (a cart, no door). The list is 43. The file
+keeps the name `proposed-46.json` because the studio's instruction refers to it by that name; it
+holds 43.
 
-| place | dish | source |
+The bar: the place's own site or its own words. A listicle is not a source and neither is an aggregator quoting another aggregator.
+Zomato and Swiggy render menus in JavaScript and return a shell to `web_fetch`, so they cannot
+answer at all.
+
+### Grounded (5)
+
+| place | dish | source, in the place's own words |
 |---|---|---|
-| Jaihind Lunch Home | prawns ghee roast with appam | jaihindlunchhome.com/hill-road/ — the shop's own "Must try" list: "Chicken/Prawns Ghee Roast with Appam, Stuff Bombill, Agri Prawns, Lapeta Kebab…" |
-| Khane Khas | Balti Murgh | khanekhas.com/khane-khas-food-gallery/ — own food gallery, "Balti Murgh — SALAN" |
-| Jai Jawan | Punjabi fish and prawns fry | jaijawanfoods.com/ — own site, "Punjabi Fish And Prawns Fry" |
-| Papa Pancho Da Dhaba | Pindi chicken | papapancho.com/info.html — own site, "main courses like Pindi Chicken, Mutton Rasedar, Baingan Bharta, Rajma Chawal" |
+| Jaihind Lunch Home | prawns ghee roast with appam | jaihindlunchhome.com/hill-road/ — "Must try: Chicken/Prawns Ghee Roast with Appam, Stuff Bombill, Agri Prawns…" |
+| Khane Khas | Balti Murgh | khanekhas.com/khane-khas-food-gallery/ — "Balti Murgh — SALAN" |
+| Jai Jawan | Punjabi fish and prawns fry | jaijawanfoods.com/ — "Punjabi Fish And Prawns Fry" |
+| Papa Pancho Da Dhaba | Pindi chicken | papapancho.com/info.html — "main courses like Pindi Chicken, Mutton Rasedar, Baingan Bharta…" |
+| Lucky | biryani | luckyhotels.in/ — "the deliciously flavored saffron colored rice cooked with meats: The Biryani" |
 
-**Empty: 42.** Not because they have no dish; because no source I can quote names one yet. Each
-stays empty until it does, and the file records what was looked at so the next pass starts where
-this one stopped.
+### Empty, and why (28)
 
-## 4. The proposed 46
+| place | what I looked at, and why it is empty |
+|---|---|
+| A1 Bakery | no own site; only Zomato and a directory |
+| Kobe Sizzlers | no Bandra site — kobesizzlers.co.uk and .ca are the UK and Canada franchises |
+| Seefah | no own site; Eater and magicpin only |
+| Snack Shack | no own site; Zomato and Swiggy only |
+| Jhelum | no own site; Zomato and a travel directory only |
+| Punjab Sweet House | listings only; also now trading as "Lashkara by Punjab Sweet House" — needs the fascia |
+| Woodside Inn | no own site; Zomato only |
+| Bombay Salad Co. | own site is JavaScript-only, 194 characters of shell, no menu text |
+| Dakshin | no own site; listicles only |
+| Miya Kebabs | own site (miyakebabs.in) is a brand story; says "signature kebabs", names no dish |
+| Haji Ali Juice Centre | hajialijuicecentre.in is now a casino spam page, not the shop — the domain is lost |
+| China Gate | own page carries food photographs with no dish names in text |
+| Aromas Cafe & Bistro | own site is a chain brand story; no dish named |
+| Mini Punjab | minipunjab.com is a catering business, not this restaurant |
+| Salim's Shahi Sigdi | no own site; Zomato only |
+| Suzette | own site is brand story; mentions croissants only as a photograph caption |
+| La Loca Maria | own site is JavaScript-only, 213 characters |
+| Joseph's Tandoori Chicken | no own site; Zomato lists it as "Joseph's Tandoori Kitchen" |
+| The Coconut Boy | brand page on its group site; no dish named |
+| Sigdi | magicpin only |
+| Kepchaki Momo | Zomato and Swiggy only |
+| Rajasthan Restaurant | Justdial only |
+| Sheetal Bukhara | own site is 456 characters of shell, no dish text |
+| Candies | own site is an image gallery, no dish text |
+| Izumi | Zomato only |
+| House of Koobideh | Zomato only |
+| Arbab | own site (arbabindia.in) names no dish |
+| Bastian Amma Kai | own brand page names no dish |
+
+### Not yet examined (13)
+
+Joshh - Indian Street Eats, Ratnagiri Coastal Bar, Balaji Restaurant, Jimme's Kitchen, Perfect
+Juice Centre & Snacks, Subko Speciality Coffee Roasters and Bakehouse, Shawarma House, 5 Spice,
+Ranjeet bhelwala, Habibis, Swagat Tea Junction, Sanjay Vada Pav, Tibb's Frankie.
+
+### Findings that are not dishes
+
+- **Pali Bhavan has left Bandra** — relocated after 12 years to the Eros building, Churchgate
+  (Indian Express, Oct 2026). Removed from the list.
+- **hajialijuicecentre.in is a casino page.** Whatever it was, it is not the juice centre now.
+- **Lucky is "Since 1938" on Hill Road** per its own site and Zomato, while my street assignment
+  from OSM put it on SV Road. The street needs fixing before the card does.
+- **Punjab Sweet House** lists as "Lashkara by Punjab Sweet House"; **Joseph's Tandoori Chicken**
+  as "Joseph's Tandoori Kitchen". Both need the fascia before either name ships.
+
+## 4. The proposed list
 
 Chosen by what a person walking these streets would eat at — street counters, bakeries, lunch
 homes and neighbourhood sit-downs — spread over 20 streets, weighted to the streets that have no
@@ -71,9 +122,9 @@ armed door on them.
 | 8 | Punjab Sweet House | Dr. BR Ambedkar Road | fast_food | sweet shop and chole bhature counter, the everyday vegetarian stop on that stretch |
 | 9 | Woodside Inn | Dr. BR Ambedkar Road | restaurant | the gastropub at Pali Naka, the sit-down end of that street |
 | 10 | Bombay Salad Co. | 16th Road | restaurant | the salad counter on 16th Road, the light option on a street of six armed doors |
-| 11 | Dakshin | 16th Road | restaurant | South Indian on 16th Road, the breakfast and thali end of the street |
+| 11 | ~~Dakshin~~ REMOVED | 16th Road | restaurant | no Dakshin exists in Bandra that I can find; the only one in Mumbai is ITC Grand Central's in Parel. The OSM node is either gone or trading under another name. |
 | 12 | Miya Kebabs | 16th Road | restaurant | the kebab counter on 16th Road, street food rather than a table |
-| 13 | Haji Ali Juice Centre | 16th Road | ice_cream | the juice and falooda counter, a Bandra name with a branch on 16th Road |
+| 13 | ~~Haji Ali Juice Centre~~ REMOVED | 16th Road | ice_cream | the Bandra branch is marked Permanently Closed on Zomato. The famous juice centre is at Haji Ali, not here. |
 | 14 | China Gate | Waterfield Road | restaurant | the Chinese restaurant on Waterfield, the sit-down on a street with two armed doors |
 | 15 | Jai Jawan | Waterfield Road | restaurant | the Punjabi street-food counter, one of the reasons people walk Waterfield |
 | 16 | Aromas Cafe & Bistro | Waterfield Road | restaurant | the all-day cafe on Waterfield, the coffee end of that street |
@@ -99,7 +150,7 @@ armed door on them.
 | 36 | Sheetal Bukhara | PD Hinduja Road (Khar Pali Road) | restaurant | the Bukhara-style tandoor room on Khar Pali Road, the north end of the walk |
 | 37 | 5 Spice | PD Hinduja Road (Khar Pali Road) | restaurant | Chinese on Khar Pali Road, the other sit-down on that stretch |
 | 38 | Candies | St. Andrews Road Extension | cafe | the Bandra cafe everybody has sat in, sandwiches and cold coffee |
-| 39 | Ranjeet bhelwala | St. Andrews Road Extension | fast_food | the bhel cart on the same stretch, street food at its most literal |
+| 39 | ~~Ranjeet bhelwala~~ REMOVED | St. Andrews Road Extension | fast_food | a street food cart by its own OSM description: no door, no fixed point, no name to verify. |
 | 40 | House of Koobideh | 30th Road | restaurant | the koobideh kebab house on 30th Road, the grill room of that street |
 | 41 | Habibis | 30th Road | restaurant | Mughlai on 30th Road, the counter beside it |
 | 42 | Izumi | 24th Road | restaurant | Japanese on 24th Road, the only one on a street that already has two armed doors |
@@ -117,3 +168,39 @@ armed door on them.
 
 The list of what to check is in `proposed-46.json` with each place's OSM id, so the work is
 resumable and the coverage is countable at any point.
+
+## 3b. Domain sweep over all 171
+
+The 171 rows carry no website tag. The ODbL pull gave name, coordinates, cuisine and street; the
+domain for each place had to be found, one search per place, and only 73 of 171 have one that
+belongs to the business itself.
+
+| bucket | count | what it is |
+|---|---|---|
+| no own domain | 98 | the top five results are Zomato, Swiggy, Justdial, Tripadvisor or a blog. No domain exists to rot. |
+| clean | 69 | own domain answers, still the same business. |
+| alive, unreadable | 3 | HTTP 200, JavaScript shell, no text to judge: bombaysaladco.com, shreesagarbandra.com, lalocamaria.in. |
+| dead | 1 | vietnommumbai.com — SSL handshake fails, no page. |
+| repurposed | 1 | hajialijuicecentre.in — now a casino page, nothing to do with the juice centre. Found by hand; a search for "Haji Ali Juice Centre" no longer returns it at all. |
+| renamed | 2 | listing-level only, see below. |
+
+Renamed, both names as they appear now:
+
+- Punjab Sweet House → **Lashkara by Punjab Sweet House**. Own site punjabsweethouse.net still says
+  the old name; the new name is on the Zomato listing.
+- Joseph's Tandoori Chicken → **Joseph's Tandoori Kitchen**. No own site; the new name is on the
+  Zomato listing.
+
+Neither rename is confirmed by the place's own words, so both are recorded with their source
+rather than overwritten.
+
+Two more findings from the sweep:
+
+- **Greenr Cafe**: own site's contact block lists Vasant Vihar, Delhi only. No Bandra address
+  anywhere on it. Either the Bandra outlet has closed or the site never carried it.
+- **Hotel Sahil**: thesahilhotel.com is a four-star hotel in Mumbai Central, not the Bandra lodge.
+  The domain does not belong to this place.
+
+Also: **Lucky** is "Since 1938, Hill Road" by its own site. The OSM node sits on the SV Road /
+Hill Road corner (13.3 m from the SV Road centreline, 19.4 m from Hill Road), so the street
+follows the shop's address, not the nearest centreline.
