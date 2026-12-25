@@ -44,8 +44,9 @@ h1 em{font-style:normal;display:block;color:var(--ink)}
 .under{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--muted);margin:14px 0 0;text-transform:lowercase}
 .bottom{position:fixed;left:0;right:0;bottom:0;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center}
 .lock{display:inline-block}
-.lock .brand{font-family:var(--sans);font-weight:600;font-size:17px;letter-spacing:-.01em;margin:0}
-.lock .person{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.2em;color:#c2c9d6;margin:8px 0 0;text-transform:uppercase}
+.lock .brandlink{display:inline-block;font-family:var(--sans);font-weight:600;font-size:19px;letter-spacing:-.01em;color:#7de3c0;text-decoration:none;border-bottom:1px solid rgba(125,227,192,.5);padding-bottom:2px;text-shadow:0 0 12px rgba(125,227,192,.35);transition:color .15s,border-color .15s,text-shadow .15s}
+.lock .brandlink:active{color:#c2fbec;border-bottom-color:#c2fbec;text-shadow:0 0 16px rgba(125,227,192,.6)}
+.lock .person{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.2em;color:#c2c9d6;margin:10px 0 0;text-transform:uppercase}
 .link{display:inline-block;margin:12px 0 0;font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.02em;color:#7de3c0;text-decoration:none;border-bottom:1px solid rgba(125,227,192,.5);padding-bottom:3px;text-shadow:0 0 12px rgba(125,227,192,.35);transition:color .15s,border-color .15s,text-shadow .15s}
 .link:active{color:#c2fbec;border-bottom-color:#c2fbec;text-shadow:0 0 16px rgba(125,227,192,.6)}
 .controls{display:flex;gap:14px;justify-content:center;margin:18px 0 0}
@@ -71,11 +72,9 @@ color:var(--dim);opacity:0;transition:opacity .4s;pointer-events:none;text-trans
 </header>
 <div class="bottom">
   <div class="lock">
-    <p class="brand">StackClub</p>
+    <a class="brandlink" href="https://csg20spam.github.io/stackclub/" target="_blank" rel="noopener">StackClub</a>
     <p class="person">Chirag Gandhi</p>
   </div>
-  <br>
-  <a class="link" href="https://csg20spam.github.io/stackclub/" target="_blank" rel="noopener">Visit StackClub</a>
   <div class="controls" role="group" aria-label="Christmas tree controls">
     <button class="btn" id="bSpin" aria-pressed="true" aria-label="Turn the tree">
       <svg viewBox="0 0 24 24"><g id="icPause"><path d="M9 5v14M15 5v14"/></g><g id="icPlay" style="display:none"><path d="M8 5l11 7-11 7z"/></g></svg>
