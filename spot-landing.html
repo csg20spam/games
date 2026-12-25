@@ -289,7 +289,7 @@ function dailySetup(attempt){
            cross:cross2, along:along, off:off, attempt:(attempt || 1) };
 }
 
-var flags = { c50:false, c25:false, c10:false, flare:false, fast:0 };
+var flags = { c50:false, c25:false, c10:false, flare:false, fast:0, level:false };
 
 function newRun(over){
   var att = 1;
@@ -316,7 +316,7 @@ function newRun(over){
   };
   G.bank = -Math.sign(G.x) * 0.25;
   mode = 'fly';
-  flags = { c50:false, c25:false, c10:false, flare:false, fast:0 };
+  flags = { c50:false, c25:false, c10:false, flare:false, fast:0, level:false };
   updateHud(true);
 }
 
@@ -1063,15 +1063,30 @@ function drawGlider(){
 /* ---------------- predicted touchdown ---------------- */
 
 function predict(){
+  // The marker answers the question a player is actually asking: if I do the right thing from
+  // here, where do I stop? So it levels the wing and flares at the height the game itself calls
+  // the one. It used to hold the current bank all the way to the ground, which meant the moment
+  // you banked to lose height it read as a permanent miss: 63 m from the centre with the bank
+  // held, against 20 m with your hands off, on a run where 2 m was there for the taking.
   var s = {
     alt: G.alt, z: G.z, x: G.x, bank: G.bank, brake: G.brake,
     energy: G.energy, speed: G.speed, sink: G.sink, stall: false, t: 0
   };
   var dt = 0.06, stalled = false;
   for (var i = 0; i < 900; i++){
-    var done = stepSim(s, dt, { bank: input.bank, brake: input.brake });
+    if (stepSim(s, dt, { bank: clamp(-s.x * 0.16, -1, 1), brake: s.alt < 3.2 ? 1 : 0 })) break;
     if (s.stall) stalled = true;
-    if (done) break;
+  }
+  // while the brakes are actually held, one cheap second check still warns about a stall
+  if (input.brake > 0.5){
+    var h = {
+      alt: G.alt, z: G.z, x: G.x, bank: G.bank, brake: G.brake,
+      energy: G.energy, speed: G.speed, sink: G.sink, stall: false, t: 0
+    };
+    for (var j = 0; j < 900; j++){
+      if (stepSim(h, dt, { bank: input.bank, brake: 1 })) break;
+      if (h.stall){ stalled = true; break; }
+    }
   }
   var slide = Math.max(0, s.speed - 4.6) * 0.55;   // the same run-out landNow charges you
   return { x: s.x, z: s.z + slide, stalled: stalled, sink: s.sink };
@@ -1286,7 +1301,12 @@ function callouts(){
   var now = performance.now();
   if (!flags.c50 && G.alt < 50){ flags.c50 = true; callout('50 METRES'); }
   else if (!flags.c25 && G.alt < 25){ flags.c25 = true; callout('25 METRES'); }
-  else if (!flags.c10 && G.alt < 10){ flags.c10 = true; callout('10 METRES'); }
+  else if (!flags.c10 && G.alt < 10){
+    flags.c10 = true;
+    // still banked at 10 m? levelling has stopped being optional, and nothing else says so
+    if (Math.abs(G.bank) > 0.35 && !flags.level){ flags.level = true; callout('LEVEL OFF', 1100); }
+    else callout('10 METRES');
+  }
   var elFl = document.getElementById('flare');
   if (elFl){
     var inWindow = G.alt < 4.6 && G.alt > 0.6 && G.brake < 0.3;
