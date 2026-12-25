@@ -76,7 +76,7 @@ export const CAR_CRUISE_MPS = 12.253;    /* the auto's measured speed on the ser
    the 38 s clock when they died - one had 18.7 s left where 14.2 s would have finished it. So
    the clock stands at 38 s and the pace that prices it is ~4 m/s: the clock is not the binding
    constraint, the collisions are. */
-export const CLOCK_FLAT_S = 15;   /* 14 covered a 2.0 s park-and-hold; the walk costs 2.7 s on foot */
+export const CLOCK_FLAT_S = 6.5;   /* the park-and-hold (2.0 s) and the walk to the counter (2.7 s), measured - not a cushion */
 /* THE DIVISOR IS 8.1 AND IT IS NOT THE CRUISE, ON PURPOSE. The reference's /12 is not a pace,
    it is ITS vehicles' cruise relative to ITS players, and its clock CHARGES THE WALK - 7.8 of
    its Metro fare's 24 s is walking to the parcel, and its Grand fare is 40 s against 39.5 to
@@ -90,14 +90,9 @@ export const CLOCK_FLAT_S = 15;   /* 14 covered a 2.0 s park-and-hold; the walk 
    table - THE DIVISOR GOES BACK TOWARD THE CRUISE, because then we are charging the walk the
    reference charges and the two clocks become the same question again. Whoever builds the walk
    should not have to rediscover this. */
-export const CLOCK_PACE_MPS = 6.5;
+export const CLOCK_PACE_MPS = 4.07;
 export const PATIENCE_PER_METRE = 1 / CLOCK_PACE_MPS;
 export const PATIENCE_OVERHEAD_S = CLOCK_FLAT_S;
-/* THE LONG-LEG ALLOWANCE. One number, one threshold, both named so a report can quote them. */
-export const LONG_LEG_M = 200;
-export const LONG_LEG_ALLOWANCE_S = 20;
-/* (1/4.07 - 1/6.5), the seconds per metre the clock underpays above the threshold. */
-export const LONG_LEG_PER_M_S = 0.0919;
 
 /* THE CLOCK IS THE SCORE, AND THIS IS THE RATE. The reference pays reward + round(secondsLeft *
    bonusPerSec) with its rate at 1.3x the fare's own value per second of its clock (median over
@@ -159,29 +154,21 @@ export function patienceFor(id, carryM = 0, box = false) {
      inside the multiply both paths give max(base*2, floor*2): 220 and 220. It also removes the
      rounding disagreement - doubling a rounded number and rounding a doubled one differ by 1 s on
      24 door/carry combinations - because there is now one rounding and it is last. */
-  /* ONE LEG OF FIVE WAS SHORT, AND ONLY ONE. At the pace this build measured on a real
-     playthrough (4.07 m/s with a bad driver, see the note above CLOCK_PACE_MPS) the 258.2 m
-     fare needs 63.4 s and its clock was 55 s - eight seconds short - while the other four
-     fares in the set carry 10 to 20 s of room. That is one unwinnable fare in a daily, which
-     reads as a broken game rather than a hard one.
-     SO THE ALLOWANCE IS PAID ON LONG LEGS AND NOWHERE ELSE. A carry over 200 m gets 20 s
-     added; nothing else moves. CLOCK_PACE_MPS IS NOT TOUCHED - it prices every fare, and
-     loosening it would hand four good fares seconds they do not need to fix one that does.
-     THE DEFICIT IS LINEAR, SO A FLAT STEP IS THE WRONG SHAPE. At the priced 6.5 m/s against
-     the measured 4.07, every metre costs 1/4.07 - 1/6.5 = 0.0919 s more than the clock pays.
-     A flat +20 over 200 m over-covered a 200 m fare (deficit 18.4 s), under-covered the 258 m
-     one by 3.7 s (deficit 23.7), and gave a 199 m fare nothing at all against a real 18.3 s.
-     So the allowance is proportional above the threshold and zero below it:
-     LONG_LEG_ALLOWANCE_S + (carry - LONG_LEG_M) * LONG_LEG_PER_M_S.
-     It is added AFTER the box multiply, so it is the same seconds on both paths rather than a
-     number that doubles for a boxed fare.
-     The carry here is the road the clock is priced on, not the matrix's straight-line carry,
-     so a leg just under 200 m whose road is longer does get the allowance. That is the safe
-     direction: the allowance is only worth having if it is spent on road. */
-  const longLeg = carryM > LONG_LEG_M
-    ? LONG_LEG_ALLOWANCE_S + (carryM - LONG_LEG_M) * LONG_LEG_PER_M_S
-    : 0;
-  return Math.round(base * (box ? 2 : 1) + longLeg);
+  /* ONE LAW, PRICED AT THE PACE THE DRIVER ACTUALLY ACHIEVES.
+     The clock used to be 15 + carry/6.5: priced at 6.5 m/s when the measured pace on a real
+     playthrough is 4.07, so every fare was quietly short and the shortfall grew with distance -
+     3.5 s at 120 m, 23.7 s at 258 m, 34.7 s at 378 m. Two patches went on top of that (a flat
+     +20 over 200 m, then a proportional one) and both left a cliff at the threshold: a margin of
+     15 - 0.0919*carry reaches zero at 163 m and is MINUS 3.1 s at exactly 200 m against PLUS
+     16.6 s at 201 m, with ten dealable legs in the 163-200 band that no rule covered. Two rules
+     where one would do, which is the shape of every fault this build has produced.
+     SO: clock = CLOCK_FLAT_S + carry/CLOCK_PACE_MPS, with the pace AT the measured 4.07 and the
+     flat at 6.5 - the flat covers the park-and-hold and the walk to the counter (2.7 s on foot
+     plus a 2.0 s hold, measured) and nothing else, because the clock is frozen in toShop and
+     ordering and the player pays for the drive alone. The cushion is then a constant ~6.5 s at
+     every distance instead of a cliff: 55 s at 199 m and 56 s at 201 m.
+     A boxed fare still doubles the base, because a box is a second trip. */
+  return Math.round(base * (box ? 2 : 1));
 }
 
 /* IS THE LINE CLEAR - ONE SAMPLER, BOTH LEGS.
