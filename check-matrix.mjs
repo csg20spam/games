@@ -25,8 +25,12 @@ const grab = (name) => {
   return JSON.parse(m[1]);
 };
 const CARRY = grab('CARRY'), TRANSIT = grab('TRANSIT'), SPAWN = grab('SPAWN_TO_DOOR'), DOORS = grab('DOORS');
+const VENUES = grab('VENUES');
 const stand = {};
 for (const d of DOORS) stand[d.id] = d.stand;
+// A VENUE THAT IS NOT A DOOR HAS NO DOORS ROW, and the straight-line test used to skip it, so the
+// 44 legs touching BDR-113 and BDR-125 were skipped by the only geometric check in this file.
+for (const v of VENUES) if (v && v.id && v.stand && !stand[v.id]) stand[v.id] = v.stand;
 
 let fails = 0;
 const fail = (m) => { console.log('FAIL ' + m); fails++; };
@@ -81,6 +85,37 @@ if (thin.length) {
 }
 const venueOnly = Object.keys(TRANSIT).filter((id) => !CARRY[id]);
 if (venueOnly.length) console.log('note: ' + venueOnly.length + ' venues appear as a destination only: ' + venueOnly.join(', '));
+
+// THE STANDS, AGAINST THE LAYER THE DOORS ARE BUILT FROM. A stand half a metre off produces a
+// matrix that is internally perfect, uniform, symmetric and wrong.
+try {
+  const dl = fs.readFileSync(folder + '/collect/doors-linking.js', 'utf8');
+  let mismatched = 0;
+  for (const v of VENUES) {
+    if (!v || !v.id || !v.stand) continue;
+    const m = dl.match(new RegExp("\\{ id: '" + v.id + "'[^\\n]*"));
+    if (!m) continue;
+    const sm = m[0].match(/stand: (\[[^\]]*\])/);
+    if (!sm) continue;
+    const ds = JSON.parse(sm[1]);
+    const d = Math.hypot(ds[0] - v.stand[0], ds[1] - v.stand[1]);
+    if (d > 0.05) { mismatched++; fail('venue ' + v.id + ' stand in phase2 is ' + d.toFixed(2) + ' m from the doors layer'); }
+  }
+  console.log('stands checked against collect/doors-linking.js, mismatched ' + mismatched);
+} catch (e) { console.log('note: could not read collect/doors-linking.js (' + e.message + ')'); }
+
+// THE ASYMMETRY THAT MATTERS IS THE MATRIX AGAINST ITSELF, not against its own transpose.
+let asym2 = 0, over10 = 0, over20 = 0, worst2 = 0, worstPair = '';
+for (const a of rows) for (const b in CARRY[a]) {
+  const back = CARRY[b] && CARRY[b][a];
+  if (back == null) continue;
+  const d = Math.abs(CARRY[a][b] - back);
+  asym2++;
+  if (d > 10) over10++;
+  if (d > 20) over20++;
+  if (d > worst2) { worst2 = d; worstPair = a + '<->' + b; }
+}
+console.log('note: ' + asym2 + ' pairs measured both ways, over 10 m ' + over10 + ', over 20 m ' + over20 + ', worst ' + worst2.toFixed(1) + ' m (' + worstPair + ')');
 
 console.log(fails ? 'FAILED with ' + fails + ' fault(s)' : 'OK');
 process.exit(fails ? 1 : 0);
