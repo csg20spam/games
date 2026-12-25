@@ -202,8 +202,7 @@ case "$FOLDER" in
   bandra-next*)
     if [ "$DRY" = "--staged" ]; then
       echo "== 4b/4 staged push: the bandra alias is NOT moved, so nothing points at this build"
-      break
-    fi
+    else
     echo "== 4b/4 bandra alias -> $FOLDER"
     mkdir -p bandra
     cat > bandra/index.html <<ALIAS
@@ -215,6 +214,7 @@ case "$FOLDER" in
 </head><body><p>Opening the newest Bandra build... <a href="../$FOLDER/">Continue</a></p></body></html>
 ALIAS
     git add bandra/index.html
+    fi
     ;;
 esac
 
