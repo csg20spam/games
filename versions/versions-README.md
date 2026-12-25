@@ -17,8 +17,10 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
 | `spot-ladder-2026-12-25-1335.html` | 87,288 | 25 Dec 13:35 — the ladder after the closest-landing line, before the marker fix. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1335.html` | 76,571 | 25 Dec 13:35 — the daily in the same state. **Rollback copy for the daily** |
-| `spot-ladder-2026-12-25-1345.html` | 88,550 | 25 Dec 13:45 — the ladder with the first marker fix, exactly as it was live: LEVEL OFF latched to one frame, and a marker that drew two models. The build the second review examined. **Rollback copy for the ladder** |
-| `spot-landing-2026-12-25-1345.html` | 77,709 | 25 Dec 13:45 — the daily in the same state. **Rollback copy for the daily** |
+| `spot-ladder-2026-12-25-1345.html` | 88,550 | 25 Dec 13:45 — the ladder with the first marker fix, exactly as it was live: LEVEL OFF latched to one frame, and a marker that drew two models. The build the second review examined. |
+| `spot-landing-2026-12-25-1345.html` | 77,709 | 25 Dec 13:45 — the daily in the same state. |
+| `spot-ladder-2026-12-25-1740.html` | 90,698 | 25 Dec 17:40 — the ladder with the seven review fixes, exactly as it was live (md5 `6cce0ef6`). **Rollback copy for the ladder** |
+| `spot-landing-2026-12-25-1740.html` | 80,542 | 25 Dec 17:40 — the daily in the same state (md5 `27af9213`). **Rollback copy for the daily** |
 | `spot-ladder-2026-12-25-1305.html` | 86,867 | 25 Dec 13:05 — the ladder after the audit change, before the closest-landing line. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1305.html` | 75,973 | 25 Dec 13:05 — the daily in the same state. **Rollback copy for the daily** |
 | `index-2026-12-25-1305.html` | 40,212 | 25 Dec 13:05 — the hub before it started reading the closest landing. **Rollback copy for the hub** |
@@ -100,3 +102,13 @@ A second review found seven faults in the marker fix. All seven are fixed in thi
 Measured, the same 50 combinations, marker against the landing it actually produced: the pilot the page asks for median 0.10 m, worst 0.26 m, 50 of 50 inside 1 m; flaring at the score centre instead 1.62/1.87; steering half as hard 0.70/1.72; twice as hard 0.23/1.29; never steering after levelling 4.02/8.84.
 
 Known, and not fixed: when the line is already lost, the marker's pilot spends height correcting and can land worse than a player who flies straight. At 24 m up and 33 m off the line the marker says 66.7 m and the pilot it describes lands 67.0 m, while flying straight lands 48.2 m. The number is honest for the pilot it names, but it is not the best finish available; letting the pilot save the height when the line is gone is the next change.
+
+## The best finish available (25 Dec, third pass)
+
+A player 33 m off the line and 24 m up was being told they would land 66.7 m from the centre. The marker's pilot was spending height to chase a line it could no longer reach, and the same pilot flying it straight would have landed 48.2 m out: the correction cost more than it bought.
+
+`predict()` flies both now and shows the better one. It is still one pilot with one lever - bank toward the line, or do not - so there is still one number and one flight drawn on the ground, and the label under the number says which answer it found: "if you hold the line" when correcting pays, "if you fly it straight" when it does not.
+
+Measured on the same frames: 24 m up and 33 m off the line, marker 47.9 m against a straight flight of 48.2 m (0.3 m error); 24 m up and 21 m off, 28.4 against 28.6 (0.2 m); 20 m up and 17 m off, 22.3 against 22.4 (0.1 m); 35 m up and 9 m off, where correcting still wins, 14.5 against 14.9 (0.4 m) with the label still saying hold the line. The pilot the page asks for is unchanged: over the same 50 combinations, median 0.10 m and worst 0.26 m, and half-steering and double-steering are unchanged at 0.70/1.72 and 0.23/1.29.
+
+Nothing in the physics, the spawn or the target changed.
