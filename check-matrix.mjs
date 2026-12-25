@@ -101,7 +101,18 @@ try {
     const d = Math.hypot(ds[0] - v.stand[0], ds[1] - v.stand[1]);
     if (d > 0.05) { mismatched++; fail('venue ' + v.id + ' stand in phase2 is ' + d.toFixed(2) + ' m from the doors layer'); }
   }
-  console.log('stands checked against collect/doors-linking.js, mismatched ' + mismatched);
+  // A CLEAN LINE THAT OVERSTATES COVERAGE IS WORSE THAN A DIRTY ONE. This printed "mismatched 0"
+  // over 22 comparisons and read as 24: BDR-113 and BDR-125 are venues with no row in the doors
+  // layer, so nothing was compared for them and the line said nothing about it.
+  const notInLayer = [];
+  let compared = 0;
+  for (const v of VENUES) {
+    if (!v || !v.id || !v.stand) continue;
+    if (!dl.includes("id: '" + v.id + "'")) { notInLayer.push(v.id); continue; }
+    compared++;
+  }
+  console.log('stands compared against collect/doors-linking.js: ' + compared + ' of ' + VENUES.length + ', mismatched ' + mismatched);
+  if (notInLayer.length) console.log('note: no row in the doors layer, so nothing was compared for ' + notInLayer.join(', ') + ' - they take fares and their stands are vouched for only by phase2');
 } catch (e) { console.log('note: could not read collect/doors-linking.js (' + e.message + ')'); }
 
 // THE ASYMMETRY THAT MATTERS IS THE MATRIX AGAINST ITSELF, not against its own transpose.
@@ -116,6 +127,20 @@ for (const a of rows) for (const b in CARRY[a]) {
   if (d > worst2) { worst2 = d; worstPair = a + '<->' + b; }
 }
 console.log('note: ' + asym2 + ' pairs measured both ways, over 10 m ' + over10 + ', over 20 m ' + over20 + ', worst ' + worst2.toFixed(1) + ' m (' + worstPair + ')');
+
+// THE FARE SURFACE, NOT JUST THE GEOMETRY. "506 legs, all clean" is a statement about distances;
+// what a player meets is the subset inside the shift's band. This prints that subset so a clean
+// line cannot be read as "every leg can carry a fare".
+const BAND = [60, 378];
+let inBand = 0, outBand = 0;
+for (const a of rows) for (const b in CARRY[a]) { const v = CARRY[a][b]; if (v >= BAND[0] && v <= BAND[1]) inBand++; else outBand++; }
+console.log('note: inside the ' + BAND[0] + '-' + BAND[1] + ' m band ' + inBand + ' of ' + (inBand + outBand) + ' legs; ' + outBand + ' can never carry a fare');
+let dead = [];
+for (const a of rows) {
+  const best = Object.keys(CARRY[a]).reduce((m, b) => Math.min(m, CARRY[a][b]), Infinity);
+  if (best > BAND[1]) dead.push(a + ' (nearest ' + best + ' m)');
+}
+if (dead.length) console.log('note: doors whose nearest venue is past the ceiling: ' + dead.join(', '));
 
 console.log(fails ? 'FAILED with ' + fails + ' fault(s)' : 'OK');
 process.exit(fails ? 1 : 0);
