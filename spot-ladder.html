@@ -1564,7 +1564,7 @@ function showResult(r){
   var total = crash ? 0 : sc.total;
   var verdict = r.verdict;                 // what the landing was, in the game's own words
   var flourish = verdictWord(total);       // and the score side flourish beside it
-  var parts = sc.parts.map(function(p){ return { n:p.n, p:(crash ? 0 : p.p), m:p.m, u:p.u }; });
+  var parts = sc.parts.map(function(p){ return { n:p.n, p:(crash ? 0 : p.p), m:p.m, u:(crash ? '' : p.u) }; });
 
   document.getElementById('res-eyebrow').textContent = crash ? 'THAT WAS A CRASH · ZERO' : 'TOUCHDOWN · DAY ' + run.day;
   document.getElementById('res-score').innerHTML = total + '<span>/1000</span>';
