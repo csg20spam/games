@@ -21,6 +21,9 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-landing-2026-12-25-1345.html` | 77,709 | 25 Dec 13:45 — the daily in the same state. |
 | `spot-ladder-2026-12-25-1740.html` | 90,698 | 25 Dec 17:40 — the ladder with the seven review fixes, exactly as it was live (md5 `6cce0ef6`). **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1740.html` | 80,542 | 25 Dec 17:40 — the daily in the same state (md5 `27af9213`). **Rollback copy for the daily** |
+| `spot-landing-2026-12-25-2010.html` | 81,166 | 25 Dec 20:10 — the daily as it was live before the crash-card wording rule: on a crash the part words still printed beside the zeroes (md5 `7a98c929`). **Rollback copy for the daily** |
+| `spot-ladder-2026-12-25-2010.html` | 91,322 | 25 Dec 20:10 — the ladder in the same state (md5 `7e179675`). **Rollback copy for the ladder** |
+| `block-puzzle-2026-12-25-2010.html` | 45,246 | 25 Dec 20:10 — Almari as it was live before the fit-rejection flash (md5 `36f80af3`). Not a spot build; kept here because this is where the rollbacks live |
 | `spot-ladder-2026-12-25-1305.html` | 86,867 | 25 Dec 13:05 — the ladder after the audit change, before the closest-landing line. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1305.html` | 75,973 | 25 Dec 13:05 — the daily in the same state. **Rollback copy for the daily** |
 | `index-2026-12-25-1305.html` | 40,212 | 25 Dec 13:05 — the hub before it started reading the closest landing. **Rollback copy for the hub** |
