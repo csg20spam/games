@@ -1753,8 +1753,37 @@ function runTests(){
   });
   out.push('SWEEP (autopilot, 12 conditions)\n  ' + combos.join('\n  ') +
            '\n  best ' + bestAll.toFixed(2) + ' m | worst marker error ' + worstGap.toFixed(2) + ' m');
-  out.push('CHALLENGE AUDIT (conditions where the autopilot passes): ' +
+  // Two rows, two questions. The autopilot brakes early to lose height, so it arrives with
+  // little energy left and cannot flare: that row is a fact about the controller, not the game.
+  // The player row flies today's run the way a person does - pick a line, burn height with the
+  // bank, level off and flare - and reports how many of those attempts land, because a row that
+  // a bad controller can drive to zero reads as a broken game when the game is fine.
+  var plays = [];
+  [
+    { name: 'hold the line',            bank: function(s){ return clamp(-s.x * 0.16, -1, 1); } },
+    { name: 'bank to burn the height',  bank: function(s){ return clamp(-s.x * 0.10 + 0.45, -1, 1); } },
+    { name: 'bank, then level',         bank: function(s){ return (s.alt > 8) ? clamp(-s.x * 0.10 + 0.45, -1, 1) : clamp(-s.x * 0.16, -1, 1); } }
+  ].forEach(function(tech){
+    [2.4, 3.2, 4.0].forEach(function(fh){
+      newRun(); mode = 'fly';
+      var pg = 0;
+      while (mode === 'fly' && pg++ < 60 * 90){
+        input = { bank: tech.bank(G), brake: G.alt < fh ? 1 : 0 };
+        if (stepSim(G, 1 / 60, input)){ G.result = landNow(G); mode = 'land'; }
+      }
+      if (G.result) plays.push({ tech: tech.name + ', flare at ' + fh.toFixed(1) + ' m', r: G.result });
+    });
+  });
+  var landedPlays = plays.filter(function(p){ return p.r.kind === 'land'; });
+  var bestPlay = landedPlays.slice().sort(function(a, b){ return a.r.dist - b.r.dist; })[0];
+  out.push('CHALLENGE AUDIT, a player (nine ways a person flies it: three lines x flare at 2.4, 3.2 or 4.0 m, on today\'s run)\n  landed ' +
+           landedPlays.length + ' of ' + plays.length +
+           (bestPlay ? ', best ' + bestPlay.r.dist.toFixed(1) + ' m (' + bestPlay.tech + ', ' + scoreRun(bestPlay.r).total + '/1000)' : '') +
+           '\n  ' + CHALLENGES.map(function(c){ return c.id + ' ' + landedPlays.filter(function(p){ return c.check(p.r); }).length + '/' + landedPlays.length; }).join(' · '));
+  out.push('CHALLENGE AUDIT, the autopilot (12 conditions; this is the bot, not the game)\n  ' +
            CHALLENGES.map(function(c){ return c.id + ' ' + (allPass[c.id] || 0) + '/12'; }).join(' · '));
+  out.push('NOTE: r.sink and r.sinkLevel are different numbers. The soft challenge gates r.sinkLevel, the sink with the wing level; ' +
+           'the SOFTEST TOUCHDOWN line below reports r.sink, which adds the sink a bank brings. The two were never comparable.');
 
   // what is the softest touchdown the physics will give at all?
   var minSink = 99, minAt = '', bestAir = 99;
@@ -1778,7 +1807,7 @@ function runTests(){
       });
     });
   });
-  out.push('SOFTEST TOUCHDOWN: ' + minSink.toFixed(2) + ' m/s (' + minAt + ') | slowest through the air ' + bestAir.toFixed(2) + ' m/s');
+  out.push('SOFTEST TOUCHDOWN (r.sink, not the gated r.sinkLevel): ' + minSink.toFixed(2) + ' m/s (' + minAt + ') | slowest through the air ' + bestAir.toFixed(2) + ' m/s');
 
   // soft sweep: does the flare alone decide it, with the wings level and with a residual bank?
   var softLines = [];
