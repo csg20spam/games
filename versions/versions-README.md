@@ -15,15 +15,18 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-ladder-2026-12-24-2155.html` | 83,917 | 21:55 — the 11:28 ladder with the distance wording fixed: the card, the rung line and the share card all say the number measures from the centre. Byte-identical to the canonical ladder. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-24-2210.html` | 73,156 | 22:10 — the daily with the same wording fix at the result card. Byte-identical to the canonical daily. Note it is the **same byte count as the file it replaces** (73,156) with a different md5: check the md5, not the size |
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
+| `spot-ladder-2026-12-25-1305.html` | 86,867 | 25 Dec 13:05 — the ladder after the audit change, before the closest-landing line. **Rollback copy for the ladder** |
+| `spot-landing-2026-12-25-1305.html` | 75,973 | 25 Dec 13:05 — the daily in the same state. **Rollback copy for the daily** |
+| `index-2026-12-25-1305.html` | 40,212 | 25 Dec 13:05 — the hub before it started reading the closest landing. **Rollback copy for the hub** |
 | `spot-ladder-2026-12-25-1055.html` | 84,423 | 25 Dec 10:55 — the ladder as the other agent's key patch left it, before the audit change: the challenge row measured the autopilot alone. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1055.html` | 73,681 | 25 Dec 10:55 — the daily in the same state, before the audit change. **Rollback copy for the daily** |
 | `spot-ladder-2026-12-25-0345.html` | 83,741 | 25 Dec 03:45 — the ladder after the title fix and before the wind fix: the sound followed ground speed. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-0345.html` | 73,156 | 25 Dec 03:45 — the daily before the wind fix, byte-identical to `spot-landing-2026-12-24-2210.html` above. **Rollback copy for the daily** |
 
-Live at 25 Dec 2026, 11:00:
+Live at 25 Dec 2026, 13:10:
 
-- `spot-landing.html` — 75,973 bytes, md5 `85c3c0c8` — the daily with the centre wording fixed, the wind sound on airflow, and the two-row challenge audit
-- `spot-ladder.html` — 86,867 bytes, md5 `7b5d8a15` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, two-row challenge audit
+- `spot-landing.html` — 76,571 bytes, md5 `8703c6d5` — the daily with the centre wording fixed, the wind sound on airflow, the two-row challenge audit and the closest-landing line
+- `spot-ladder.html` — 87,288 bytes, md5 `4294a425` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, two-row challenge audit, closest-landing line
 
 Rolling back: copy the wanted file over the canonical name and publish. Nothing else refers to these files, so they are safe to keep indefinitely.
 
@@ -59,3 +62,9 @@ So there are now two rows and they cannot be confused:
 A third line states that `r.sink` and `r.sinkLevel` are different numbers and only `sinkLevel` is gated. The `SOFTEST TOUCHDOWN` line is relabelled to say it reports `r.sink`, because it was being read against the 1.6 m/s soft gate and the two were never comparable.
 
 The first attempt at this row held the bank constant for the whole flight, and it read `landed 0 of 64` on a day when a modest player scores 920/1000 with a dead-centre landing. A constant bank is not how anyone flies; the row would have been the same false alarm in a new coat.
+
+## The closest landing (25 Dec)
+
+The result line carried a score to beat (`BEST TODAY 693/1000`) and nothing else, so a player chasing feet in the circle had no distance to chase. The shared record now keeps `closest`: the smallest distance any landing has stopped from the centre, on either page, kept across days. The result line reads `TRY 4 · CLOSEST 1.9 m · BEST TODAY ...` and adds `(this one)` on the landing that set it. A crash never sets it.
+
+The hub's Spot Landing card reads it too, and falls back to the last landing's distance for a record written before this build, so no player sees a blank line or a stale number.
