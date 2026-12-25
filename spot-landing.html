@@ -1807,9 +1807,13 @@ function runTests(){
   });
   out.push('SOFT SWEEP (wings level vs residual bank)\n  ' + softLines.join('\n  '));
 
+  var attK = 'pa-att-' + dayNumber(), attWas = null;
+  try { attWas = localStorage.getItem(attK); } catch(e){}
   bumpAttempt(); bumpAttempt();
   out.push('ATTEMPT COUNTER | after two starts attemptsToday() = ' + attemptsToday() +
            ' | the result screen would read TRY ' + attemptsToday());
+  try { if (attWas === null) localStorage.removeItem(attK); else localStorage.setItem(attK, attWas); } catch(e){}
+  attMem = parseInt(attWas || '0', 10) || 0; attMemDay = dayNumber();
   var pre = document.createElement('pre');
   pre.id = 'testout';
   pre.style.cssText = 'position:fixed;inset:0;z-index:99;background:#fff;color:#000;font:12px monospace;white-space:pre-wrap;padding:10px;margin:0;overflow:auto';
