@@ -171,6 +171,27 @@ if [ "$DRY" = "--dry-run" ]; then
   echo "   dry run: stopping before git add. Everything above passed."
   exit 0
 fi
+# THE BANDRA ALIAS MOVES WITH THE BUILD IT NAMES, IN THE SAME COMMIT.
+# games/bandra/ is the stable address the hub card points at, so it must never name a folder that
+# is not live and must never lag behind one that is. Writing it here, in the same commit as the
+# folder, means a half-uploaded build can never be what the alias opens: GitHub Pages deploys a
+# commit as a unit, so the alias and the folder it names become live together or not at all.
+case "$FOLDER" in
+  bandra-next*)
+    echo "== 4b/4 bandra alias -> $FOLDER"
+    mkdir -p bandra
+    cat > bandra/index.html <<ALIAS
+<!doctype html><html lang="en"><head><meta charset="utf-8" />
+<title>Bandra - the street run</title>
+<meta http-equiv="refresh" content="0;url=../$FOLDER/" />
+<link rel="canonical" href="https://csg20spam.github.io/games/$FOLDER/" />
+<script>location.replace("../$FOLDER/"+location.search+location.hash);</script>
+</head><body><p>Opening the newest Bandra build... <a href="../$FOLDER/">Continue</a></p></body></html>
+ALIAS
+    git add bandra/index.html
+    ;;
+esac
+
 git add "$FOLDER"
 git commit -m "$MSG"
 git push origin main
