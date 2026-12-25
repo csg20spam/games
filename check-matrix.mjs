@@ -186,6 +186,30 @@ for (const a of rows) for (const b in CARRY[a]) {
   if (!l) never++;
 }
 console.log('note: ' + total + ' legs - ' + inEarly + ' inside the early band ' + EARLY[0] + '-' + EARLY[1] + ' m, ' + inLate + ' inside the late band ' + LATE[0] + '-' + LATE[1] + ' m, ' + gap + ' in the gap between them (dealable only from shift ' + WIDENS_AT + '), ' + never + ' outside both and never dealable');
+// THE BAND EDGE IS DERIVED FROM THE TWO LEGS IT SITS BETWEEN, SO ASSERT THAT RELATIONSHIP.
+// 378 was chosen because it is the round value just above the largest leg that must be admitted
+// and below the next real value. WHICH LEGS THOSE ARE MOVES WITH THE MATRIX - on 147 and 149 the
+// pair is 377.4 and 378.1, on 150 it is 377.7 and 378.2 - so pinning the values would fail a
+// build for having been re-baked. What must hold on every build is the PROPERTY: the ceiling sits
+// strictly between the largest admitted leg and the smallest excluded one, with at least 5 cm of
+// clearance on both sides. A re-bake that moves a leg onto the edge fails here and says so,
+// instead of letting a stale ceiling ship on a matrix it no longer fits.
+// (The old comment's 377.4 was not invented: it was TRUE of 147's matrix and went stale when the
+// VENUES regeneration moved the leg to 377.7. That is exactly the drift this check exists for.)
+{
+  let below = -Infinity, above = Infinity, belowAt = '', aboveAt = '';
+  for (const a of rows) for (const b in CARRY[a]) {
+    const v = CARRY[a][b];
+    if (v <= EARLY[1] && v > below) { below = v; belowAt = a + '->' + b; }
+    if (v > EARLY[1] && v < above) { above = v; aboveAt = a + '->' + b; }
+  }
+  const clearBelow = EARLY[1] - below, clearAbove = above - EARLY[1], need = 0.05;
+  if (clearBelow < need || clearAbove < need) {
+    fail('the band edge ' + EARLY[1] + ' needs re-deriving: the largest admitted leg is ' + below + ' (' + belowAt + ') and the smallest excluded is ' + above + ' (' + aboveAt + '), leaving ' + clearBelow.toFixed(2) + ' m below and ' + clearAbove.toFixed(2) + ' m above - under the ' + need + ' m a ceiling needs to stay an edge. Re-derive it from the matrix and update the comment beside BAND in phase2.js.');
+  } else {
+    console.log('note: band edge ' + EARLY[1] + ' sits between ' + below + ' (' + belowAt + ') and ' + above + ' (' + aboveAt + '), clearance ' + clearBelow.toFixed(2) + ' m below and ' + clearAbove.toFixed(2) + ' m above');
+  }
+}
 let dead = [];
 for (const a of rows) {
   const best = Object.keys(CARRY[a]).reduce((m, b) => Math.min(m, CARRY[a][b]), Infinity);
