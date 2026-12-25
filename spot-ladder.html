@@ -1,4 +1,4 @@
-<!-- BUILD 2026-12-25 13:45 IST · ladder · CANONICAL spot-ladder.html · one marker, one pilot: the marker flies the pilot the page asks for - level the wing, hold the line, flare at the height FLARE NOW names - and no longer draws a second model; LEVEL OFF is a window below 10 m that says what it means, with an EASE OFF cue for a brake that is becoming a stall; the marker label says whose flight it describes; the title copy stops teaching bank-hard-to-come-down; the flare family (3.2 score centre, 4.6 cue, 12 badge) lives once in K; and the verdict colours keep a metre of margin · no physics, spawn or target change · the rollback copy is versions/spot-ladder-2026-12-25-1345.html: copy it over spot-ladder.html and publish to roll back -->
+<!-- BUILD 2026-12-26 02:00 IST · ladder · CANONICAL spot-ladder.html · rung 2 was unbeatable by the technique it names: 25 m of excess height against a 9 m spot, cleared 0 times in 20 by a scripted pilot flying the dump the rung asks for (median 19.5 m, best 19.2 m, worst 20.2 m). Its excess height is 12 m now, which that same pilot clears 20 times in 20 (median 6.9 m, best 6.5 m, worst 7.6 m, 1.4 m inside the spot), and a level flight from 12 m of excess still lands 12 m long, so the rung still teaches the dump it is named for. The instrument is a scripted pilot, not a human: the claim is that R2 could not be cleared by doing what it tells you to do, which is the standard for a rung - not that it was impossible for a person. Rungs 1, 4 and 5 measure the same before and after (20/20, 14/20, 9/20). Also recorded, not changed: ladderSetup reseeds from the rung and the attempt number, so every attempt is a different site and distance and the wind direction flips each attempt. That buys variety and both wind directions in consecutive attempts, at the cost of never retrying the exact challenge that beat you. It is deliberate; do not "fix" it. no physics, spawn or target change · the rollback copy is versions/spot-ladder-2026-12-26-0153.html: copy it over spot-ladder.html and publish to roll back -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -355,7 +355,7 @@ function newRun(over){
 var ladderOn = false, ladderIdx = 0, ladderAtt = 0;
 var LADDER = [
   { id:'r1', n:'FIRST FLIGHT', d:'flare only, nothing else to fly', excess:0,  spot:12, ws:0,   wind:0, cross:0,   off:0 },
-  { id:'r2', n:'THE DUMP',     d:'too much height: bank is the only lever', excess:25, spot:9, ws:0, wind:0, cross:0, off:0 },
+  { id:'r2', n:'THE DUMP',     d:'too much height: bank is the only lever', excess:12, spot:9, ws:0, wind:0, cross:0, off:0 },
   { id:'r3', n:'BOTH SIDES',   d:'the wind changes the answer', excess:18, spot:6, ws:3.1, wind:1, cross:0,   off:0 },
   { id:'r4', n:'THE LINE',     d:'aim, do not just arrive', excess:15, spot:4, ws:2.5, wind:0, cross:0.9, off:6 },
   { id:'r5', n:'THE DAY',      d:'everything at once', excess:15, spot:2, ws:3.1, wind:1, cross:0.6, off:3 }
