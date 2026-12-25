@@ -166,6 +166,26 @@ if [ -n "$STALE" ]; then
 fi
 echo "   every module is named by another file"
 
+echo "== 3g/4 no shared page loses a share-preview tag"
+# TWICE IN ONE DAY A LANE COMMITTED A STALE COPY OF A SHARED PAGE and silently reverted another
+# lane's work: 0f9296d took the Gully Kicks card off the hub, and 291e866 took the Spot Ladder
+# share-preview fix back to spot-landing.png at 1080x1350. A metadata tag that was in the
+# committed page and is gone from yours is that fault, so this refuses it instead of shipping it.
+KEYS="og:title og:description og:image og:image:width og:image:height twitter:card twitter:image"
+LOST=""
+for f in $(git diff --name-only HEAD -- '*.html' 2>/dev/null); do
+  [ -f "$f" ] || continue
+  for k in $KEYS; do
+    if git show HEAD:"$f" 2>/dev/null | grep -q "$k" && ! grep -q "$k" "$f"; then LOST="$LOST $f($k)"; fi
+  done
+done
+if [ -n "$LOST" ]; then
+  echo "   REFUSED: a shared page drops a share-preview tag the committed one has:$LOST" >&2
+  echo "   Rebase onto the committed version instead of overwriting it." >&2
+  exit 1
+fi
+echo "   every share-preview tag the committed pages carry is still there"
+
 echo "== 4/4 commit"
 if [ "$DRY" = "--dry-run" ]; then
   echo "   dry run: stopping before git add. Everything above passed."
