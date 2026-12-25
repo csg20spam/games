@@ -1,4 +1,4 @@
-<!-- BUILD 2026-12-25 10:55 IST · ladder · CANONICAL spot-ladder.html · the 25 Dec ladder with the audit as its only change: the challenge row now asks two questions, can a player land it (nine player-shaped attempts on today's run, reporting how many land and the best distance) and what the autopilot does (labelled as the controller), plus a note that r.sink and r.sinkLevel are different numbers and only sinkLevel is gated · no gameplay change · five rungs R1-R5, R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, one shared record pa-record-v1 with the daily · the rollback copy is versions/spot-ladder-2026-12-25-1055.html: copy it over spot-ladder.html and publish to roll back -->
+<!-- BUILD 2026-12-25 13:05 IST · ladder · CANONICAL spot-ladder.html · the 25 Dec ladder with one addition: the result line now carries your closest landing ever, shared with the daily through pa-record-v1, and says so when the landing that just finished set it · no physics or scoring change · five rungs R1-R5, R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, two-row challenge audit · the rollback copy is versions/spot-ladder-2026-12-25-1305.html: copy it over spot-ladder.html and publish to roll back -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -436,6 +436,16 @@ function recReady(r){
   return r;
 }
 // a landing counts for the streak when it stops inside the circle of the mode being played
+// the closest landing ever recorded on this device, shared by the daily and the ladder
+function noteClosest(dist, clean){
+  var r = recReady(recLoad());
+  var d1 = Math.round(dist * 10) / 10;
+  var prev = (r.closest == null) ? null : r.closest;
+  var isNew = !!(clean && (prev == null || d1 < prev));
+  if (isNew){ r.closest = d1; recSave(r); }
+  return { value: isNew ? d1 : prev, isNew: isNew };
+}
+
 function recLanding(kind, site, total, dist, ringM, chalId, chalPassed){
   var r = recReady(recLoad());
   if (dist <= ringM){
@@ -1544,8 +1554,10 @@ function showResult(r){
   var best = 0;
   try { best = parseInt(localStorage.getItem(bk) || '0', 10) || 0; } catch(e){}
   if (total > best){ best = total; try { localStorage.setItem(bk, String(total)); } catch(e){} }
+  var close = noteClosest(r.dist, r.kind === 'land');
+  var closeTxt = (close.value == null) ? '' : ' · CLOSEST ' + close.value.toFixed(1) + ' m' + (close.isNew ? ' (this one)' : '');
   document.getElementById('bestline').textContent =
-    'TRY ' + (ladderOn ? ladderAtt : attemptsToday()) + ' · BEST TODAY ' + best + '/1000 · THE SITE AND THE CHALLENGE STAY, THE APPROACH CHANGES';
+    'TRY ' + (ladderOn ? ladderAtt : attemptsToday()) + closeTxt + ' · BEST TODAY ' + best + '/1000 · THE SITE AND THE CHALLENGE STAY, THE APPROACH CHANGES';
   if (ladderOn) recordRung(r, total);
   document.body.classList.add('landed');
   elRes.classList.remove('hide');

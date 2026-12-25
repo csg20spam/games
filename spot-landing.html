@@ -332,6 +332,16 @@ function recReady(r){
   return r;
 }
 // a landing counts for the streak when it stops inside the circle of the mode being played
+// the closest landing ever recorded on this device, shared by the daily and the ladder
+function noteClosest(dist, clean){
+  var r = recReady(recLoad());
+  var d1 = Math.round(dist * 10) / 10;
+  var prev = (r.closest == null) ? null : r.closest;
+  var isNew = !!(clean && (prev == null || d1 < prev));
+  if (isNew){ r.closest = d1; recSave(r); }
+  return { value: isNew ? d1 : prev, isNew: isNew };
+}
+
 function recLanding(kind, site, total, dist, ringM, chalId, chalPassed){
   var r = recReady(recLoad());
   if (dist <= ringM){
@@ -1442,8 +1452,10 @@ function showResult(r){
   var best = 0;
   try { best = parseInt(localStorage.getItem(bk) || '0', 10) || 0; } catch(e){}
   if (total > best){ best = total; try { localStorage.setItem(bk, String(total)); } catch(e){} }
+  var close = noteClosest(r.dist, r.kind === 'land');
+  var closeTxt = (close.value == null) ? '' : ' · CLOSEST ' + close.value.toFixed(1) + ' m' + (close.isNew ? ' (this one)' : '');
   document.getElementById('bestline').textContent =
-    'TRY ' + attemptsToday() + ' · BEST TODAY ' + best + '/1000 · THE SITE AND THE CHALLENGE STAY, THE APPROACH CHANGES';
+    'TRY ' + attemptsToday() + closeTxt + ' · BEST TODAY ' + best + '/1000 · THE SITE AND THE CHALLENGE STAY, THE APPROACH CHANGES';
   document.body.classList.add('landed');
   elRes.classList.remove('hide');
 }
