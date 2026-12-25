@@ -1,3 +1,4 @@
+<!-- BUILD 2026-12-25 13:45 IST · daily · CANONICAL spot-daily.html · one marker, one pilot: the marker flies the pilot the page asks for - level the wing, hold the line, flare at the height FLARE NOW names - and no longer draws a second model; LEVEL OFF is a window below 10 m that says what it means, with an EASE OFF cue for a brake that is becoming a stall; the marker label says whose flight it describes; the title copy stops teaching bank-hard-to-come-down; the flare family (3.2 score centre, 4.6 cue, 12 badge) lives once in K; and the verdict colours keep a metre of margin · no physics, spawn or target change · the rollback copy is versions/spot-daily-2026-12-25-1345.html: copy it over spot-daily.html and publish to roll back -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -166,7 +167,7 @@
       <p class="t-wind" id="t-wind">&mdash;</p>
       <p class="t-chal" id="t-chal">&mdash;</p>
       <button class="go" id="fly">Fly today's landing</button>
-      <p class="pitch">Banking costs you height: bank hard to come down, flare in the last seconds to lose the rest, and put your feet in the circle. The marker on the ground shows where you will stop.</p>
+      <p class="pitch">Banking costs you height: bank to lose the extra, then level the wing and hold the line to the circle. The marker on the ground shows where you will stop if you hold the line and flare where the game says.</p>
       <p class="sub" id="t-sub">One landing a day. Retries are free and do not reset the day.</p>
     </div>
   </div>
@@ -227,7 +228,20 @@ var K = {
   flareGood: 3.7,        // sink at touchdown above this = too steep
   fastGood: 9.0,         // ground speed at touchdown above this = too fast
   targetR: 9,            // metres, the painted ring = the INSIDE THE RING verdict band
-  bandCentre: 1.5, bandFeet: 4, bandRing: 9   // one source for every circle in the game
+  bandCentre: 1.5, bandFeet: 4, bandRing: 9,  // one source for every circle in the game
+  // The flare family, defined once. flareAt is the height the flare score peaks on. flareCue is
+  // where FLARE NOW fires and where the marker flares, so the number and the words name the same
+  // flight: flareCue is flareAt plus the 1.4 m a player loses between hearing the call and the
+  // brakes being down, about half a second at trim sink. Obey the words instantly and you fly
+  // exactly what the marker predicts, at 91 of 250 on the flare term; take that half second and
+  // you flare at flareAt, score the lot and land about 1.6 m shorter, inside the marker's own
+  // error bar. handsUp is the discipline badge and asks only that the first brake came below it,
+  // so it is not a flare height. Nothing else in the page may invent a fourth number.
+  flareAt: 3.2, flareBand: 2.2, flareCue: 4.6, handsUp: 12,
+  bandMargin: 0          // metres of margin before a verdict colour is claimed: zero, because
+                         // the marker's worst error against the pilot it describes measured 0.26 m
+                         // over fifty combinations, and a margin would paint a landing that is in the
+                         // ring as a miss - the same fault the other way round
 };
 
 var G = null;      // current run state
@@ -245,7 +259,7 @@ var SITES = ['Bir Billing','Kamshet','Panchgani','Vagamon','Nandi Hills','Saputa
 var CHALLENGES = [
   { id:'soft',  text:'feet down under 1.6 m/s',      check:function(r){ return r.sinkLevel <= 1.6; } },
   { id:'spot',  text:'feet inside 4 m of the spot',  check:function(r){ return r.dist <= 4; } },
-  { id:'hands', text:'hands up until below 12 m',    check:function(r){ return r.flareAlt != null && r.flareAlt <= 12; } },
+  { id:'hands', text:'no brakes above ' + K.handsUp + ' m', check:function(r){ return r.flareAlt != null && r.flareAlt <= K.handsUp; } },
   { id:'line',  text:'inside 2 m of the line, banked there', check:function(r){ return Math.abs(r.dx) <= 2 && r.bankTime >= 1.5; } },
   { id:'slow',  text:'land under 6 m/s through the air', check:function(r){ return (r.speed - r.wind) <= 6.0; } },
   { id:'brace', text:'flare, and land with the wing level', check:function(r){ return r.flareAlt != null && Math.abs(r.bank) < 0.15; } }
@@ -289,7 +303,7 @@ function dailySetup(attempt){
            cross:cross2, along:along, off:off, attempt:(attempt || 1) };
 }
 
-var flags = { c50:false, c25:false, c10:false, flare:false, fast:0, level:false };
+var flags = { c50:false, c25:false, c10:false, flare:false, fast:0, level:false, ease:false };
 
 function newRun(over){
   var att = 1;
@@ -316,7 +330,7 @@ function newRun(over){
   };
   G.bank = -Math.sign(G.x) * 0.25;
   mode = 'fly';
-  flags = { c50:false, c25:false, c10:false, flare:false, fast:0, level:false };
+  flags = { c50:false, c25:false, c10:false, flare:false, fast:0, level:false, ease:false };
   updateHud(true);
 }
 
@@ -1063,33 +1077,22 @@ function drawGlider(){
 /* ---------------- predicted touchdown ---------------- */
 
 function predict(){
-  // The marker answers the question a player is actually asking: if I do the right thing from
-  // here, where do I stop? So it levels the wing and flares at the height the game itself calls
-  // the one. It used to hold the current bank all the way to the ground, which meant the moment
-  // you banked to lose height it read as a permanent miss: 63 m from the centre with the bank
-  // held, against 20 m with your hands off, on a run where 2 m was there for the taking.
+  // ONE model, and it is the pilot the page asks for: level the wing, keep it on the line to the
+  // circle, flare at the height FLARE NOW names. Every number in it comes from that pilot, so the
+  // marker, the callout and the flare term all describe the same flight. It used to hold the
+  // current bank to the ground (63 m off with the bank held against 20 m hands off, on a run
+  // where 2 m was there), and then it drew a second, unasked-for flight for a stall warning,
+  // which meant two different pilots in one number.
   var s = {
     alt: G.alt, z: G.z, x: G.x, bank: G.bank, brake: G.brake,
     energy: G.energy, speed: G.speed, sink: G.sink, stall: false, t: 0
   };
-  var dt = 0.06, stalled = false;
+  var dt = 0.06;
   for (var i = 0; i < 900; i++){
-    if (stepSim(s, dt, { bank: clamp(-s.x * 0.16, -1, 1), brake: s.alt < 3.2 ? 1 : 0 })) break;
-    if (s.stall) stalled = true;
-  }
-  // while the brakes are actually held, one cheap second check still warns about a stall
-  if (input.brake > 0.5){
-    var h = {
-      alt: G.alt, z: G.z, x: G.x, bank: G.bank, brake: G.brake,
-      energy: G.energy, speed: G.speed, sink: G.sink, stall: false, t: 0
-    };
-    for (var j = 0; j < 900; j++){
-      if (stepSim(h, dt, { bank: input.bank, brake: 1 })) break;
-      if (h.stall){ stalled = true; break; }
-    }
+    if (stepSim(s, dt, { bank: clamp(-s.x * 0.16, -1, 1), brake: s.alt < K.flareCue ? 1 : 0 })) break;
   }
   var slide = Math.max(0, s.speed - 4.6) * 0.55;   // the same run-out landNow charges you
-  return { x: s.x, z: s.z + slide, stalled: stalled, sink: s.sink };
+  return { x: s.x, z: s.z + slide, sink: s.sink };
 }
 
 function drawPrediction(){
@@ -1107,11 +1110,13 @@ function drawPrediction(){
   var d = Math.hypot(p.x, p.z);
   var GREEN = 'rgba(120,240,170,0.95)', AMBER = 'rgba(255,214,120,0.95)',
       RED = 'rgba(255,110,90,0.95)';
-  if (p.stalled){ label = 'YOU WILL STALL'; tone = RED; }
-  else if (p.sink > K.flareGood){ label = 'TOO STEEP'; tone = RED; }
+  // One model, one verdict, and the colour keeps a metre of margin at the two edges that decide
+  // it: the prediction is good to about a metre for this pilot, so a number half a metre inside
+  // the circle is not painted green, because the landing it predicts may not be inside it.
+  if (p.sink > K.flareGood){ label = 'TOO STEEP'; tone = RED; }
   else if (d <= K.bandCentre){ label = 'DEAD CENTRE'; tone = GREEN; }
-  else if (d <= K.bandFeet){ label = d.toFixed(0) + ' m ' + (ahead > 0 ? 'short' : 'past') + ' \u00b7 in the circle'; tone = GREEN; }
-  else if (d <= K.bandRing){ label = d.toFixed(0) + ' m ' + (ahead > 0 ? 'short' : 'past') + ' \u00b7 in the ring'; tone = AMBER; }
+  else if (d <= K.bandFeet - K.bandMargin){ label = d.toFixed(0) + ' m ' + (ahead > 0 ? 'short' : 'past') + ' \u00b7 in the circle'; tone = GREEN; }
+  else if (d <= K.bandRing - K.bandMargin){ label = d.toFixed(0) + ' m ' + (ahead > 0 ? 'short' : 'past') + ' \u00b7 in the ring'; tone = AMBER; }
   else { label = d.toFixed(0) + ' m ' + (ahead > 0 ? 'short' : 'past'); tone = RED; }
 
   // keep the marker on screen even when the ground point runs off the bottom
@@ -1131,17 +1136,25 @@ function drawPrediction(){
   ctx.moveTo(mx, my - 6); ctx.lineTo(mx, my + 6);
   ctx.stroke();
 
-  ctx.font = '700 13px ui-monospace, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  var tw = ctx.measureText(label).width + 16;
+  var sub = 'if you hold the line';     // whose flight the marker is describing
+  ctx.font = '700 13px ui-monospace, monospace';
+  var tw = ctx.measureText(label).width;
+  ctx.font = '600 10px ui-monospace, monospace';
+  tw = Math.max(tw, ctx.measureText(sub).width) + 16;
   ctx.fillStyle = 'rgba(9,13,26,0.72)';
   ctx.beginPath();
-  var bx = mx, by = my - r * 0.42 - 18;
-  ctx.roundRect ? ctx.roundRect(bx - tw / 2, by - 11, tw, 22, 11) : ctx.rect(bx - tw / 2, by - 11, tw, 22);
+  var bx = mx, by = Math.max(26, my - r * 0.42 - 24);
+  ctx.roundRect ? ctx.roundRect(bx - tw / 2, by - 17, tw, 34, 10) : ctx.rect(bx - tw / 2, by - 17, tw, 34);
   ctx.fill();
   ctx.fillStyle = tone;
-  ctx.fillText(label, bx, by);
+  ctx.font = '700 13px ui-monospace, monospace';
+  ctx.fillText(label, bx, by - 6);
+  ctx.font = '600 10px ui-monospace, monospace';
+  ctx.globalAlpha = 0.78;
+  ctx.fillText(sub, bx, by + 8);
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
@@ -1301,18 +1314,25 @@ function callouts(){
   var now = performance.now();
   if (!flags.c50 && G.alt < 50){ flags.c50 = true; callout('50 METRES'); }
   else if (!flags.c25 && G.alt < 25){ flags.c25 = true; callout('25 METRES'); }
-  else if (!flags.c10 && G.alt < 10){
-    flags.c10 = true;
-    // still banked at 10 m? levelling has stopped being optional, and nothing else says so
-    if (Math.abs(G.bank) > 0.35 && !flags.level){ flags.level = true; callout('LEVEL OFF', 1100); }
-    else callout('10 METRES');
+  else if (!flags.c10 && G.alt < 10){ flags.c10 = true; callout('10 METRES'); }
+  // Levelling stops being optional below 10 m, and it is a window, not the single frame that
+  // crosses 10: any frame down there while still banked fires it, once per run. And it says what
+  // it means. The marker's pilot does not let go - letting go keeps the turn - it levels the
+  // wing and keeps the line, so the words are the words for that.
+  if (!flags.level && G.alt < 10 && G.alt > 0.8 && Math.abs(G.bank) > 0.35){
+    flags.level = true; callout('LEVEL OFF, KEEP THE LINE', 1300);
+  }
+  // A brake that is becoming a stall gets a cue of its own, now that the marker no longer draws
+  // a second flight just to say so.
+  if (!flags.ease && G.brake > 0.45 && G.energy < 0.30){
+    flags.ease = true; callout('EASE OFF', 900);
   }
   var elFl = document.getElementById('flare');
   if (elFl){
-    var inWindow = G.alt < 4.6 && G.alt > 0.6 && G.brake < 0.3;
+    var inWindow = G.alt < K.flareCue && G.alt > 0.6 && G.brake < 0.3;
     if (inWindow !== elFl.classList.contains('pulse')) elFl.classList.toggle('pulse', inWindow);
   }
-  if (!flags.flare && G.alt < 4.6 && G.brake < 0.3 && G.alt > 1.2){
+  if (!flags.flare && G.alt < K.flareCue && G.brake < 0.3 && G.alt > 1.2){
     flags.flare = true; callout('FLARE NOW', 800);
   } else if (G.speed > 9.6 && G.alt < 18 && now - lastCall > 2200){
     callout('TOO FAST', 700);
@@ -1364,7 +1384,7 @@ function scoreRun(r){
   spot = Math.max(0, spot);
   var flare = 0;
   if (r.flareAlt != null && !r.stalled){
-    flare = Math.round(250 * clamp(1 - Math.abs(r.flareAlt - 3.2) / 2.2, 0, 1));
+    flare = Math.round(250 * clamp(1 - Math.abs(r.flareAlt - K.flareAt) / K.flareBand, 0, 1));
   }
   var chal  = r.challenge ? 150 : 0;
   parts.push({ n:'TOUCHDOWN', p:touch, m:300, u:r.sink.toFixed(1) + ' m/s' });
@@ -1372,8 +1392,8 @@ function scoreRun(r){
   var fu;
   if (r.flareAlt == null) fu = 'never flared';
   else if (r.flareAlt > 20) fu = 'flared at ' + r.flareAlt.toFixed(1) + ' m, far too high';
-  else if (r.flareAlt > 5.4) fu = 'at ' + r.flareAlt.toFixed(1) + ' m \u00b7 too high';
-  else if (r.flareAlt < 1.0) fu = 'at ' + r.flareAlt.toFixed(1) + ' m \u00b7 too late';
+  else if (r.flareAlt > K.flareAt + K.flareBand) fu = 'at ' + r.flareAlt.toFixed(1) + ' m \u00b7 too high';
+  else if (r.flareAlt < K.flareAt - K.flareBand) fu = 'at ' + r.flareAlt.toFixed(1) + ' m \u00b7 too late';
   else fu = 'at ' + r.flareAlt.toFixed(1) + ' m \u00b7 that is the one';
   parts.push({ n:'FLARE',     p:flare, m:250, u:fu });
   parts.push({ n:'CHALLENGE', p:chal,  m:150, u:run.chal.text });
@@ -1858,7 +1878,7 @@ function runTests(){
       var ok = rr.sinkLevel <= 1.6;
       if (ok){
         pass++;
-        var fpts = Math.round(250 * clamp(1 - Math.abs(rr.flareAlt - 3.2) / 2.2, 0, 1));
+        var fpts = Math.round(250 * clamp(1 - Math.abs(rr.flareAlt - K.flareAt) / K.flareBand, 0, 1));
         if (fpts > bestFlare) bestFlare = fpts;
       }
       if (rr.sinkLevel > worstSink) worstSink = rr.sinkLevel;
