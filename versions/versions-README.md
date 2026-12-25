@@ -17,6 +17,8 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
 | `spot-ladder-2026-12-25-1335.html` | 87,288 | 25 Dec 13:35 — the ladder after the closest-landing line, before the marker fix. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1335.html` | 76,571 | 25 Dec 13:35 — the daily in the same state. **Rollback copy for the daily** |
+| `spot-ladder-2026-12-25-1345.html` | 88,550 | 25 Dec 13:45 — the ladder with the first marker fix, exactly as it was live: LEVEL OFF latched to one frame, and a marker that drew two models. The build the second review examined. **Rollback copy for the ladder** |
+| `spot-landing-2026-12-25-1345.html` | 77,709 | 25 Dec 13:45 — the daily in the same state. **Rollback copy for the daily** |
 | `spot-ladder-2026-12-25-1305.html` | 86,867 | 25 Dec 13:05 — the ladder after the audit change, before the closest-landing line. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1305.html` | 75,973 | 25 Dec 13:05 — the daily in the same state. **Rollback copy for the daily** |
 | `index-2026-12-25-1305.html` | 40,212 | 25 Dec 13:05 — the hub before it started reading the closest landing. **Rollback copy for the hub** |
@@ -82,3 +84,19 @@ The fault was the marker. `predict()` held the player's current input for the wh
 It now predicts the finish a player intends: level the wing, hold the line, flare at 3.2 m. Against the same 50 combinations the marker's number and the actual landing agree to a median of 0.11 m and a worst of 0.34 m when the player steers as assumed, and stay inside 2 m for every combination when they steer half as hard or twice as hard.
 
 Nothing in the physics, the spawn or the target changed. The other half of his sentence - nothing tells you when to let go - is now a single callout: at 10 m, if you are still banked, it says LEVEL OFF instead of 10 METRES, once.
+
+## One marker, one pilot (25 Dec, second pass)
+
+A second review found seven faults in the marker fix. All seven are fixed in this build. None of them touch the physics, the spawn or the target.
+
+1. LEVEL OFF was latched to the single frame that crossed 10 m, and only if you happened to be banked on that frame. It is a window now: any frame below 10 m while still banked, once per run.
+2. It said LEVEL OFF while the marker's pilot kept correcting. The words now say what the pilot does: LEVEL OFF, KEEP THE LINE.
+3. The marker's label says whose flight it describes. "if you hold the line" sits under the number.
+4. The title screen taught "bank hard to come down", which the marker's pilot does not do. Reworded: bank to lose the extra, then level the wing and hold the line.
+5. The flare numbers lived in four places. They are one family in `K` now: `flareAt` 3.2 (the score centre), `flareCue` 4.6 (where FLARE NOW fires and where the marker flares), `handsUp` 12 (the discipline badge, not a flare height). The copy bands and the score read from them. Obeying the callout the instant it appears flares at 4.6 and scores 91 of 250; taking the half second it allows flares at 3.2 and scores the lot.
+6. The marker drew two models at once: the intended pilot, and a second simulation whose stall warning could say YOU WILL STALL about a flight the marker was not predicting. One model now, and a brake that is becoming a stall gets its own callout, EASE OFF.
+7. The colour could be flat wrong because the error was bigger than the ring. The model's worst error against the pilot it describes is 0.26 m over the same 50 combinations, so the colour follows the number.
+
+Measured, the same 50 combinations, marker against the landing it actually produced: the pilot the page asks for median 0.10 m, worst 0.26 m, 50 of 50 inside 1 m; flaring at the score centre instead 1.62/1.87; steering half as hard 0.70/1.72; twice as hard 0.23/1.29; never steering after levelling 4.02/8.84.
+
+Known, and not fixed: when the line is already lost, the marker's pilot spends height correcting and can land worse than a player who flies straight. At 24 m up and 33 m off the line the marker says 66.7 m and the pilot it describes lands 67.0 m, while flying straight lands 48.2 m. The number is honest for the pilot it names, but it is not the best finish available; letting the pilot save the height when the line is gone is the next change.
