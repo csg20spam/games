@@ -10,6 +10,8 @@
 #   mount grep        the mounts are checked in the final text, not in the script's intent
 #   node --check      every .js and .mjs in the folder must parse
 #   --dry-run         everything above, then stop before git add
+#   --staged          publish the folder without moving games/bandra/, for a build that is
+#                     going to Pages to be driven or reviewed before anything links to it
 set -e
 
 FOLDER="$1"
@@ -198,6 +200,10 @@ fi
 # commit as a unit, so the alias and the folder it names become live together or not at all.
 case "$FOLDER" in
   bandra-next*)
+    if [ "$DRY" = "--staged" ]; then
+      echo "== 4b/4 staged push: the bandra alias is NOT moved, so nothing points at this build"
+      break
+    fi
     echo "== 4b/4 bandra alias -> $FOLDER"
     mkdir -p bandra
     cat > bandra/index.html <<ALIAS
