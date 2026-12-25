@@ -2194,7 +2194,11 @@
         obs.shadow.y = obs.sprite.y + (obs.kind === "pothole" ? 0 : 9);
         if (!obs.hit && this.invulnTimer <= 0) {
           const hitX = Math.abs(obs.sprite.x - this.playerX) < obs.hitHalfW + pHalfW;
-          const hitY = Math.abs(obs.sprite.y - this.playerBaseY) < obs.hitHalfH + pHalfH;
+          // a flat hazard cannot hit once its centre is behind the player's centre:
+          // the auto is 160 px tall and the box 121.5 px, so a pothole level with the player
+          // could take a heart while the player was already past it and changing lane
+          const hitY = Math.abs(obs.sprite.y - this.playerBaseY) < obs.hitHalfH + pHalfH &&
+            !((obs.kind === "pothole" || obs.kind === "dog") && obs.sprite.y > this.playerBaseY);
           if (hitX && hitY) {
             obs.hit = true;
             this.handleObstacleHit(obs);

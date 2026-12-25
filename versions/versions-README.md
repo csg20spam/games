@@ -24,6 +24,7 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-landing-2026-12-25-2010.html` | 81,166 | 25 Dec 20:10 — the daily as it was live before the crash-card wording rule: on a crash the part words still printed beside the zeroes (md5 `7a98c929`). **Rollback copy for the daily** |
 | `spot-ladder-2026-12-25-2010.html` | 91,322 | 25 Dec 20:10 — the ladder in the same state (md5 `7e179675`). **Rollback copy for the ladder** |
 | `block-puzzle-2026-12-25-2010.html` | 45,246 | 25 Dec 20:10 — Almari as it was live before the fit-rejection flash (md5 `36f80af3`). Not a spot build; kept here because this is where the rollbacks live |
+| `auto-raja-gen2-2026-12-26-0057.html` | 3,388,079 | 26 Dec 00:57 - Auto Raja route 1 as it was live before the flat-hazard fix (md5 `b99f7758`): a pothole or dog could take a heart once its centre was behind the player's, which is the lane-change clip this build removes **Rollback copy for Auto Raja** |
 | `spot-ladder-2026-12-25-1305.html` | 86,867 | 25 Dec 13:05 — the ladder after the audit change, before the closest-landing line. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-1305.html` | 75,973 | 25 Dec 13:05 — the daily in the same state. **Rollback copy for the daily** |
 | `index-2026-12-25-1305.html` | 40,212 | 25 Dec 13:05 — the hub before it started reading the closest landing. **Rollback copy for the hub** |
