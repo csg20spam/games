@@ -96,6 +96,8 @@ export const PATIENCE_OVERHEAD_S = CLOCK_FLAT_S;
 /* THE LONG-LEG ALLOWANCE. One number, one threshold, both named so a report can quote them. */
 export const LONG_LEG_M = 200;
 export const LONG_LEG_ALLOWANCE_S = 20;
+/* (1/4.07 - 1/6.5), the seconds per metre the clock underpays above the threshold. */
+export const LONG_LEG_PER_M_S = 0.0919;
 
 /* THE CLOCK IS THE SCORE, AND THIS IS THE RATE. The reference pays reward + round(secondsLeft *
    bonusPerSec) with its rate at 1.3x the fare's own value per second of its clock (median over
@@ -165,12 +167,20 @@ export function patienceFor(id, carryM = 0, box = false) {
      SO THE ALLOWANCE IS PAID ON LONG LEGS AND NOWHERE ELSE. A carry over 200 m gets 20 s
      added; nothing else moves. CLOCK_PACE_MPS IS NOT TOUCHED - it prices every fare, and
      loosening it would hand four good fares seconds they do not need to fix one that does.
-     The 20 s is added AFTER the box multiply, so it is 20 s on both paths rather than 20 s
-     that doubles for a boxed fare: 55 -> 75 unboxed, 109 -> 129 boxed.
+     THE DEFICIT IS LINEAR, SO A FLAT STEP IS THE WRONG SHAPE. At the priced 6.5 m/s against
+     the measured 4.07, every metre costs 1/4.07 - 1/6.5 = 0.0919 s more than the clock pays.
+     A flat +20 over 200 m over-covered a 200 m fare (deficit 18.4 s), under-covered the 258 m
+     one by 3.7 s (deficit 23.7), and gave a 199 m fare nothing at all against a real 18.3 s.
+     So the allowance is proportional above the threshold and zero below it:
+     LONG_LEG_ALLOWANCE_S + (carry - LONG_LEG_M) * LONG_LEG_PER_M_S.
+     It is added AFTER the box multiply, so it is the same seconds on both paths rather than a
+     number that doubles for a boxed fare.
      The carry here is the road the clock is priced on, not the matrix's straight-line carry,
      so a leg just under 200 m whose road is longer does get the allowance. That is the safe
-     direction: the allowance is worth 6.5 s per metre only if it is spent on road. */
-  const longLeg = carryM > LONG_LEG_M ? LONG_LEG_ALLOWANCE_S : 0;
+     direction: the allowance is only worth having if it is spent on road. */
+  const longLeg = carryM > LONG_LEG_M
+    ? LONG_LEG_ALLOWANCE_S + (carryM - LONG_LEG_M) * LONG_LEG_PER_M_S
+    : 0;
   return Math.round(base * (box ? 2 : 1) + longLeg);
 }
 

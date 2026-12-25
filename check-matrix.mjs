@@ -45,7 +45,8 @@ const bandNum = (k) => {
 };
 const BAND = { early: bandNum('early'), late: bandNum('late') };
 const wm = bandSrc[1].match(/widensAtShift:\s*(\d+)/);
-const WIDENS_AT = wm ? parseInt(wm[1], 10) : 3;
+if (!wm) throw new Error('BAND has no widensAtShift in phase2.js - a typed default here would print a shift the build does not have');
+const WIDENS_AT = parseInt(wm[1], 10);
 console.log('note: band read from phase2.js - early ' + BAND.early[0] + '-' + BAND.early[1] + ' m, late ' + BAND.late[0] + '-' + BAND.late[1] + ' m, widens at shift ' + WIDENS_AT);
 const stand = {};
 for (const d of DOORS) stand[d.id] = d.stand;
@@ -137,7 +138,13 @@ try {
   if (notComparable.length) console.log('note: row present but not comparable, so nothing was measured for ' + notComparable.join(', '));
   console.log('stands compared against collect/doors-linking.js: ' + compared + ' of ' + VENUES.length + ', mismatched ' + mismatched);
   if (notInLayer.length) console.log('note: no row in the doors layer, so nothing was compared for ' + notInLayer.join(', ') + ' - they take fares and their stands are vouched for only by phase2');
-} catch (e) { console.log('note: could not read collect/doors-linking.js (' + e.message + ')'); }
+} catch (e) {
+  /* A MISSING INPUT IS A FAIL, NOT A NOTE. This degraded to a note, so the reviewer deleted the
+     doors layer entirely and the gate still printed the fare surface and OK, exit 0 - the
+     strongest check in the file absent and the verdict clean. A line that reports on work it did
+     not do is the same fault as a hard-coded band. */
+  fail('could not read collect/doors-linking.js (' + e.message + ') - the stands were NOT compared and this build cannot be called clean');
+}
 
 // THE ASYMMETRY THAT MATTERS IS THE MATRIX AGAINST ITSELF, not against its own transpose.
 let asym2 = 0, over10 = 0, over20 = 0, worst2 = 0, worstPair = '';
