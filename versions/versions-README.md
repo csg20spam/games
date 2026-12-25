@@ -15,13 +15,15 @@ Every build of Spot Landing that has been live or handed over, kept whole so a b
 | `spot-ladder-2026-12-24-2155.html` | 83,917 | 21:55 — the 11:28 ladder with the distance wording fixed: the card, the rung line and the share card all say the number measures from the centre. Byte-identical to the canonical ladder. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-24-2210.html` | 73,156 | 22:10 — the daily with the same wording fix at the result card. Byte-identical to the canonical daily. Note it is the **same byte count as the file it replaces** (73,156) with a different md5: check the md5, not the size |
 | `spot-landing-loss-2026-12-24-1850.html` | 79,077 | 18:50 — the daily of 24 Dec (73,156 bytes) plus the loss card: a five-word name and one action line for each way a landing fails, a zeroed row that describes what happened instead of what the challenge wanted, and the 12 m downwind limit shown on the wind chip. Versioned only: not linked from the hub, not the canonical daily |
+| `spot-ladder-2026-12-25-1055.html` | 84,423 | 25 Dec 10:55 — the ladder as the other agent's key patch left it, before the audit change: the challenge row measured the autopilot alone. **Rollback copy for the ladder** |
+| `spot-landing-2026-12-25-1055.html` | 73,681 | 25 Dec 10:55 — the daily in the same state, before the audit change. **Rollback copy for the daily** |
 | `spot-ladder-2026-12-25-0345.html` | 83,741 | 25 Dec 03:45 — the ladder after the title fix and before the wind fix: the sound followed ground speed. **Rollback copy for the ladder** |
 | `spot-landing-2026-12-25-0345.html` | 73,156 | 25 Dec 03:45 — the daily before the wind fix, byte-identical to `spot-landing-2026-12-24-2210.html` above. **Rollback copy for the daily** |
 
-Live at 25 Dec 2026, 03:45:
+Live at 25 Dec 2026, 11:00:
 
-- `spot-landing.html` — 73,386 bytes, md5 `6675a913` — the daily with the centre wording fixed and the wind sound on airspeed
-- `spot-ladder.html` — 84,033 bytes, md5 `c47cb704` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airspeed
+- `spot-landing.html` — 75,973 bytes, md5 `85c3c0c8` — the daily with the centre wording fixed, the wind sound on airflow, and the two-row challenge audit
+- `spot-ladder.html` — 86,867 bytes, md5 `7b5d8a15` — five rungs with R4 crosswind 0.9, centre wording fixed, title says ladder, wind sound on airflow, two-row challenge audit
 
 Rolling back: copy the wanted file over the canonical name and publish. Nothing else refers to these files, so they are safe to keep indefinitely.
 
@@ -45,3 +47,15 @@ For the ladder change of the same night (title, share title and descriptions nam
 Both pages handed `audioWind` the ground speed, `air + wind.z`. On today's run that is 11.74 m/s against a wing doing 9.8, and it does not move when the wing turns: 253 rendered frames, straight and banked, every one of them 11.74. So a tailwind sounded like a gale the wing was not in, and a turn was silent.
 
 It now follows the wing's speed through the air: forward airspeed plus the sideways airspeed of a turn. Straight it is 9.8, at full bank 12.16 (`sqrt(9.8^2 + 7.2^2)`), measured in the same 253 frames. Nothing else moved: the touchdown-speed check still uses ground speed, and the physics audit returns the same twelve distances and the same 1.53 m best as the build before it.
+
+## The challenge audit, two rows (25 Dec)
+
+The audit had one row, `CHALLENGE AUDIT (conditions where the autopilot passes)`, and on a normal day it read `soft 0/12`. That reads as a broken challenge. It is not: the autopilot brakes early to lose height, so it arrives with energy 0.10 to 0.13 and has no flare left, which is a fact about the controller.
+
+So there are now two rows and they cannot be confused:
+- `CHALLENGE AUDIT, a player`: nine ways a person flies it, three lines (hold the line, bank to burn the height, bank then level) each flaring at 2.4, 3.2 or 4.0 m, on today's run. It reports how many land and the best distance. On 25 Dec it reads `landed 9 of 9, best 1.3 m (bank, then level, flare at 2.4 m, 843/1000)` with `soft 3/9`.
+- `CHALLENGE AUDIT, the autopilot`: the old row, labelled as the bot.
+
+A third line states that `r.sink` and `r.sinkLevel` are different numbers and only `sinkLevel` is gated. The `SOFTEST TOUCHDOWN` line is relabelled to say it reports `r.sink`, because it was being read against the 1.6 m/s soft gate and the two were never comparable.
+
+The first attempt at this row held the bank constant for the whole flight, and it read `landed 0 of 64` on a day when a modest player scores 920/1000 with a dead-centre landing. A constant bank is not how anyone flies; the row would have been the same false alarm in a new coat.
