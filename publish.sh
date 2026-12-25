@@ -149,6 +149,23 @@ if grep -RIn --include=*.js --include=*.html --include=*.json --include=*.mjs \
 fi
 echo "   no save fixture found"
 
+echo "== 3f/4 no module ships that nothing imports"
+# TWO VERSIONS OF ONE MODULE IS A SECOND SOURCE, and 146 shipped r7 and r15 together: r15 was
+# imported and r7 was left behind by an install-and-revert cycle, still advertised in the import
+# map so the next reader could not tell which one was live. A module in the folder that no other
+# file names is either dead weight or a missing import; either way it must not ship silently.
+STALE=""
+for f in $(cd "$FOLDER" && find . -type f \( -name '*.mjs' -o -name '*.js' \) | sed 's|^\./||' | sort); do
+  base=$(basename "$f")
+  hits=$(grep -rl --include=*.js --include=*.mjs --include=*.html -F "$base" "$FOLDER" | grep -v "$FOLDER/$f$" | wc -l)
+  if [ "$hits" -eq 0 ]; then STALE="$STALE $f"; fi
+done
+if [ -n "$STALE" ]; then
+  echo "   REFUSED: module(s) in the folder that nothing imports:$STALE"
+  exit 1
+fi
+echo "   every module is named by another file"
+
 echo "== 4/4 commit"
 if [ "$DRY" = "--dry-run" ]; then
   echo "   dry run: stopping before git add. Everything above passed."
