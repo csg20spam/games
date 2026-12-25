@@ -168,6 +168,12 @@ if [ -n "$STALE" ]; then
 fi
 echo "   every module is named by another file"
 
+echo "== 3h/4 the fare matrix holds together"
+# A WRONG NUMBER IN THE MATRIX IS INVISIBLE ON SCREEN: a short CARRY against a clock set from it is a
+# fare that cannot be finished, and nothing tells the player why. 148 was one step from shipping a row
+# that named 21 destinations where the matrix has 17 venues. check-matrix.mjs is the test.
+node check-matrix.mjs "$FOLDER" || { echo "   REFUSED: the fare matrix in $FOLDER does not hold together" >&2; exit 1; }
+
 echo "== 3g/4 no shared page loses a share-preview tag"
 # TWICE IN ONE DAY A LANE COMMITTED A STALE COPY OF A SHARED PAGE and silently reverted another
 # lane's work: 0f9296d took the Gully Kicks card off the hub, and 291e866 took the Spot Ladder
