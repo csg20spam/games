@@ -131,14 +131,26 @@ console.log('note: ' + asym2 + ' pairs measured both ways, over 10 m ' + over10 
 // THE FARE SURFACE, NOT JUST THE GEOMETRY. "506 legs, all clean" is a statement about distances;
 // what a player meets is the subset inside the shift's band. This prints that subset so a clean
 // line cannot be read as "every leg can carry a fare".
-const BAND = [60, 378];
-let inBand = 0, outBand = 0;
-for (const a of rows) for (const b in CARRY[a]) { const v = CARRY[a][b]; if (v >= BAND[0] && v <= BAND[1]) inBand++; else outBand++; }
-console.log('note: inside the ' + BAND[0] + '-' + BAND[1] + ' m band ' + inBand + ' of ' + (inBand + outBand) + ' legs; ' + outBand + ' can never carry a fare');
+// TWO BANDS, NOT ONE. The early band is [60,378] and the late band widens to [60,450] from shift 3,
+// so a leg between them is not undroppable - it is undroppable EARLY. Counting everything outside
+// the early band as "can never carry a fare" overstated impossibility by the 47 legs in that gap,
+// which is the same fault as the coverage line: a number that sounds like a statement about a set it
+// did not measure.
+const EARLY = [60, 378], LATE = [60, 450];
+let inEarly = 0, inLate = 0, gap = 0, never = 0, total = 0;
+for (const a of rows) for (const b in CARRY[a]) {
+  const v = CARRY[a][b]; total++;
+  const e = v >= EARLY[0] && v <= EARLY[1], l = v >= LATE[0] && v <= LATE[1];
+  if (e) inEarly++;
+  if (l) inLate++;
+  if (l && !e) gap++;
+  if (!l) never++;
+}
+console.log('note: ' + total + ' legs - ' + inEarly + ' inside the early band ' + EARLY[0] + '-' + EARLY[1] + ' m, ' + inLate + ' inside the late band ' + LATE[0] + '-' + LATE[1] + ' m, ' + gap + ' in the gap between them (dealable only from shift 3), ' + never + ' outside both and never dealable');
 let dead = [];
 for (const a of rows) {
   const best = Object.keys(CARRY[a]).reduce((m, b) => Math.min(m, CARRY[a][b]), Infinity);
-  if (best > BAND[1]) dead.push(a + ' (nearest ' + best + ' m)');
+  if (best > LATE[1]) dead.push(a + ' (nearest ' + best + ' m)');
 }
 if (dead.length) console.log('note: doors whose nearest venue is past the ceiling: ' + dead.join(', '));
 
