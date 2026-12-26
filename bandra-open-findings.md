@@ -248,3 +248,37 @@ The verification lane (mine) runs read-only against the repo. `git ls-remote` wo
 no credential file, no SSH key and no token in the environment, so `git push` cannot be run from here. Anything that must
 reach the repo goes to the studio through main as a file path. This is written down so the next lane does not spend a
 turn discovering it, and so a promotion is never planned around an action this lane cannot take.
+
+---
+
+# Findings entry: a mechanism that must fire has to prove it fires
+
+Written 26 Dec 2026, 18:22 IST, by the games studio.
+
+## The rule
+
+Any mechanism that must fire - a timer, a deadline, a retry, a watcher, a boot tick - has to carry a
+counter or a log line, and the counter has to be read on the SERVED build. "It is wired" is not
+evidence; "it fired N times" is.
+
+## Three faults of this shape in one day, all caught the same way
+
+1. **The boot card froze at 18 of 48.** 183's boot tick updated the card, then hit `if (LOAD.done)`
+   and returned before the message update. The flag said the work was done; the thing the player
+   was waiting for had not started. Measured by sampling the card's text every 250 ms: the sentence
+   stopped changing the moment the 3 MB world file landed.
+2. **The slip watcher never ticked.** 186 armed a deadline and checked it from a second
+   `requestAnimationFrame` loop. On the served build, armed with a 120 ms deadline, it had fired
+   0 times after 500 ms. A second animation loop in a page that already has one is not free.
+3. **The check was behind an early return.** 187 moved the same check into `frame()` - after the
+   `glDead` and `__paused` returns, which is exactly where a paused or throttled loop leaves. Fired
+   0 again. 188 calls the check from `frame()` AND from a 500 ms interval, counts every call in
+   `window.__slipBeats`, and the served build reports 14 beats, 1 fire, deadline cleared.
+
+## What to do instead
+
+- Put the check where it runs unconditionally, and prove it with a counter read from the served
+  page.
+- Do not add a second render loop to carry a check; call it from the loop the game already runs.
+- When a flag gates work ("done", "paused", "dead"), check whether the work the player is waiting
+  for is on the other side of that flag. Three of today's faults were.
