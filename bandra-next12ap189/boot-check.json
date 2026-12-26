@@ -1,0 +1,10 @@
+{
+ "folder": "bandra-next12ap189",
+ "commit": "pending at record time",
+ "at": "2026-12-26T18:31:20+05:30",
+ "consoleErrors": 0,
+ "consoleWarns": 0,
+ "jobError": null,
+ "drove": "cold load on a fresh profile, drivable at 8.5 s with BORA BORA on the plate at 43 m and PICK0 = shop BDR-108 with a planned drop at (20,-150.4) Bombay Coffee House; 30 s on the throttle moved the distance 43 m to 65 m (heading away from the shop, which sits behind-left of the spawn); console 0 errors, 0 warns",
+ "diag": "window.__job.handOver is the wrapper (payDiagHandOver) and job.carryFloor reads 20; no [pay] line was observed firing in this run because the car never reached the 7 m ring - the harness drive steered away from the shop. The diagnostic prints at the drop, so the first driven delivery on this build produces the line."
+}
