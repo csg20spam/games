@@ -174,6 +174,36 @@ No mesh, no side, no column is clean, and none is wholly wrong. **So the fix is 
 as drafted - 6,866 faces, each mirrored inside its own cell - and there is no per-street-side sign
 that would do it in two lines.**
 
+### The front-solid test, made at the world's own solid(): NOT clean either
+
+Proposed rule: flip u inside the face's cell when the front points into solid geometry, leave every
+other face alone. Tested on the same 14,816 faces with `world.solid(x, z, 0.3)` sampled 2 m along
+each face's normal and 2 m behind it.
+
+| | front solid | front open |
+|---|---|---|
+| wrong (6,866) | 5,874 (85.6%) | 992 |
+| right (7,941) | 7,167 (90.3%) | 774 |
+
+45.0% of front-solid faces are wrong (5,874 of 13,041) against a 46.3% base rate - no separation.
+Front-open faces are 56.2% wrong, the opposite way. Radius sweep 0.5 / 1.0 / 2.0 m, in case 2 m was
+reaching across the street: wrong 98.3% / 93.0% / 85.6% solid, right 98.3% / 94.9% / 90.3% solid.
+The same answer for both classes at every radius. **The rule is dead: it would flip 13,041 of
+14,816 faces, 88 per cent of the band, and take the correct half with it.**
+
+Why it cannot work, and worth keeping: at 0.5 m, **14,364 of 14,816 faces (97.0%) are solid on BOTH
+sides.** A wall face sits on a footprint boundary, so solid() has no street side to name for almost
+any of them; only 452 faces resolve one solid side and one open. solid() is a footprint test, not a
+front/back test - which is why it answered the 267-of-494 question (building-scale: is there open
+street behind this wall) and cannot answer this one (face-scale: which way does this face look).
+
+Carry this caveat with the census figure: the du sign follows the triangle's winding order, and
+nearly every facade2 triangle is wound so its normal points into the mass, so "46.3% wrong" means
+"u falls along up cross normal", not "along the street's right". Winding-free re-measure on the 452
+faces whose street side resolves (u per metre along up cross outward): 195 rising, 257 falling,
+43.3% wrong - consistent with the census, but a small and biased sample of exposed walls, so a
+consistency check rather than proof.
+
 Second test, because a near-uniform 46% could also mean the census is secretly measuring triangle
 winding rather than u: for every face I cast a 7 m ray from 0.06 m off the centre along the normal
 and along its negation, against the facade2 meshes only. Wrong faces hit something along their
