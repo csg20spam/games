@@ -231,8 +231,8 @@
    "sha256": "4cca532fc9a85c641d755d730701a5b01ad191b97439b620874b3106905269f2"
   },
   "boot-check.json": {
-   "sha256": "3a85138aea7534286c0bb56a6fa22151f0cb3a7b318b115f7ebd90037d83d1af",
-   "bytes": 1457
+   "sha256": "00ed1998d29f423eafa177389af918c371228df2f7f748c698d99fd19e5982f4",
+   "bytes": 530
   }
  }
 }

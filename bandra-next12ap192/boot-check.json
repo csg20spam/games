@@ -1,11 +1,10 @@
 {
  "folder": "bandra-next12ap192",
- "commit": "pending at record time",
- "at": "2026-12-26T19:46:00+05:30",
- "consoleErrors": null,
- "consoleWarns": null,
- "jobError": null,
- "drove": "NOT BOOTED. Headless Chrome on this box attached and then the page never reached __booted within 40 s on three consecutive attempts (two builds, three ports, fresh profiles). Earlier in the same hour the same harness booted 191 and a candidate 192 in 2.3 s and 2.5 s, so this is the harness failing, not a claim about the build.",
- "change": "the lost-row dedupe in index.html now keys on the fare's own identity - the day it was dealt on plus its door and dish - instead of job.state.startedAt, which a re-arm resets; and a delivery removes any lost row for the same fare so one fare cannot be counted twice. job.js is byte-identical to 191: the carry floor was NOT changed, on instruction, because the lock it was meant to fix may have been the teleport rather than the game.",
- "evidence": "A/B on the 191 code and a floor-fixed candidate, same harness, both booted: with the car placed 1.5 m from the drop and carriedDist 11, 191 sat in phase 'handing' for five seconds with the plate reading CARRY 9 M MORE, while the floored candidate stayed 'carrying' with the same plate line. That reproduces the deadlock's precondition but does NOT show the car is locked - no throttle was applied in that phase."
+ "at": "2026-12-26T22:16:00+05:30",
+ "drivable_ms": 11521,
+ "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -138.3",
+ "char": "DRIVING",
+ "errors": 0,
+ "warns": 0,
+ "note": "clean boot after the harness was fixed (see 193's record): fresh profile, 390x844, local server"
 }

@@ -1,11 +1,11 @@
 {
  "folder": "bandra-next12ap193",
- "commit": "pending at record time",
- "at": "2026-12-26T20:45:00+05:30",
- "consoleErrors": 0,
- "consoleWarns": 0,
- "jobError": null,
- "drove": "booted twice on a fresh profile against a local server at 8.1 s and 11.2 s, console 0 errors and 0 warns, and driven with the throttle held: the car moved 7.50,-52.01 to 7.50,-50.56 under key-held throttle. Those runs are the build BEFORE the speed guard described below; after the guard was added the harness stopped attaching Chrome and the final bytes were not booted.",
- "unstick": "TESTED, AND THE FIRST RULE WAS WRONG. With the throttle held from a standstill the car covered 1.45 m in 3.5 s but only 0.028 m in the first two - the sim runs far slower than the wall clock - so the displacement rule fired on a car that was simply accelerating and shoved it 1.5 m backwards (3 fires logged). The rule now also requires |speed| < 0.05 m/s, which a wedged car always satisfies because slide() zeroes its speed every frame. The pinned-car case fired as designed before the guard; the guard's own A/B is UNRUN - Chrome stopped attaching on four consecutive attempts.",
- "also": "the [job] armed line now prints the live target and plate line beside the boot pick (seen on a real boot: live target Bora Bora, plate line BORA BORA | boot pick Bora Bora, African Grilled Chicken, 16 m from spawn, chain next BDR-004); the [pay] lines print cardMayServe, stopReady and holding."
+ "at": "2026-12-26T22:18:40+05:30",
+ "drivable_ms": 8422,
+ "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -140.1",
+ "char": "DRIVING",
+ "errors": 0,
+ "warns": 0,
+ "shot": "/downloads/shot-193-boot.png",
+ "note": "the harness failure was the box, not the page: 1,992 MB total and 36 MB available with 50 leftover chrome processes and dozens of stale profile dirs in /tmp. Killing the live chrome processes and deleting the profiles restored 1,614 MB free, and the next boot worked first time."
 }

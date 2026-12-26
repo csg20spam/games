@@ -1,0 +1,11 @@
+{
+ "folder": "bandra-next12ap194",
+ "at": "2026-12-26T22:19:20+05:30",
+ "drivable_ms": 7982,
+ "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -140.1",
+ "char": "DRIVING",
+ "errors": 0,
+ "warns": 0,
+ "shot": "/downloads/shot-194-boot.png",
+ "note": "carries the unstick's third term: the window is sim seconds, not wall seconds"
+}
