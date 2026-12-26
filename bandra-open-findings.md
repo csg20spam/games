@@ -519,3 +519,31 @@ recorded"). Non-null with an empty ledger means the write path; non-null with a 
 
 Not reproducible from this lane: __step costs about a second a tick in headless with the crowd and traffic
 running, so a teleport-and-dwell fare does not finish inside a run. The playthrough lane can drive it.
+
+
+## shop-uv-face2: attempted, measured on the page, worse than not doing it (27 Dec 05:20)
+
+PULLED from 200. Six poses, readable shop names in frame: 198 has 8 reversed of 33; 199, with the pass
+mounted, has 21 of 33 - the number the pass exists to move went the wrong way by 2.5x - plus three names
+no longer readable at all and one board sheared diagonally.
+The frame that settles it, the dessert cluster at BDR-258: on 198 three clean plates read KUNAFA World,
+CHOCOLATERIA San Churro and BOMBAY BRIOCHE; on 199 those three collapse to slivers with fragments of
+Devanagari and one blue plate with nothing readable. That is the name band's UV scaled into a fraction of
+its face, not a mirroring error.
+The BAKERY question has two answers: the small background BAKERY fascias read forward on 199 where they
+were mirrored on 198, and the big red BAKERY at Merwans, forward on 198, reads mirrored on 199. Masa
+Bakery Bandra the same. The pass moves which signs are right rather than making them right.
+Two separate faults in one module: the road-side decision is still wrong on most faces, and the reflection
+now also corrupts the UV scale on some. Treat them as two problems when someone comes back to it.
+Kept from the lane's work: the bucketed road-vertex lookup took the scan from 7,491 ms to 974 ms and the
+mount is invisible in boot, so the cost problem is solved even though the geometry is not.
+
+## The accounting fix that is 200 (27 Dec 05:20)
+
+192's reload dedupe called fareIdentity from the frame loop, which cannot see a const declared in the
+ledger's own block - the same scope trap the file already documents two lines above for the ledger
+itself. The call threw "fareIdentity is not defined" between the accepted hand-over and the write, so
+from 192 onward a delivered fare drew its receipt and recorded nothing: no row, no score, no handover
+count. Fixed by handing it out on window the way the ledger already is, and calling it through window at
+both call sites. Proved on 200: a hand-over drove phase carrying -> done and the ledger went 0 -> 1,
+where on 198 the same path left it empty.
