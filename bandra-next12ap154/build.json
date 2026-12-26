@@ -103,8 +103,8 @@
    "sha256": "28c2ac46465edf98f3b9afb76009b5305887005dd771c25bf01daae6cab04ef8"
   },
   "game/job.js": {
-   "bytes": 154487,
-   "sha256": "27690c06b64179e3043f4eb9112aae823a868acbf334b7038d90fe2a4e356e1d"
+   "bytes": 156164,
+   "sha256": "2134e53a4141ddfe20b8e6dfc1863d47f1fcf63113bd2968852970a78dc19751"
   },
   "game/lost.js": {
    "bytes": 4878,
@@ -167,8 +167,8 @@
    "sha256": "b1535f56d7b0175b64a6bc71eb6231b651b808069bbed06ac8dfcf3add8d7407"
   },
   "index.html": {
-   "bytes": 230707,
-   "sha256": "b9d5dbba8984e30702c47476a074c1e6485c44a5f9fbf6ed08ca089a0ae5dcb9"
+   "bytes": 230143,
+   "sha256": "7e46866d6bfef3e02bcc4b4ed2b80713ee508149ba7c53add1face37fa4699c6"
   },
   "lighting.mjs": {
    "bytes": 19546,

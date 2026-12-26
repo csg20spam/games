@@ -1108,8 +1108,30 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
      60 s of walking at any frame rate. Measured before this: at 3.5 fps a 60 s dish got
      the player 38 m of a 100 m carry, so the clock was unwinnable on a slow phone and
      read as unfair rather than hard. */
+  /* THE CARD MAY NOT COST FARE TIME, AND THE STOP MAY NOT BE A PAUSE BUTTON (154).
+     A playthrough opened the reset card mid-fare and read 0:42 on the plate before the tap and
+     0:36 after CANCEL, with the car stationary the whole time: reading a safety question cost six
+     seconds of a fare. So the clock stops while the card is up.
+     WHAT STOPS IT BEING FARMED: the stop is capped at six seconds of WALL time per fare, and the
+     allowance is cleared when the next fare arms. A card takes two to four seconds to read, so the
+     honest case is always covered; a player who opens the card to think cannot buy more than six
+     seconds, once, and cannot drive while the card is up because the scrim takes the input. The
+     accumulator counts wall time rather than sim time because wall time is what the player spent. */
+  const CARD_PAUSE_CAP_S = 6;
   function tick(px, pz, dt) {
-    const sim = Math.max(0, dt || 0);        /* the world's own clamped step: one clock */
+    let sim = Math.max(0, dt || 0);        /* the world's own clamped step: one clock */
+    try {
+      const ask = window.__askConfirm;
+      if (ask && typeof ask.isOpen === 'function' && ask.isOpen()){
+        const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        const cp = st.cardPause || (st.cardPause = { sec: 0, last: nowMs });
+        const wall = Math.max(0, (nowMs - cp.last) / 1000);   /* the true wall gap: the cap below is what bounds it */
+        cp.last = nowMs;
+        const was = cp.sec;
+        cp.sec = Math.min(CARD_PAUSE_CAP_S, cp.sec + wall);
+        if (was < CARD_PAUSE_CAP_S) sim = 0;   /* the clock resumes the moment the allowance is spent */
+      } else if (st.cardPause) st.cardPause = null;
+    } catch (e) { /* a broken card must never stop the clock */ }
     worldT += sim;
     const now = worldT;
     const el = sim;
@@ -1659,7 +1681,7 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
       word = next.verb || 'cold';
       orderLine = next.orderLine || '';
       st.phase = 'toShop'; st.dist = 0; st.left = patience; st.cold = false;
-      st.fareT = 0; st.stopHeld = 0; stopSince = 0;
+      st.fareT = 0; st.stopHeld = 0; stopSince = 0; st.cardPause = null;   /* a new fare gets its own card allowance */
       customer = null; st.noDrop = false;   /* no fare inherits the last fare's destination */
       st.carriedFor = 0; st.startedAt = realS(); st.lostAt = 0;
       st.spill = 0; st.spilled = false; st.spillAt = 0; st.carriedDist = 0;

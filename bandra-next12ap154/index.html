@@ -2352,39 +2352,24 @@ try {
         try {
           let atRisk = '';
           try {
-            /* ANY LIVE FARE IS SOMETHING TO LOSE, INCLUDING ONE NOT YET PICKED UP (153a).
-               The first gate only counted a dish in hand or metres already driven, so the
-               commonest case of all slipped through: a fare armed and not yet collected, which
-               the door then replaced with no question. Acceptance found it on 153 - BOMBAY COFFEE
-               HOUSE 67 m replaced by BORA BORA 71 m in one tap, with the button relabelled DAY 360
-               ON. phase 'toShop' IS a live fare; the only states that are not are 'done' (paid)
-               and 'lost' (already gone), and 'ordering' is the dish being chosen. */
+            /* ASK ONLY WHEN THERE IS SOMETHING TO LOSE, AND A FARE IN 'toShop' IS NOT IT (154).
+               The gate asks for a dish in hand, metres already driven, or a day with results
+               banked - 153's behaviour, restored deliberately.
+               A WIDER GATE WAS BUILT AND WITHDRAWN THE SAME MORNING. It also asked for any live
+               fare, including one armed and not yet collected, on the argument that the door
+               replaces it. Acceptance showed what that costs: a card in front of the first tap of
+               every daily, on a fresh load, for a fare the player has not started. That is the
+               speed bump this block exists to avoid, and the playthrough withdrew the finding.
+               So a fresh armed fare is the one case that goes through unasked. */
             const st = job && job.state;
-            const ph = st && st.phase;
-            const LIVE_PHASES = { toShop: 1, ordering: 1, carrying: 1, handing: 1 };
-            if (ph && LIVE_PHASES[ph]){
-              atRisk = (st.carriedDist || 0) > 0
-                ? 'the fare you have driven ' + Math.round(st.carriedDist) + ' m of'
-                : 'the fare you are on';
+            if (st && (st.phase === 'carrying' || st.phase === 'handing' || st.phase === 'ordering')){
+              atRisk = 'the dish you are carrying';
+            } else if (st && (st.carriedDist || 0) > 0){
+              atRisk = 'the fare you have driven ' + Math.round(st.carriedDist) + ' m of';
             }
-            /* A DAY IN PROGRESS IS ALSO SOMETHING TO LOSE, even with no fare banked yet: starting
-               it again rewrites the record with parts null and puts him back on fare 1. */
             const d = window.__phase2 && window.__phase2.readDaily && window.__phase2.readDaily();
-            if (!atRisk && d && !d.finishedAt && d.day)
-              atRisk = (d.results || []).length
-                ? 'the day you are ' + d.results.length + ' fare' + (d.results.length === 1 ? '' : 's') + ' into'
-                : 'the day you have started';
-            /* THE TWO CHECKS, AND THEY ARE THE ONLY TWO THAT CAN FAIL THIS BLOCK.
-               1. ARMED-FARE CANCEL. Load the build and touch nothing: the boot fare is armed at
-                  phase 'toShop'. Tap TODAY'S FIVE. A card must open saying "the fare you are on".
-                  Tap CANCEL. phase must still be 'toShop' and the plate's distance must be the
-                  same number it was before the tap - measured 43.29518448973281 before and after.
-               2. DAY-IN-PROGRESS SECOND TAP. Tap again and START THE DAY: the door reads DAY N ON.
-                  Tap a third time: the card must open again, because starting a day that is
-                  already running rewrites its record with parts null and sends him back to fare 1.
-               If either tap goes straight through, the phase list has lost a state. The defect
-               this block fixes was exactly that: a live fare in 'toShop' matched none of the three
-               states the old gate counted, so the commonest tap of all destroyed a fare silently. */
+            if (!atRisk && d && !d.finishedAt && d.day && (d.results || []).length)
+              atRisk = 'the day you are ' + d.results.length + ' fare' + (d.results.length === 1 ? '' : 's') + ' into';
           } catch (err) { atRisk = ''; }
           if (atRisk) {
             const q = "Start today's five?\n\nThis replaces " + atRisk + '. Your cards are kept; the run in progress is not.';
@@ -2398,6 +2383,14 @@ try {
           if (r && r.ok) dailyBtn.textContent = 'DAY ' + r.day + ' ON';
         } catch (err) { console.warn('[daily] button:', err && err.message); }
       });
+      /* THE DOOR HAS TO SAY WHAT IT WILL DO, NOT WHAT IT COULD DO (154). Reload an in-progress
+         day and the chip read TODAY'S FIVE while the day was active, so a button that would
+         restart a day in progress looked like the button that starts one. The label is restored
+         from the record at mount, the same record startDaily reads. */
+      try {
+        const d0 = window.__phase2 && window.__phase2.readDaily && window.__phase2.readDaily();
+        if (d0 && d0.day && !d0.finishedAt) dailyBtn.textContent = 'DAY ' + d0.day + ' ON';
+      } catch (e) { console.warn('[daily] label:', e && e.message); }
       document.body.appendChild(dailyBtn);
     } catch (e) { console.warn('[daily] door:', e && e.message); }
     try {
