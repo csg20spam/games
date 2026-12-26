@@ -356,3 +356,63 @@ shift card. With one condition: if the next session opens with a wedge in the fi
 minutes, they stop. Their session had three wedges in twenty-three minutes and one of them cost
 them the fare. That is the whole experience they took away, and it is why the unstick outranks
 scoring, dedupe and polish.
+
+## The building boxes stand in front of the walls: the overhang table
+
+Measured on 191, in-page: for each of the 28 boards, march outward from the drawn fascia along its
+own street normal in 5 cm steps asking `world.solid(x, z, 1.05)` until it answers false. `solid` is
+a circle-vs-AABB test, so the box edge sits at (clear distance - 1.05). The fascia is the board
+quad, 5-6 cm off the facade, so it is the drawn frontage to within a centimetre. **At every door
+measured, the drawn frontage is itself inside the box.**
+
+| shop | street | box edge in front of the drawn frontage |
+|---|---|---|
+| Eat Around the Corner | 24th Road | 2.15 m |
+| Doner Shack | Waterfield Road | 2.00 m |
+| Tavaa Restaurant | 24th Road | 1.75 m |
+| ELCO | Hill Road | 1.65 m |
+| Maaji's Foods | Vaidya Marg | 1.45 m |
+| Kuuraku | Swami Vivekanand Rd | 1.45 m |
+| Bora Bora | RK Patkar Marg | 1.35 m |
+| Bombay Coffee House | Waterfield Road | 1.30 m |
+| Seasee | Swami Vivekanand Rd | 1.25 m |
+| Hakkasan | Waterfield Road | 1.15 m |
+| Copper Chimney | Linking Road | 1.10 m |
+| GOH JIA TING | RK Patkar Marg | 1.10 m |
+| Dessertaria | Linking Road | 1.05 m |
+| Sixteen 33 | 16th Road | 0.85 m |
+| Tamari | 16th Road | 0.60 m |
+| Bombay Brioche | 16th Road | 0.55 m |
+| Chocolateria San Churro | 16th Road | 0.50 m |
+| Kunafa World | 16th Road | 0.50 m |
+| Pomodoro | 16th Road | 0.45 m |
+| Vietnom Mumbai | 23rd Road | 0.45 m |
+| The Bar Stock Exchange | 33rd Road | 0.15 m |
+| Persian Darbar, Masa Bakery, Merwans Cake Shop | | solid past 4 m |
+
+**Until the boxes are right, the pavement on 24th Road is a two metre invisible wall.** A car
+standing at that kerb among the bollards is inside a rectangle `collide()` pushes it out of, with
+nothing drawn there: `slide()` zeroes the speed and the car stops dead against a wall that does not
+exist. That is the wedge. The unstick in 194 frees a car from it; it does not fix it, and nobody
+should later read 194 as having fixed it.
+
+The error runs both ways per building - Bar Stock Exchange is 0.15 m fat, Eat Around the Corner is
+2.15 m - so no global inset can correct it: an inset big enough for 24th Road would bury the 33rd
+Road building's frontage inside its own wall.
+
+## Where bldbox comes from, and whether it can be regenerated
+
+- The consumer reads `W.bldbox`: base64 in the world payload, int16 at 0.1 m, **2,966 boxes for
+  2,966 buildings** (`stats.buildings`), one axis-aligned rectangle per building. `solid()` and
+  `collide()` walk that array and nothing can add to it after init.
+- The payload is an exporter artifact. **The exporter is not in this repository** - no script here
+  writes `bldbox`, and the file name carries a content hash (`bandra-world-2km.087b2993b724.gz`),
+  so it was produced elsewhere and copied in.
+- It can still be re-derived, because the payload carries the geometry the boxes are supposed to
+  match: `walls` (four groups of wall geometry), `roofs`, `pave`, `paveMask`, `roads`. A one-off
+  offline script can read the payload, and for each of the 2,966 boxes intersect the wall geometry
+  inside it to find the drawn facade planes and shrink the rectangle to them. Seconds of work per
+  run, no exporter needed, and the result is a new bldbox to repack and re-hash.
+- What that changes downstream: crowd and prop placement reads the same `solid()`, so a tighter
+  box moves figures and props outward as well as freeing the pavement. That is why the boxes are a
+  job of their own, not a line in a gameplay build.
