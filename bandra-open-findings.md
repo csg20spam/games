@@ -472,3 +472,28 @@ The comment above the frontage correction says each edge is moved to 10 cm outsi
 the code puts it on the fascia. The independent measurement agrees with the code (0.00 to 0.03 m of
 wall remaining on all 22 doors), so the code is right and the comment is wrong. Fix the comment the
 next time that file is opened - not in a build of its own.
+
+
+## 199: two comment fixes, no behaviour (from main, 27 Dec 04:33)
+
+198 is the freeze: the build Chirag is offered in the morning. No more builds of the game until he answers.
+
+1. bandra-carve.mjs's generated header still credits tools-gen-carve.mjs and collect/doors-linking.js as its
+   source. It is generated from bandra-faces.mjs, which is the union of the 24 VENUES and the 23 declared
+   doors, and doors-linking's own header now says it is hand-kept and NOT the carve's input. The two
+   headers contradict each other. One line, in tools-gen-carve.mjs so the generated file carries it.
+
+2. collect/doors-linking.js's corrected header opens "the SIXTEEN armed doors". The game's armed count is
+   22 and has been across 195 to 198; the sixteen is a different set (shopfront-bearing and dealable). A
+   reader who sees "armed" takes it for the game's number, which is the exact mistake that header exists to
+   apologise for. Say shopfront-bearing, or name which sixteen. It also lists five readers; index.html is a
+   sixth, at line 710 plus its import-map entry and its modulepreload.
+
+## shop-uv-face2, measured on 198 (27 Dec 04:33), for whenever 199 happens
+
+Mounted on a scratch copy of 198: faces 85,910, quads 45,925, roadMeshes 86, gridCells 2,223,644,
+roadMissing 0, revBefore 37,257, written 227,522, revAfter 61, fwdAfter 45,864 of 45,925.
+Cost by the module's own timers: gridMs 321, scanMs 7,491 - 96 per cent is the per-face scan, so a
+build-time precompute must target the scan, not the road grid. It does not report atlasW/atlasH/cols/rows/
+cellWidthPx/cellHeightPx, so index.html's gate rejects it with "atlas/cols mismatch ,,,,," and the pass
+switches itself off. The residual is a third number (61) against the lane's 288 and the module's own 1.
