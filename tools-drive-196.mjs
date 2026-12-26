@@ -1,19 +1,21 @@
-// Drive instrument for the three doors, 27 Dec 03:35.
-// Usage: node tools-drive-196.mjs <build-url> <door-name-fragment>
-// Places the car 6 m out in the street, calibrates the heading offset in-page (drive 30 frames at
-// heading 0, measure the travel direction, subtract), then drives with the throttle held and
-// reports the signed distance to the fascia, the deepest point reached, whether it stopped, and
-// the nearest drawn surface from the car centre.
-// KNOWN STATE: the heading offset is real (about 48 degrees at Merwans), so any run that assumes
-// heading == travel direction drives along the frontage instead of into it. The calibration below
-// is written for that and has not yet produced a completed run: the harness timed out on it.
-// One clean run on 196 without calibration: car closed from 5.99 m to 4.55 m of the Merwans fascia
-// in 120 frames, still moving at 2.4 m/s, so it had not reached the wall inside the frame budget.
+// Drive instrument, 27 Dec 03:39. Usage: node tools-drive-196.mjs <build-url> <door-name-fragment>
+// Heading convention settled: the game's forward is (sin h, -cos h), so a car aimed at a wall whose
+// outward normal is (nx, nz) needs h = atan2(-nx, nz). The earlier runs used atan2(-nx, -nz), which
+// is the mirror in z, and that is why they ran along the frontage instead of into it.
+// Guard: refuses to start below 1.2 GB MemAvailable or with more than 6 browser processes, and says
+// so with the numbers. A starved browser loading a 3 MB world attaches and never boots, and that
+// looked for an hour like a car that would not move.
 import {spawn} from 'child_process';import fs from 'fs';
 const LOG='/tmp/drive196.log';try{fs.unlinkSync(LOG);}catch(e){}
 const say=m=>{try{fs.appendFileSync(LOG,m+'\n');}catch(e){}};
 say('BEGIN');
 setTimeout(()=>{say('HARD_TIMEOUT');process.exit(0);},95000);
+const mem=fs.readFileSync('/proc/meminfo','utf8').match(/MemAvailable:\s+(\d+)/);
+const availMB=mem?Math.round(+mem[1]/1024):0;
+let chromeN=0;
+try{for(const p of fs.readdirSync('/proc')){if(!/^\d+$/.test(p))continue;try{const c=fs.readFileSync('/proc/'+p+'/cmdline','utf8');if(c.indexOf('goog'+'le-chrome')>=0)chromeN++;}catch(e){}}}catch(e){}
+if(availMB<1200||chromeN>6){say('REFUSED: '+availMB+' MB available, '+chromeN+' browser processes');say('DONE');process.exit(0);}
+say('guard ok: '+availMB+' MB available, '+chromeN+' browser processes');
 const URL=process.argv[2],WANT=process.argv[3]||'Merwans',DP=23100+Math.floor(Math.random()*80);
 spawn('/usr/bin/google-chrome',['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--remote-debugging-port='+DP,'--user-data-dir=/tmp/d6-'+Date.now(),'--window-size=390,844','about:blank'],{stdio:'ignore'});
 let ok=false;for(let i=0;i<40;i++){try{await (await fetch('http://127.0.0.1:'+DP+'/json/version',{signal:AbortSignal.timeout(700)})).json();ok=true;break;}catch(e){await new Promise(r=>setTimeout(r,250));}}
@@ -35,18 +37,14 @@ const d=JSON.parse(fs.readFileSync('/tmp/doors-three.json','utf8')).find(x=>x.na
 const r=await ev(`(function(){
   var W=window.__world,T=window.__THREE,s=W.scene,c=W.car;
   var fx=${d.fx},fz=${d.fz},nx=${d.nx},nz=${d.nz};
-  var tgt=Math.atan2(-nx,-nz);            /* direction we want the car to travel */
+  var tgt=Math.atan2(-nx,nz);              /* forward = (sin h, -cos h), so travel (-nx,-nz) needs h = atan2(-nx, nz) */
   function place(h){c.x=fx+nx*6; c.z=fz+nz*6; c.speed=0; c.steer=0; c.heading=h;}
   function step(n){window.__step(n,1/60);}
-  /* calibrate: drive 30 frames at heading 0 and see which way the car actually goes */
-  place(0); step(30);
-  var dx=c.x-(fx+nx*6), dz=c.z-(fz+nz*6);
-  var phi=Math.atan2(dx,dz);              /* actual travel direction at heading 0 */
-  var hUse=tgt-phi;                        /* heading that makes travel point at the wall */
-  /* verify the correction points at the wall */
+  var hUse=tgt;
   place(hUse); step(30);
   var d1=(c.x-fx)*nx+(c.z-fz)*nz;
   var verified=d1<5.6;
+  var probe={heading:+c.heading.toFixed(3),travel:[+(c.x-(fx+nx*6)).toFixed(2),+(c.z-(fz+nz*6)).toFixed(2)]};
   place(hUse);
   var traj=[],stop=null;
   window.dispatchEvent(new KeyboardEvent('keydown',{code:'ArrowUp',key:'ArrowUp',bubbles:true}));
@@ -67,7 +65,7 @@ const r=await ev(`(function(){
       if(near===null||hs[h].distance<near.d)near={d:+hs[h].distance.toFixed(2),th:Math.round(th*180/Math.PI),surf:nm};
       break;}
   }
-  return JSON.stringify({name:'${d.name}',phiDeg:Math.round(phi*180/Math.PI),hUse:+hUse.toFixed(2),
+  return JSON.stringify({name:'${d.name}',probe:probe,hUse:+hUse.toFixed(2),
     verifiedHeading:verified, probeD:+d1.toFixed(2), stoppedAtFrame:stop,frames:traj.length*6,
     deepestD:Math.min.apply(null,traj.map(function(t){return t.d;})),
     finalD:+((c.x-fx)*nx+(c.z-fz)*nz).toFixed(2),
