@@ -59,8 +59,8 @@
    "sha256": "9c7110d9494842a7e660b0e5a5e297724383d47f10f2f9b4bc776f9e23a070b5"
   },
   "collect/doors-linking.js": {
-   "bytes": 16562,
-   "sha256": "919acb2387b402efbb7a246d34c7f4f67ea08cc07edd2ca4b3c74a3eacfa434c"
+   "bytes": 16650,
+   "sha256": "299d92360a31efca803d420879cf840e1e7b587b00669218705351a26dd65d56"
   },
   "collect/handover.js": {
    "bytes": 3173,
@@ -188,7 +188,7 @@
   },
   "index.html": {
    "bytes": 247919,
-   "sha256": "76529b98a85cd65f22d201caaf42601d82fd69fefe7a998dc20f631af92cf960"
+   "sha256": "060aeb8496a15b2c95c3c99d9b3d2ce3fd99c8afdd661503dd355615800fde91"
   },
   "lighting.mjs": {
    "bytes": 19546,

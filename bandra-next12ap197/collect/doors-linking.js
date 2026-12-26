@@ -57,7 +57,7 @@ const DISHES = {
   'BDR-094': { dish: 'mutton raan biryani', also: '', fare: 11 },
   'BDR-103': { dish: 'mutton biryani', also: '', fare: 11 },
   'BDR-108': { dish: 'African Grilled Chicken', also: '', fare: 10 },
-  'BDR-109': { dish: 'chilli crab', also: '', fare: 10 },
+  'BDR-109': { dish: 'Prawns Black Bean Cantonese Style', also: '', fare: 10 },
   'BDR-198': { dish: 'Truffle Fries', also: '', fare: 10 },
   'BDR-235': { dish: 'Pho With Chicken', also: '', fare: 12 },
   'BDR-258': { dish: 'brioche', also: '', fare: 10 },
@@ -66,7 +66,7 @@ const DISHES = {
   'BDR-267': { dish: '1633 Chilli Chicken', also: '', fare: 10 },
     'BDR-055': { dish: 'mastani', also: '', fare: 10 },
   'BDR-063': { dish: 'yakitori', also: '', fare: 10 },
-  'BDR-064': { dish: 'ramen', also: '', fare: 10 },
+  'BDR-064': { dish: 'Chicken Vietnamese Pho Soup', also: '', fare: 10 },
   'BDR-079': { dish: 'dim sum', also: '', fare: 10 },
   'BDR-119': { dish: 'filter coffee', also: '', fare: 10 },
   'BDR-127': { dish: 'roast chicken', also: '', fare: 10 }
@@ -81,7 +81,7 @@ export const DOORS = [
   { id: 'BDR-094', name: 'Persian Darbar', street: 'Linking Road', walk_m: 430, cuisine: '', line: 'Mughlai on Linking Road. Mutton raan biryani.', playable: true, stand: [231.4, 207.21], stand_source: 'plan', face: [234.6, 202.0, 236.4, 206.7], face_visible: true, face_shared: [], fascia: [235.93, 205.47], shopfront_m: 4.85, dish: 'mutton raan biryani', also: '', fare: 11 },
   { id: 'BDR-103', name: 'Tavaa Restaurant', street: '24th Road', walk_m: 368, cuisine: '', line: 'North Indian on 24th Road. Mutton biryani.', playable: true, stand: [-219.35, 263.81], stand_source: 'plan', face: [-216.2, 260.7, -216.7, 265.4], face_visible: true, face_shared: [], fascia: [-216.56, 264.11], shopfront_m: 2.8, dish: 'mutton biryani', also: '', fare: 11 },
   { id: 'BDR-108', name: 'Bora Bora', street: 'RK Patkar Marg', walk_m: 47, cuisine: '', line: 'Bar and cocktails on RK Patkar Marg. African Grilled Chicken.', playable: true, stand: [-19.01, -17.99], /* 1.00 m along the frontage from the surveyed plan point, to clear a meter box 1.52 m in front of the door */ stand_source: 'plan', face: [-22.6, -14.4, -27.4, -14.9], face_visible: true, face_shared: ['BDR-109'], fascia: [-23.56, -14.5], shopfront_m: 5.73, dish: 'African Grilled Chicken', also: '', fare: 10 },
-  { id: 'BDR-109', name: 'GOH JIA TING', street: 'RK Patkar Marg', walk_m: 43, cuisine: '', line: 'Pan-Asian seafood on RK Patkar Marg. Chilli crab.', playable: true, stand: [-22.65, -17.27], stand_source: 'plan', face: [-22.6, -14.4, -27.4, -14.9], face_visible: true, face_shared: ['BDR-108'], fascia: [-23.56, -14.5], shopfront_m: 2.92, dish: 'chilli crab', also: '', fare: 10 },
+  { id: 'BDR-109', name: 'GOH JIA TING', street: 'RK Patkar Marg', walk_m: 43, cuisine: '', line: 'Pan-Asian seafood on RK Patkar Marg. Chilli crab.', playable: true, stand: [-22.65, -17.27], stand_source: 'plan', face: [-22.6, -14.4, -27.4, -14.9], face_visible: true, face_shared: ['BDR-108'], fascia: [-23.56, -14.5], shopfront_m: 2.92, dish: 'Prawns Black Bean Cantonese Style', also: '', fare: 10 },
   { id: 'BDR-198', name: 'The Bar Stock Exchange', street: '33rd Road', walk_m: 377, cuisine: '', line: 'Bar and cocktails on 33rd Road. Truffle Fries.', playable: true, stand: [-44.52, -382.6], stand_source: 'plan', face: [-47.4, -385.6, -41.9, -385.6], face_visible: true, face_shared: [], fascia: [-44.52, -385.6], shopfront_m: 3.0, dish: 'Truffle Fries', also: '', fare: 10 },
   { id: 'BDR-235', name: 'Vietnom Mumbai', street: '23rd Road (St. Theresa\'s Road)', walk_m: 435, cuisine: '', line: 'Vietnamese on St. Theresa\'s Road. Pho With Chicken.', playable: true, stand: [-130.9, -431.03], stand_source: 'plan', face: [-133.3, -426.8, -132.6, -432.4], face_visible: true, face_shared: [], fascia: [-132.74, -431.26], shopfront_m: 1.86, dish: 'Pho With Chicken', also: '', fare: 12 },
   { id: 'BDR-239', name: 'Pomodoro', street: 'Padmashree Mohammed Rafi Marg (16th Road)', walk_m: 436, cuisine: '', line: 'Italian on 16th Road. Handmade Pasta.', playable: true, stand: [-366.65, -266.64], stand_source: 'plan', face: [-365.2, -272.0, -365.5, -268.0], face_visible: true, face_shared: ['BDR-242'], fascia: [-365.44, -268.8], shopfront_m: 2.48, dish: 'Handmade Pasta', also: '', fare: 13 },
@@ -102,7 +102,7 @@ export const DOORS = [
      own menu card (Zomato's scan of it, Special Falooda column, Mastani 50/-), and the fare stays 10
      because the fare is the run's anchor, not the price of the dish. */
   { id: 'BDR-063', name: 'Kuuraku', street: 'Swami Vivekanand Road', walk_m: 314, cuisine: 'Japanese', line: 'Yakitori skewers, Japanese after-work energy in Bandra.', playable: true, stand: [271.83, 129.15], stand_source: 'plan', face: [262.305, 127.661, 262.49, 126.256], face_visible: true, face_shared: [], fascia: [262.4, 126.96], shopfront_m: 9.58, dish: 'yakitori', also: '', fare: 10 },
-  { id: 'BDR-064', name: 'Seasee', street: 'Swami Vivekanand Road', walk_m: 312, cuisine: 'Asian', line: 'Asian plates on SV Road, chopsticks on request.', playable: true, stand: [271.98, 124.12], stand_source: 'plan', face: [262.529, 125.959, 262.714, 124.555], face_visible: true, face_shared: [], fascia: [262.62, 125.26], shopfront_m: 9.43, dish: 'ramen', also: '', fare: 10 },
+  { id: 'BDR-064', name: 'Seasee', street: 'Swami Vivekanand Road', walk_m: 312, cuisine: 'Asian', line: 'Asian plates on SV Road, chopsticks on request.', playable: true, stand: [271.98, 124.12], stand_source: 'plan', face: [262.529, 125.959, 262.714, 124.555], face_visible: true, face_shared: [], fascia: [262.62, 125.26], shopfront_m: 9.43, dish: 'Chicken Vietnamese Pho Soup', also: '', fare: 10 },
   { id: 'BDR-079', name: 'Hakkasan', street: 'Waterfield Road', walk_m: 168, cuisine: 'Cantonese', line: 'Dim sum in Waterfield, the grown-up Chinese dinner.', playable: true, stand: [-12.49, 150.53], stand_source: 'plan', face: [-0.978, 148.646, -1.142, 151.747], face_visible: true, face_shared: [], fascia: [-1.06, 150.2], shopfront_m: 11.43, dish: 'dim sum', also: '', fare: 10 },
   { id: 'BDR-119', name: 'Bombay Coffee House', street: 'Waterfield Road', walk_m: 135, cuisine: 'Cafe', line: 'Coffee on Waterfield, the desk you wish you had.', playable: true, stand: [20, -150.4], stand_source: 'plan', face: [31.479, -153.555, 32.002, -158.259], face_visible: true, face_shared: [], fascia: [31.74, -155.91], shopfront_m: 12.97, dish: 'filter coffee', also: '', fare: 10 },
   { id: 'BDR-127', name: 'Eat Around the Corner', street: '24th Road', walk_m: 629, cuisine: 'Continental', line: 'Continental and bakery on 24th Road. Roast chicken.', playable: true, stand: [-179.87, -40.62], stand_source: 'plan', face: [-185.3, -45.7, -184.4, -51.2], face_visible: true, face_shared: [], fascia: [-184.79, -48.44], shopfront_m: 9.28, dish: 'roast chicken', also: '', fare: 10 }
