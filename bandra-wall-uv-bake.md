@@ -102,6 +102,62 @@ street on the 22-door sweep, AND 100 per cent of those faces have their u runnin
 a viewer outside the wall reads, measured per face rather than by a global sign. If a mirror is
 still needed to make the front read right, the bake has not finished.
 
+
+## The per-face alignment spec (drafted 26 Dec, for review before any build)
+
+### The numbers it has to hit
+
+Measured on the served 155, facade2 only, faces grouped the way the fix will group them - by mesh,
+normal to 0.05, plane to 0.1 m, and 4 m along the wall (a bay is about 3.2 m):
+
+| quantity | value |
+|---|---|
+| faces (two triangles or more) | 14,816 |
+| faces with u falling along the viewer's right (WRONG today) | 6,866 - 46.3% |
+| faces with u rising along the viewer's right (right today) | 7,941 |
+| faces with no measurable u direction | 9 |
+| median u span across a face | 0.25 |
+
+**The median span of 0.25 is the finding that shapes the fix**: a face spans exactly one atlas
+cell, so the bay-to-cell mapping is already right and the only thing wrong is the SIGN of u on
+46 per cent of faces. This is a direction problem, not an alignment or a scale problem - which is
+why the fix is a per-face mirror inside the cell, and why the per-triangle mirror failed before
+(a triangle spanning two cells cannot be mirrored in-cell; with a median span of one cell, almost
+every triangle can be).
+
+### The algorithm
+
+For each face whose u falls along the viewer's right (6,866 of them today):
+`u' = cellBase + cellW - u`, where `cellBase = floor(u * 4) / 4` and `cellW = 0.25`, applied per
+vertex with the face's own cell taken from its first vertex. Faces already rising are untouched.
+The material then carries **no sampler mirror** (`repeat.x = 1`, `offset.x = 0`).
+
+### The pass, measured
+
+1. The same census re-run on the baked build: **0 faces wrong**, 14,816 faces, the median span
+   still 0.25 (the fix must not change spans, only direction).
+2. The 22-door sweep: 21 of 22 boards read correctly, ELCO unread as today - the fares' boards are
+   a different system and must not move at all.
+3. A name check at the BDR-235 pose: the panel at pixels 10-100 by 190-220 reads BAKERY and its
+   Devanagari neighbour the right way round, where today it reads YREKAB.
+4. No face shows a name that belongs to another shop: sample the panels a face samples before and
+   after and confirm the cell index is unchanged for every face.
+
+### What it must not do
+
+- It must not move the 22-door sweep: those boards come from the shopfront system, and any change
+  to their reading is a regression rather than a fix.
+- It must not change the u span of any face, only its direction - a span change means the art is
+  being magnified or repeated, which is the failure the old `su` discussion records.
+- It must not be attempted with FrontSide. FrontSide stays last and stays out until 1-3 pass.
+
+### Open question the spec cannot answer alone
+
+Whether the 46.3 per cent is one systematic half (for example every face on one side of the
+street) or scattered. The census can report that split before the build starts, and if it is
+systematic the fix may be a single sign per street side rather than a per-face pass. That split
+should be measured first - it is one query and it could turn a 6,866-face pass into a two-line one.
+
 ## What is settled and must not be reopened
 
 - Served `repeat.x = -1` makes the FRONT read correctly and the BACK reversed (fixed-camera pair:
