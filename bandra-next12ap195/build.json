@@ -227,12 +227,12 @@
    "sha256": "c06cfe2e4099a86463dd20d40460afa5bfa6a1da1f51e8fb763845278d12527b"
   },
   "world-r1.mjs": {
-   "bytes": 135537,
-   "sha256": "f83777498b0aa2725689e8aa19330db995798b358458272354fe1d6f341863be"
+   "bytes": 136104,
+   "sha256": "076022735cbb8925927d73fa4d02db82ddb3ce580555c8086de1f5982bc6bae2"
   },
   "boot-check.json": {
-   "sha256": "1651a6db6b17196d5edfee3ec5fab1840a39c23316001a13bb4db33b7b4ad2e7",
-   "bytes": 1208
+   "sha256": "9c65b3792d9502a06620e2d651a8e13c7c41a3ae00fcd2470d93a2498fca3111",
+   "bytes": 1326
   }
  }
 }

@@ -416,3 +416,16 @@ Road building's frontage inside its own wall.
 - What that changes downstream: crowd and prop placement reads the same `solid()`, so a tighter
   box moves figures and props outward as well as freeing the pavement. That is why the boxes are a
   job of their own, not a line in a gameplay build.
+
+## The check said the door was clear and the car could not get near it
+
+Fourth time in a day: the measurement and the car disagreed, and the car was right. A march from a
+door's fascia outward asking `solid()` until it answers false reports the distance to the first
+box edge. Correct the containing box and the march reports 0.00 m - the door is "clear" - while a
+SECOND box standing 0.9 m out from the wall still stops the car. Eat Around the Corner on 24th
+Road is that door.
+
+The rule that follows: a frontage is clear only when a car can stand in front of it. Probe the car
+- `world.solid(x, z, 1.05)` at the radius the vehicle actually uses - and not the point. The
+correction in 195 now cuts back every box within 6 m of the fascia that stands in front of the
+wall, not just the one containing the door.

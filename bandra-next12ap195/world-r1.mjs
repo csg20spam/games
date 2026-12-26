@@ -865,29 +865,42 @@ const FRONTAGE = [
   { x: -363.44, z: -344.55, nx: -1.000, nz: 0.017, gap: 0.61 }   /* BDR-261 Kunafa World */,
   { x: -378.64, z: -361.63, nx: 0.999, nz: 0.049, gap: 0.95 }   /* BDR-267 Sixteen 33 */
 ];
-let frontageFixed = 0;
+let frontageFixed = 0, frontageSkipped = 0;
 for (const f of FRONTAGE){
-  /* THE MOVE IS THE MEASURED GAP, NOT A COORDINATE. The gap is (box edge - drawn wall) along the
-     door's own normal, so subtracting it from the edge that faces the street puts the edge on the
-     wall and can never overshoot it. Using the fascia's coordinate instead would let a box whose
-     fascia sits deep inside the plot be cut by metres, which is the one failure that would let a
-     car drive through a drawn wall. */
+  /* EVERY BOX THAT CROSSES THE FRONTAGE, NOT JUST THE ONE THE DOOR SITS IN. The first version
+     corrected only the containing box, and on 24th Road a second box sat 0.9 m out from the wall
+     and stopped the car anyway - while a march-to-first-free check reported the door clear. Each
+     crossing box now moves its own street-facing edge back onto the wall line and no further:
+     the move is that box's own distance to the wall, so an edge can land ON the wall and can never
+     be cut past it into the building. A box that is already behind the wall is left alone. */
+  const MAXMOVE = 4.0;
   for (let i = 0; i < boxes.length / 4; i++){
     const x0 = boxes[i*4], z0 = boxes[i*4+1], x1 = boxes[i*4+2], z1 = boxes[i*4+3];
-    if (f.x < x0 - 0.01 || f.x > x1 + 0.01 || f.z < z0 - 0.01 || f.z > z1 + 0.01) continue;
-    let moved = false;
+    // does this box cross the frontage line at all? (fascia within the box's span on both axes,
+    // expanded by 6 m, so a box standing in front of the door is included)
+    if (f.x < x0 - 6 || f.x > x1 + 6 || f.z < z0 - 6 || f.z > z1 + 6) continue;
+    let moved = false, over = false;
     if (Math.abs(f.nx) >= Math.abs(f.nz)){
-      if (f.nx > 0){ const nv = x1 - f.gap; if (nv > x0 + 0.5 && nv < x1 - 0.01){ boxes[i*4+2] = nv; moved = true; } }
-      else { const nv = x0 + f.gap; if (nv < x1 - 0.5 && nv > x0 + 0.01){ boxes[i*4] = nv; moved = true; } }
+      if (f.nx > 0){
+        const d = x1 - f.x;                       // how far this box's street edge stands in front of the wall
+        if (d > 0.01){ if (d > MAXMOVE) over = true; else if (f.x > x0 + 0.5){ boxes[i*4+2] = f.x; moved = true; } }
+      } else {
+        const d = f.x - x0;
+        if (d > 0.01){ if (d > MAXMOVE) over = true; else if (f.x < x1 - 0.5){ boxes[i*4] = f.x; moved = true; } }
+      }
     } else {
-      if (f.nz > 0){ const nv = z1 - f.gap; if (nv > z0 + 0.5 && nv < z1 - 0.01){ boxes[i*4+3] = nv; moved = true; } }
-      else { const nv = z0 + f.gap; if (nv < z1 - 0.5 && nv > z0 + 0.01){ boxes[i*4+1] = nv; moved = true; } }
+      if (f.nz > 0){
+        const d = z1 - f.z;
+        if (d > 0.01){ if (d > MAXMOVE) over = true; else if (f.z > z0 + 0.5){ boxes[i*4+3] = f.z; moved = true; } }
+      } else {
+        const d = f.z - z0;
+        if (d > 0.01){ if (d > MAXMOVE) over = true; else if (f.z < z1 - 0.5){ boxes[i*4+1] = f.z; moved = true; } }
+      }
     }
+    if (over) frontageSkipped++;
     if (moved) frontageFixed++;
-    break;
   }
 }
-console.log('[bldbox] frontage: ' + frontageFixed + ' of ' + FRONTAGE.length + ' doors moved to the drawn wall');
 const CELL = 16;
 const grid = new Map();
 const boxCount = boxes.length / 4;
