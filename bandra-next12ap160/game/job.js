@@ -1916,6 +1916,17 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
         const clear0 = judged0 && !(straight0 && rr0.metres == null);
         return { title: 'JOB 1', line: refusing() ? refuseText
                      : ((judged0 && straight0 && rr0.metres == null) ? shopName + ' \u00b7 ROAD BLOCKED' : shopName),
+        /* THE WORD AND THE ARROW COME FROM ONE CALL AND ONE DECISION. risingAway() is a stateful
+           latch that the old line read twice - once to choose the word, once to choose the arrow -
+           so within one frame the two could disagree. It is read once here, the word is built from
+           that reading, and the arrow is published exactly when the word came from directionTo.
+           Null only for the routed turn word, the empty road-blocked word and the BEHIND fallback:
+           those are the three cases with no bearing behind them. */
+        const wordAway = risingAway();
+        const dirRouted = !!(judged0 && straight0 && rr0.metres != null);
+        const dirEmpty = !!(judged0 && straight0 && rr0.metres == null);
+        const wordNow = dirRouted ? (rr0.dir || '') : (dirEmpty ? '' : (wordAway ? 'BEHIND' : directionTo(livePx(), livePz(), shop)));
+        const bearNow = (dirRouted || dirEmpty || wordAway) ? null : lastBear;
         /* THE FARE IS PRICED AT ARM, WHICH IS THIS PHASE, so the arithmetic that priced it travels
            here and not only in the carrying payload: a reader of this frame can see which number
            won before the clock exists. THE WORD IS NOT PRINTED IN THIS PHASE, deliberately - the
@@ -1969,9 +1980,7 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
              computed here. On a clear leg the straight line IS the road, so the bearing is the
              honest word and it stays. When the line is crossed and nothing was measured the line
              above already says ROAD BLOCKED and no direction word is invented on top of it. */
-          dir: (judged0 && straight0 && rr0.metres != null) ? (rr0.dir || '')
-            : ((judged0 && straight0 && rr0.metres == null) ? ''
-            : (risingAway() ? 'BEHIND' : directionTo(livePx(), livePz(), shop))),
+          dir: wordNow,
           /* THE ARROW GOES OUT WITH THE WORD IT WAS QUANTISED FROM, EVERY TIME. This published
              null whenever risingAway() was latched - and risingAway() latches exactly once, at a
              fare arm, when the distance is recomputed from a new held line. So for the first three
@@ -1985,7 +1994,7 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
              only be printed from a bearing when it came from directionTo; the routed turn word and
              the BEHIND fallback are the two cases with no bearing behind them, and they are the
              only two that get a null. */
-          bear: ((judged0 && straight0 && rr0.metres != null) || risingAway()) ? null : lastBear };
+          bear: bearNow };
       }
       /* THE COUNTER SPEAKS while he pulls in: the shop's own voice, and the verb in the
          direction slot, because "stop" is a thing a driver does and not a thing a counter says. */
