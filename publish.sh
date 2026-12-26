@@ -30,19 +30,56 @@ fi
 echo "== 1/4 prepare-index"
 node prepare-index.mjs "$FOLDER"
 
-echo "== 1b/4 this folder is not a byte copy of the previous build"
-# 12al WAS AN EMPTY DUPLICATE AND IT GOT PUBLISHED. A patch script asserted out before writing, so
-# the folder was a copy of 12ak, and the publish ran on the next line of the same shell command and
-# shipped it. An assertion that stops a write must stop the publish too, structurally, so the build
-# step now refuses a folder that differs from the newest previous build by nothing at all.
-PREV=$(ls -dt bandra-next* 2>/dev/null | grep -v "^$FOLDER$" | head -1)
-if [ -n "$PREV" ] && [ -d "$PREV" ]; then
-  if diff -rq "$PREV" "$FOLDER" >/dev/null 2>&1; then
-    echo "FAIL: $FOLDER is byte-identical to $PREV - nothing was patched, so nothing is published" >&2
-    exit 1
+echo "== 1b/4 no other build's page or files in this folder"
+# A STALE index.html CAN SHIP and it is the 158 fault in its other form: if the stale file is in
+# the folder before make-build-json runs, the manifest is generated FROM it, so verify-build-json
+# certifies self-consistency and not correctness. Two checks, because there are two ways it happens:
+#   a byte-identical index.html from another build  = a previous build's page was copied in
+#   the same page apart from the version queries AND every other file identical = the folder was
+#     copied, not built (a module-only build legitimately has the same page apart from versions,
+#     so the whole folder has to be compared, not just the page)
+NORM=/tmp/pubnorm-$$.html
+sed 's/?v=[0-9]*/?v=X/g' "$FOLDER/index.html" > "$NORM"
+# the byte-identical page first, across every neighbour, so the message names the fault it found
+for other in bandra-next*; do
+  [ "$other" = "$FOLDER" ] && continue
+  [ -f "$other/index.html" ] || continue
+  if cmp -s "$FOLDER/index.html" "$other/index.html"; then
+    echo "FAIL: $FOLDER/index.html is byte-identical to $other/index.html - a previous build's page is in this folder" >&2
+    rm -f "$NORM"; exit 1
   fi
-  echo "   differs from $PREV"
+done
+# then the whole-folder copy, which a version bump alone does not disguise
+for other in bandra-next*; do
+  [ "$other" = "$FOLDER" ] && continue
+  [ -f "$other/index.html" ] || continue
+  sed 's/?v=[0-9]*/?v=X/g' "$other/index.html" > "$NORM.other"
+  if cmp -s "$NORM" "$NORM.other" && diff -rq --exclude=build.json --exclude=index.html --exclude=boot-check.json "$other" "$FOLDER" >/dev/null 2>&1; then
+    echo "FAIL: $FOLDER is $other with the version numbers changed - the folder was copied, not built" >&2
+    rm -f "$NORM" "$NORM.other"; exit 1
+  fi
+done
+rm -f "$NORM" "$NORM.other"
+echo "   no other build's page, and not a copy of any of them"
+
+echo "== 1c/4 the version queries moved with the modules"
+# A MODULE EDITED IN PLACE WITH ITS QUERY UNCHANGED IS SERVED STALE FROM CACHE. Every gate passed
+# on that build because every gate read the file on disk, not the file the browser would fetch.
+# the build this one is replacing: the newest other bandra-next* folder
+PREV=$(ls -dt bandra-next* 2>/dev/null | grep -v "^$FOLDER$" | head -1)
+[ -n "$PREV" ] && [ -d "$PREV" ] || PREV=""
+PREV_V=$(grep -o "?v=[0-9]*" "$PREV/index.html" 2>/dev/null | sort -u | tr '\n' ' ')
+NEW_V=$(grep -o "?v=[0-9]*" "$FOLDER/index.html" 2>/dev/null | sort -u | tr '\n' ' ')
+CHANGED_M=""
+for m in $(cd "$FOLDER" && ls game/*.js game/*.mjs *.mjs *.js 2>/dev/null); do
+  if [ -f "$PREV/$m" ]; then cmp -s "$FOLDER/$m" "$PREV/$m" || CHANGED_M="$CHANGED_M $m"; else CHANGED_M="$CHANGED_M $m(new)"; fi
+done
+if [ -n "$CHANGED_M" ] && [ "$NEW_V" = "$PREV_V" ]; then
+  echo "FAIL: modules changed but the version queries did not:$CHANGED_M" >&2
+  echo "      version is $NEW_V - bump it in index.html or the browser keeps the old file" >&2
+  exit 1
 fi
+echo "   version $PREV_V -> $NEW_V (changed:$CHANGED_M)"
 
 echo "== 2/4 mounts present in the final text"
 for m in mountWallGrime mountBoards mountProps; do
@@ -127,6 +164,34 @@ if r.returncode:
 print('   ' + str(len(blocks)) + ' module block(s), ' + str(sum(len(b) for b in blocks)) + ' chars, parse OK')
 PYEOF
 
+echo "== 3b2/4 the build was driven, and the drive is recorded"
+# NOTHING CHECKED THAT THE BUILD BOOTS. Every fault that shipped today - the job layer that never
+# loaded, two writers on one element, the silent catch - parsed, resolved, matched its manifest and
+# then misbehaved at mount. This gate does not run a browser; it refuses a build nobody drove. The
+# record is written by the browser run that actually drove it.
+BOOTF="$FOLDER/boot-check.json"
+if [ ! -f "$BOOTF" ]; then
+  echo "FAIL: $FOLDER carries no boot-check.json - a build nobody drove is not published" >&2
+  exit 1
+fi
+node - "$BOOTF" "$FOLDER" <<'JSBOOT' || exit 1
+const fs = require('fs');
+const [file, folder] = process.argv.slice(2);
+let b;
+try { b = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.error('FAIL: boot-check.json is not JSON: ' + e.message); process.exit(1); }
+const want = folder.split('/').pop();
+const bad = [];
+if (b.folder !== want) bad.push('folder is ' + JSON.stringify(b.folder) + ', expected ' + JSON.stringify(want));
+if (!b.commit || typeof b.commit !== 'string') bad.push('no commit');
+if (!b.at || isNaN(Date.parse(b.at))) bad.push('no timestamp');
+if (typeof b.consoleErrors !== 'number') bad.push('no consoleErrors count');
+if (typeof b.consoleWarns !== 'number') bad.push('no consoleWarns count');
+if (!b.drove || typeof b.drove !== 'string' || b.drove.trim().length < 8) bad.push('no line saying what was driven');
+if (b.consoleErrors > 0) bad.push('the driven run logged ' + b.consoleErrors + ' console error(s)');
+if (bad.length) { bad.forEach(x => console.error('FAIL: boot-check.json: ' + x)); process.exit(1); }
+console.log('   driven: ' + b.drove + ' (errors ' + b.consoleErrors + ', warns ' + b.consoleWarns + ')');
+JSBOOT
+
 echo "== 3c/4 build.json manifest"
 node make-build-json.mjs "$FOLDER"
 # THE MANIFEST IS CHECKED THE MOMENT IT IS WRITTEN. 158 shipped a manifest recording 157's
@@ -161,12 +226,33 @@ echo "== 3f/4 no module ships that nothing imports"
 # imported and r7 was left behind by an install-and-revert cycle, still advertised in the import
 # map so the next reader could not tell which one was live. A module in the folder that no other
 # file names is either dead weight or a missing import; either way it must not ship silently.
+# COMMENTS ARE NOT IMPORTS. The old grep counted a module whose name appeared only in prose, so a
+# dead module named in a comment passed. Every file is copied with its comments stripped first.
+STRIP=/tmp/pubstrip-$$
+rm -rf "$STRIP"; mkdir -p "$STRIP"
+python3 - "$FOLDER" "$STRIP" <<'PYSTRIP'
+import os, re, sys
+src, dst = sys.argv[1], sys.argv[2]
+for dirpath, dirs, files in os.walk(src):
+    for f in files:
+        if not f.endswith(('.js', '.mjs', '.html')): continue
+        p = os.path.join(dirpath, f)
+        rel = os.path.relpath(p, src)
+        out = os.path.join(dst, rel)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        s = open(p, encoding='utf-8', errors='replace').read()
+        s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
+        s = re.sub(r'<!--.*?-->', '', s, flags=re.S)
+        s = re.sub(r'^\s*//.*$', '', s, flags=re.M)
+        open(out, 'w').write(s)
+PYSTRIP
 STALE=""
 for f in $(cd "$FOLDER" && find . -type f \( -name '*.mjs' -o -name '*.js' \) | sed 's|^\./||' | sort); do
   base=$(basename "$f")
-  hits=$(grep -rl --include=*.js --include=*.mjs --include=*.html -F "$base" "$FOLDER" | grep -v "$FOLDER/$f$" | wc -l)
+  hits=$(grep -rl --include=*.js --include=*.mjs --include=*.html -F "$base" "$STRIP" | grep -v "$STRIP/$f$" | wc -l)
   if [ "$hits" -eq 0 ]; then STALE="$STALE $f"; fi
 done
+rm -rf "$STRIP"
 if [ -n "$STALE" ]; then
   echo "   REFUSED: module(s) in the folder that nothing imports:$STALE"
   exit 1
