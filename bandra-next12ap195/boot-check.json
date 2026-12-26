@@ -10,5 +10,6 @@
  "frontage": "every box within 6 m of a door's fascia whose street-facing edge stands in front of the wall has that edge moved back onto the wall, by its own distance to the wall, capped at 4 m; a box can land ON the wall and can never be cut past it. 19 boxes moved across the 22 doors.",
  "verified": "car placed 0.9, 1.3 and 1.6 m off the drawn wall at both 24th Road doors. Before: Tavaa blocked until 1.86 m, Eat Around the Corner until 2.26 m. After: both free at 1.3 and 1.6 m, blocked only at 0.9 m where the car's own 1.05 m radius overlaps the wall.",
  "correction": "my first report said Eat Around the Corner was still blocked. That was the test, not the build: the drive script's door lookup used the name 'EatAround', which does not match 'Eat Around the Corner', so it fell back to hardcoded values with the normal's sign flipped and probed inside the building. Re-run with the measured normal, the door is clear.",
- "known": "Masa Bakery (BDR-113) and Doner Shack (BDR-125) have no fascia record and no measurable edge; their boxes are unchanged and they are not covered."
+ "known": "Masa Bakery (BDR-113) and Doner Shack (BDR-125) have no fascia record and no measurable edge; their boxes are unchanged and they are not covered.",
+ "placement": "props and figures within 3 m of every door fascia are identical on 194 and 195 (Bora Bora 14, nearest 0.23 m; GOH JIA TING 15, nearest 0.90 m; Eat Around the Corner 1, nearest 2.31 m; zero at the other 21). Placement is baked into the payload as instance transforms, so cutting the boxes back moved nothing."
 }

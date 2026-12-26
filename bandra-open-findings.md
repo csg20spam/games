@@ -429,3 +429,27 @@ The rule that follows: a frontage is clear only when a car can stand in front of
 - `world.solid(x, z, 1.05)` at the radius the vehicle actually uses - and not the point. The
 correction in 195 now cuts back every box within 6 m of the fascia that stands in front of the
 wall, not just the one containing the door.
+
+## The unstick is scrapped, with the numbers that killed it
+
+194's unstick was driven on real wedges by the playthrough: twelve fires, and it freed the car
+**not once**. It placed the car 1.5 m back, the throttle was still held, the car drove straight back
+into the same wall, and it fired again - oscillating between two points 1.5 m apart at 0 km/h. Eight
+of the twelve fires happened when the car was not stuck at all: with the reset dialog open the
+dialog owns the input and the car cannot move, and the unstick walked it nine metres backwards while
+the player could not touch it.
+
+193 is superseded and 194 does not exist. The wedge it was written for is the invisible wall in the
+entry above, and 195 puts the box on the wall, which is the fix. If a real wedge survives 195, the
+three conditions the playtester named are the bar: no placement while a dialog or card is open,
+an actual geometry block rather than mere stillness, and never place with the throttle latched.
+
+## Moving 22 frontages moved nothing on the pavement
+
+Measured on 194 and again on 195, same harness: instanced props and figures within 3 m of each of
+the 24 door fascias. Identical on both builds, door for door - Bora Bora 14 with the nearest at
+0.23 m, GOH JIA TING 15 at 0.90 m, Eat Around the Corner 1 at 2.31 m, and zero at the other 21.
+So the placement consequence I flagged when this started does not exist: props and figures are
+baked into the payload as instance transforms, not placed against `solid()` at load, and cutting
+the boxes back does not move them. A figure standing 0.23 m from Bora Bora's wall was standing
+inside a collision box before this build and is simply standing on the pavement after it.
