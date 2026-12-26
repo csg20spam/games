@@ -1126,13 +1126,22 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
       const ask = window.__askConfirm;
       if (ask && typeof ask.isOpen === 'function' && ask.isOpen()){
         const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-        const cp = st.cardPause || (st.cardPause = { sec: 0, last: nowMs });
-        const wall = Math.max(0, (nowMs - cp.last) / 1000);   /* the true wall gap: the cap below is what bounds it */
+        const cp = st.cardPause || (st.cardPause = { sec: 0, last: 0 });
+        if (!cp.last) cp.last = nowMs;                       /* first frame of THIS open: no gap to charge */
+        const wall = Math.max(0, (nowMs - cp.last) / 1000);   /* the true wall gap: the cap below bounds it */
         cp.last = nowMs;
         const was = cp.sec;
         cp.sec = Math.min(CARD_PAUSE_CAP_S, cp.sec + wall);
         if (was < CARD_PAUSE_CAP_S) sim = 0;   /* the clock resumes the moment the allowance is spent */
-      } else if (st.cardPause) st.cardPause = null;
+      } else if (st.cardPause) {
+        /* THE ALLOWANCE IS PER FARE, NOT PER OPEN (155). Clearing the accumulator here made the six
+           seconds a per-open budget: close and reopen on the same fare and the clock froze again,
+           measured at cp 0.67 -> 5.30 across 4.33 s of wall with st.t moving 0.000. A player could
+           farm a fare clock by tapping the door chip and cancelling. The total is kept and only the
+           wall gap is reset, so a reopen buys whatever is left of the same six seconds - nothing
+           once they are spent. It is cleared at arm, in the new-fare reset, and nowhere else. */
+        st.cardPause.last = 0;
+      }
     } catch (e) { /* a broken card must never stop the clock */ }
     worldT += sim;
     const now = worldT;
