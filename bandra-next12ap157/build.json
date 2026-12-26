@@ -103,8 +103,8 @@
    "sha256": "7d41ac383b5ab5ffb7c34eaaf905e14d9582b8b7efad0f0668694e5219943a7d"
   },
   "game/job.js": {
-   "bytes": 158097,
-   "sha256": "58b6c801242f69015f31ab591abde645eb0a187b45d0b22a25540104b79f53be"
+   "bytes": 158896,
+   "sha256": "6b56447193c843c90abf0accc8a91feb0c778fb18cd021e29adcafe58e64296f"
   },
   "game/lost.js": {
    "bytes": 4878,
