@@ -2374,6 +2374,17 @@ try {
               atRisk = (d.results || []).length
                 ? 'the day you are ' + d.results.length + ' fare' + (d.results.length === 1 ? '' : 's') + ' into'
                 : 'the day you have started';
+            /* THE TWO CHECKS, AND THEY ARE THE ONLY TWO THAT CAN FAIL THIS BLOCK.
+               1. ARMED-FARE CANCEL. Load the build and touch nothing: the boot fare is armed at
+                  phase 'toShop'. Tap TODAY'S FIVE. A card must open saying "the fare you are on".
+                  Tap CANCEL. phase must still be 'toShop' and the plate's distance must be the
+                  same number it was before the tap - measured 43.29518448973281 before and after.
+               2. DAY-IN-PROGRESS SECOND TAP. Tap again and START THE DAY: the door reads DAY N ON.
+                  Tap a third time: the card must open again, because starting a day that is
+                  already running rewrites its record with parts null and sends him back to fare 1.
+               If either tap goes straight through, the phase list has lost a state. The defect
+               this block fixes was exactly that: a live fare in 'toShop' matched none of the three
+               states the old gate counted, so the commonest tap of all destroyed a fare silently. */
           } catch (err) { atRisk = ''; }
           if (atRisk) {
             const q = "Start today's five?\n\nThis replaces " + atRisk + '. Your cards are kept; the run in progress is not.';

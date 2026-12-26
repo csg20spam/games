@@ -1,5 +1,5 @@
 {
- "build": "bandra-next12ap153",
+ "build": "bandra-next12ap154",
  "files": 57,
  "manifest": {
   "bandra-audio.mjs": {
@@ -167,8 +167,8 @@
    "sha256": "b1535f56d7b0175b64a6bc71eb6231b651b808069bbed06ac8dfcf3add8d7407"
   },
   "index.html": {
-   "bytes": 228695,
-   "sha256": "d9e768c9fd7b05d1039005dfe0ca853481f9789ed0d613b6f8f0907bc6b53a42"
+   "bytes": 230707,
+   "sha256": "b9d5dbba8984e30702c47476a074c1e6485c44a5f9fbf6ed08ca089a0ae5dcb9"
   },
   "lighting.mjs": {
    "bytes": 19546,
