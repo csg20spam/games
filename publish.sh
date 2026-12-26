@@ -187,6 +187,11 @@ if (!b.at || isNaN(Date.parse(b.at))) bad.push('no timestamp');
 if (typeof b.consoleErrors !== 'number') bad.push('no consoleErrors count');
 if (typeof b.consoleWarns !== 'number') bad.push('no consoleWarns count');
 if (!b.drove || typeof b.drove !== 'string' || b.drove.trim().length < 8) bad.push('no line saying what was driven');
+/* THE ONE SIGNAL THAT SAYS A BUILD HAS NO FARES IN IT. index sets window.__jobError when the job
+   layer fails on first load, and until now nothing read it - a build with a dead job layer
+   published green. The record must carry the field, and the gate refuses it when it is set. */
+if (!('jobError' in b)) bad.push('no jobError field (true, false or the message)');
+else if (b.jobError) bad.push('the job layer failed on load: ' + String(b.jobError).slice(0, 120));
 if (b.consoleErrors > 0) bad.push('the driven run logged ' + b.consoleErrors + ' console error(s)');
 if (bad.length) { bad.forEach(x => console.error('FAIL: boot-check.json: ' + x)); process.exit(1); }
 console.log('   driven: ' + b.drove + ' (errors ' + b.consoleErrors + ', warns ' + b.consoleWarns + ')');
