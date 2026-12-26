@@ -1,10 +1,18 @@
 {
- "build": "bandra-next12ap195",
- "files": 58,
+ "build": "bandra-next12ap196",
+ "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
    "sha256": "ca596cbb0309f558e09e54b88352ab578218cf8fc9bc718d90046e8a01f23859"
+  },
+  "bandra-carve.json": {
+   "bytes": 8244,
+   "sha256": "ddafde3f60c3cd9b6c9caa10982342ffc1766c137c22213c73c31eccc210fe25"
+  },
+  "bandra-carve.mjs": {
+   "bytes": 6822,
+   "sha256": "b75d400fddbf73bc2fc89810c03e64b5d8b5070c02952f1665f7930679b3ca39"
   },
   "bandra-crowd-gait-4648aaeb418c.mjs": {
    "bytes": 7502,
@@ -17,6 +25,14 @@
   "boards.mjs": {
    "bytes": 28702,
    "sha256": "b5404693ae290a7e4dc7205c7186908f23fc7206770daf8ef02c2572ec7ae4c7"
+  },
+  "boot-check.json": {
+   "bytes": 1650,
+   "sha256": "be0e3ef966fce38169064b189acbcccee6949aa799f322262fdef3faa435066d"
+  },
+  "carve-frontage.mjs": {
+   "bytes": 5411,
+   "sha256": "9a9b64a41b11c2eb3deb25ecb5c2b585c5b05538f1d14040fcc085effa7cf486"
   },
   "character.js": {
    "bytes": 40546,
@@ -168,7 +184,7 @@
   },
   "index.html": {
    "bytes": 247919,
-   "sha256": "f42ea33dd750ed4c9e61758c76cd24e5b70a6a54d2ba367ab18e12bb9e0b8b96"
+   "sha256": "32e0208766b3b58fcdafc6e1bf98e084b04401cc3b2ed9fbed1c3ae83cc38fbf"
   },
   "lighting.mjs": {
    "bytes": 19546,
@@ -227,12 +243,8 @@
    "sha256": "c06cfe2e4099a86463dd20d40460afa5bfa6a1da1f51e8fb763845278d12527b"
   },
   "world-r1.mjs": {
-   "bytes": 136104,
-   "sha256": "076022735cbb8925927d73fa4d02db82ddb3ce580555c8086de1f5982bc6bae2"
-  },
-  "boot-check.json": {
-   "sha256": "be0e3ef966fce38169064b189acbcccee6949aa799f322262fdef3faa435066d",
-   "bytes": 1650
+   "bytes": 132615,
+   "sha256": "291b245f96c8b9267fca893a1ce1e74a71d2bd716c684f8e08f8c781c60730d5"
   }
  }
 }
