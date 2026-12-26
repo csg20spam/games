@@ -226,6 +226,17 @@ ALIAS
 esac
 
 git add "$FOLDER"
+
+# NOTHING ELSE RIDES ALONG. 167's commit deleted bandra-next12ap159..166 and two repo scripts
+# because a commit with no pathspec takes everything staged, and a push that removes 400 files
+# reads exactly like a clean one. Everything staged must be inside the folder being published,
+# or the alias this script wrote itself; anything else stops the publish before the commit.
+OUTSIDE=$(git diff --cached --name-only | grep -v -E "^$FOLDER/|^bandra/index\.html$" || true)
+if [ -n "$OUTSIDE" ]; then
+  echo "REFUSED: staged paths outside $FOLDER - nothing is committed:" >&2
+  echo "$OUTSIDE" | head -10 >&2
+  exit 1
+fi
 git commit -m "$MSG"
 
 # A STAGED PUSH MUST NOT MOVE THE ALIAS, AND SAYING SO IN THE FLAG IS NOT ENOUGH.
@@ -253,4 +264,6 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   fi
 fi
 git push origin main
+# WHAT THE COMMIT DID, IN ONE LINE. A publish that deletes 300 files must not look like a clean one.
+echo "commit $(git rev-parse --short HEAD): $(git show --shortstat --format= HEAD | tail -1 | sed 's/^ *//')"
 echo "PUBLISHED $(git rev-parse --short HEAD) at $(date -u +%H:%M:%SZ)"
