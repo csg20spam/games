@@ -1,0 +1,15 @@
+import fs from 'fs';import zlib from 'zlib';import {carveFrontage} from '/tmp/games-repo/carve-frontage.mjs';
+const P='/tmp/games-repo/bandra-next12ap195/';
+const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(P+'bandra-world-2km.087b2993b724.gz')).toString());
+const buf=Buffer.from(d.bldbox,'base64');
+const boxes=new Float32Array(buf.length/2);
+for(let i=0;i<buf.length/2;i++) boxes[i]=buf.readInt16LE(i*2)*0.1;
+const src=fs.readFileSync(P+'collect/doors-linking.js','utf8');
+const re=/\{ id: '([^']+)', name: '((?:[^'\\]|\\.)*)'.*?stand: \[([-\d.]+), ([-\d.]+)\].*?face: \[([-\d.]+), ([-\d.]+), ([-\d.]+), ([-\d.]+)\]/g;
+const faces=[];let m;
+while((m=re.exec(src))) faces.push({id:m[1],name:m[2],stand:[+m[3],+m[4]],face:[+m[5],+m[6],+m[7],+m[8]]});
+console.log('faces',faces.length);
+const t0=Date.now();
+const out=carveFrontage(boxes,faces,{step:0.3});
+console.log('boxes',boxes.length/4,'->',out.length/4,'in',Date.now()-t0,'ms');
+fs.writeFileSync('/tmp/carved03.json',JSON.stringify({faces,boxes:Array.from(out)}));
