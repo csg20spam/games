@@ -1,0 +1,10 @@
+{
+ "folder": "bandra-next12ap190",
+ "commit": "pending at record time",
+ "at": "2026-12-26T18:46:25+05:30",
+ "consoleErrors": 0,
+ "consoleWarns": 0,
+ "jobError": null,
+ "drove": "cold load on a fresh profile against a local server, drivable at 12.3 s (this box's software rendering varies run to run: 8.5 s on the same code an hour ago), plate BORA BORA; console 0 errors and 0 warns before the refusal test below",
+ "diagnostics": "the new bill refusal line was exercised deliberately: window.__bill.show({shop:'X'}) printed one line - dish=undefined shop=\"X\" fare=undefined limit=undefined carried=undefined | missing=dish,fare,limit,carried - drew no element (#bill absent) and threw nothing. That call is the single console error this page recorded; it is my test, not a boot fault. The [slip] arm read / SKIPPED lines are in the served code and cannot print without a hand-over, so they are unproven until a fare settles."
+}
