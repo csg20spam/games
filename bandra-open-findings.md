@@ -311,3 +311,22 @@ shop, not the drop, so the line cannot appear before a fare is being carried; an
 software-rendered drive moves at about 0.4 m/s, so a 43 m fare is minutes of wall clock and not a
 usable harness for reaching the drop. The line is unproven until a car is at the drop and it
 appears.
+
+## The one wedge the vehicle code allows, and the unstick 193 owes it
+
+collide() resolves penetration every frame by pushing out, and slide() zeroes only the component
+into the wall while keeping the tangential one, so a car leaning on a building is held, not
+trapped - steering releases it. A car parked on a stand with a building behind it looks frozen and
+is not. That was the "locked car" on 191: the teleport, not the game, and the carry floor is
+innocent.
+
+The code does permit one permanent wedge: two boxes with opposing normals whose gap is narrower
+than twice the collision radius (2.1 m). collide() applies both in the same frame, the last push
+wins, the next frame the other pushes back, slide() keeps zeroing the speed, and nothing in the
+vehicle path has a timeout or an unstick. resetCar exists but nothing calls it during play, and
+whether the map contains a corner that tight is unknown.
+
+193 gets a dumb unstick rather than a clever one: if the throttle is held and the car's
+displacement over two seconds is under 0.05 m, place it 1.5 m back along its heading with speed 0.
+No wall probing, no geometry queries, no state machine. A player who is genuinely stuck gets out;
+a player who is not never notices.
