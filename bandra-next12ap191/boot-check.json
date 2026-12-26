@@ -1,0 +1,10 @@
+{
+ "folder": "bandra-next12ap191",
+ "commit": "pending at record time",
+ "at": "2026-12-26T19:03:00+05:30",
+ "consoleErrors": 0,
+ "consoleWarns": 0,
+ "jobError": null,
+ "drove": "cold load on a fresh profile against a local server, drivable at 10.3 s on the first run and 18.0 s on a second (this box's software rendering varies run to run); plate BORA BORA; console 0 errors, 0 warns on both",
+ "diagnostics": "the [pay] terms now read cardMayServe() (the instance has no canServe - that name only exists inside job.js's closure), so the two gate terms that printed ERR are real. The two-fare test the fix needs WAS NOT RUN: a hand-over cannot be reached in this harness. The drop is only reachable by driving, a headless software-rendered drive moves at about 0.4 m/s (43 m measured over 30 s), and poking job.state is overwritten by job.tick every frame - phase forced to 'carrying' with dist 0 stayed 'carrying' because tick recomputes dist from the car's real position and only enters 'handing' at the table (job.js:1372). So fixes 1 and 3 are code-verified only, and the two-fare behaviour of the __slipShown reset is unproven until two fares are driven in one page session."
+}
