@@ -64,7 +64,13 @@ so one decision per wall is safe.
 An implementation was attempted in 157 and **reverted**: the shipped pass flipped 44,409 of 49,996
 triangles where the same algorithm run offline said 10,406 of 25,430 walls, and the sign flip inside
 the shipped block was never found. `bandra-next12ap157/world-r1.mjs` was restored byte-identical to
-156 and the block is preserved at `/tmp/bakeblock.js` with the analysis at `/tmp/bakeplan2.mjs`.
+156. Both halves of the work are in this repository, beside this document, so they outlive any
+machine: **`bandra-bake-shopband-block.js`** is the per-wall pass exactly as it was written (the
+block that flipped 89% where the analysis said 41%), and **`bandra-bake-wallplan.mjs`** is the
+measurement harness — run it as `node bandra-bake-wallplan.mjs <build-url>` and it prints walls,
+road-side counts, the per-wall decision split, dissent faces and its own run time. The unexplained
+sign flip is between those two files, and reproducing the harness's 10,406-of-25,430 against the
+block's 44,409-of-49,996 is the first step of settling it.
 
 **Settles it:** find the sign flip, then re-take the 36 census poses and count the 103 panels — 103
 of 103 upright is the target, anything less is a stated number with the failures listed.
