@@ -75,6 +75,31 @@ block's 44,409-of-49,996 is the first step of settling it.
 **Settles it:** find the sign flip, then re-take the 36 census poses and count the 103 panels — 103
 of 103 upright is the target, anything less is a stated number with the failures listed.
 
+## 5b. Decorative boards read backwards on one side of the street
+
+Seen on the facades lane's frames after 161: YREKAB immediately beside a correct BAKERY on the 16th
+Road left frontage, RAKAB on the right, NOOLAS at 150 m, and the same mirrored SALOON on Linking
+Road at 50 m — three verified in the 16th Road frames alone.
+
+**This is the same fault the panel census measured on 156**, and the census is the ready-made test:
+`bandra-panel-census.csv` beside this file holds 36 street poses at driving height with their
+coordinates, the legible and reversed panel counts read from each frame, and the frame and crop
+names. Totals: **103 legible shop-band panels, 36 reversed, 35.0%**, in 23 of 33 usable poses
+(015, 018 and 019 had nothing legible). So the rate is nearer a third than a half, and it is not a
+scattering either — it clusters on walls, which is why a per-wall decision was measured to be safe
+(the per-wall analysis found u consistent within a wall to 99.94%, 32 dissenting faces of 49,996).
+
+**What settles it:** count the legible boards per street on both sides before and after, as the
+facades lane is doing. If a street comes out at about half, a per-face sign flip is the fix; if it
+is a third or a scattering, it is per-cell and the answer is different. The 36 frames themselves
+live in the agent's downloads folder (`rate-BDR-001..036.png`, crops `crop-rate-BDR-001..036.png`)
+and are re-takeable with the harness in this repo.
+
+Two smaller items from the same report, for the same build: the venue boards' colour is assigned by
+array index — `GROUNDS[(i * 5 + 2) % 7]` — so reordering `DOORS` silently repaints every street and
+the rule deserves a warning in the file beside it; and a pale untextured panel stands at the 16th
+Road frontage at 100 m, either a missing texture or a hoarding with nothing on it.
+
 ## 6. The dressing gap
 
 The facades lane's own item: the frontage dressing does not cover the whole band. Not this lane's
