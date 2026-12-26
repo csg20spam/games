@@ -151,12 +151,37 @@ The material then carries **no sampler mirror** (`repeat.x = 1`, `offset.x = 0`)
   being magnified or repeated, which is the failure the old `su` discussion records.
 - It must not be attempted with FrontSide. FrontSide stays last and stays out until 1-3 pass.
 
-### Open question the spec cannot answer alone
+### Open question, now ANSWERED: the split is scattered, not systematic
 
-Whether the 46.3 per cent is one systematic half (for example every face on one side of the
-street) or scattered. The census can report that split before the build starts, and if it is
-systematic the fix may be a single sign per street side rather than a per-face pass. That split
-should be measured first - it is one query and it could turn a 6,866-face pass into a two-line one.
+Measured on the served 156 (same face grouping as the census, 14,816 faces, 6,866 wrong). The
+answer is **no two-line shortcut**: the wrong faces are spread evenly across every cut that could
+have been a wall, a side, or a sheet column.
+
+| cut | faces | wrong | % wrong |
+|---|---|---|---|
+| outward normal +x | 3,717 | 1,743 | 46.9% |
+| outward normal -x | 3,608 | 1,608 | 44.6% |
+| outward normal +z | 3,735 | 1,694 | 45.4% |
+| outward normal -z | 3,756 | 1,821 | 48.5% |
+| atlas column 0 | 3,721 | 1,575 | 42.3% |
+| atlas column 1 | 3,868 | 1,789 | 46.2% |
+| atlas column 2 | 3,722 | 1,875 | 50.4% |
+| atlas column 3 | 3,505 | 1,627 | 46.4% |
+
+By mesh the same holds: every mesh with a real population sits between 42% and 52% wrong
+(`facade2@-1,-1` 544 of 1,266, `facade2@0,-1` 545 of 1,155, `facade2@-2,-2` 402 of 800, and so on).
+No mesh, no side, no column is clean, and none is wholly wrong. **So the fix is the per-face pass
+as drafted - 6,866 faces, each mirrored inside its own cell - and there is no per-street-side sign
+that would do it in two lines.**
+
+Second test, because a near-uniform 46% could also mean the census is secretly measuring triangle
+winding rather than u: for every face I cast a 7 m ray from 0.06 m off the centre along the normal
+and along its negation, against the facade2 meshes only. Wrong faces hit something along their
+normal 6.4% of the time (440 of 6,866), right faces 6.0% (473 of 7,941); along the negation 10.7%
+vs 9.2%. Indistinguishable. Caveat, honestly: both directions mostly hit nothing (the walls are
+shells and a 7 m ray leaves the building through its far wall), so this test has low power and
+does not PROVE the split is unrelated to winding - it only fails to find a relationship. What it
+does settle is that "wrong" is not the inward-facing subset.
 
 ## What is settled and must not be reopened
 
