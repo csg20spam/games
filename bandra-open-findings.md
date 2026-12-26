@@ -497,3 +497,25 @@ Cost by the module's own timers: gridMs 321, scanMs 7,491 - 96 per cent is the p
 build-time precompute must target the scan, not the road grid. It does not report atlasW/atlasH/cols/rows/
 cellWidthPx/cellHeightPx, so index.html's gate rejects it with "atlas/cols mismatch ,,,,," and the pass
 switches itself off. The residual is a third number (61) against the lane's 288 and the module's own 1.
+
+
+## Payoff on 198: open, narrowed (27 Dec 04:58)
+
+A cold playthrough drove a fare end to end on 198: hand-over fired, plate went DONE, no receipt drew and the
+shift ledger stayed empty through three reads over about 30 s. 191 was proved on exactly this.
+
+What is established, by measurement and by diff:
+- Only four files differ between 191 and 198: index.html, collect/doors-linking.js, world-r1.mjs,
+  boot-check.json. game/job.js, game/bill.js and game/phase2.js are BYTE-IDENTICAL, so settle(), bill(),
+  the hand-over and the phase machine are the same code that drew receipts on 191.
+- On the served 198 at boot: window.__doors.length = 22, window.__ledger() length 0 paid 0, bill() null.
+  So the write gate `paidSlots < (window.__doors || []).length` is 0 < 22 and open. The gate is not the cause.
+- The only functional ledger change since 191 is the 192 fareIdentity dedupe, which removes a matching lost
+  row and pushes the paid one. One row either way; it cannot empty the array.
+
+What is left, and the one read that settles it: at the moment the plate reads DONE, call window.__job.bill().
+Null means settle() is returning null (the build already warns "[ledger] no bill for this hand-over; nothing
+recorded"). Non-null with an empty ledger means the write path; non-null with a row means the drawing.
+
+Not reproducible from this lane: __step costs about a second a tick in headless with the crowd and traffic
+running, so a teleport-and-dwell fare does not finish inside a run. The playthrough lane can drive it.
