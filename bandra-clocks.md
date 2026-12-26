@@ -78,3 +78,21 @@ Both are sentences, not numbers, and both were false on the bytes being served:
 
 They were not edited into 154, which is staged: a served module's bytes do not change under a
 build that has been published. They go in with the next build number.
+
+## The pickup transition, checked and closed (26 Dec 2026)
+
+A queued item called "the carry-transition stale field" turned out to be four words with no
+definition behind them anywhere in the record. It was inspected anyway, and the inspection is
+worth keeping because it says which fields a plate reads across `toShop -> carrying` (`onCard`,
+`game/job.js:1397-1413`) and why none of them goes stale:
+
+- `st.dist` is not reset at the pickup, but the tick recomputes it against the current target
+  every frame, so the worst case is the plate showing the shop's distance for the remainder of the
+  frame the card fired in. One frame, and it could not be made to last longer.
+- The clock is not stale there: during `toShop` `st.left` is rewritten to `patience` every frame,
+  and once carrying begins `st.left = patience - fareT` with `fareT` accumulating
+  (`game/job.js:1293-1294`). The carry clock starts at the pickup by construction.
+- The held route and `roadDrive` are measured shop-to-drop at arm, which is the leg that is
+  starting, not a stale one.
+
+So the item closes as a lost item rather than a finding.

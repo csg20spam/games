@@ -79,6 +79,15 @@ RESULT: the same board reads **BAKERY, upright and correct** - a different name 
 correctly oriented.
 Frame: `/downloads/155-testA-crop.png`.
 
+**Attempt 3 - the attribution, which is the one the spec needed.** At the BDR-235 (Vietnom) pose,
+five metres in front of an armed door, the mirrored panel that reads YREKAB and a reversed
+Devanagari name - the top-left of the sweep frame, pixels 10-100 by 190-220 - was raycast at eight
+points. Every one resolves to **`facade2@-1,-1`, side BACK, dot +0.69 to +0.75**, at y 3.8-4.5 m
+and u 5.19-5.42.
+So the face a player sees wrong IS a shop-band triangle, seen from behind, from a position he can
+stand in. The bake's scope - facade2 - is right, and the defect is real rather than a winding
+statistic.
+
 **What the pair says.** The flip does not turn an inward-facing face outward; it reverses the u
 mapping, which changes WHICH CELL the face samples and, with the mirror still in place, leaves the
 text upright. So the mirror, not the winding, is what makes the street read correctly today, and a
