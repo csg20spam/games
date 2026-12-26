@@ -68,10 +68,14 @@ export function createRunHud(root) {
     timeEl.textContent = mm + ':' + String(ss).padStart(2, '0');
     /* the last thirty seconds are the only colour change: it is a warning, not a mood */
     timeEl.style.color = left <= 30 ? '#8f2f24' : '#171512';
-    /* RUN, BECAUSE THE CARD PRINTS ALBUM. Both numbers are true of different things: this one
-       counts the doors a fare can reach in this run, the card's till row counts the cards the
-       street holds. Unlabelled and three lines apart they read as a contradiction. */
-    countEl.textContent = 'RUN ' + count + ' of ' + total;
+    /* THE COUNT IS OFF THE CHIP. It printed "RUN 3 of 22" - album progress, three cards of the
+       twenty-two dealable doors - under the word RUN, beside a run clock, next to a plate that
+       says JOB 1. Three surfaces and two vocabularies for one number, and the card's own till row
+       already shows album progress, so this was the third copy of it. Main's call: keep the
+       clock, drop the count. countEl stays in the DOM, hidden, so the number is still there to
+       read for anything that wants it and nothing has to be rebuilt. */
+    countEl.textContent = '';
+    countEl.style.display = 'none';
     /* the next line is not rendered: see the note where it is appended */
   }
   function hide() { if (el) el.style.display = 'none'; }
