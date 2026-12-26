@@ -1,4 +1,7 @@
-/* doors-linking.js - the SIXTEEN SHOPFRONT-BEARING doors of the Bandra slice, on nine streets.
+/* doors-linking.js - 23 DECLARED DOORS, of which 22 are armed (playable: true) and one (BDR-075
+ * Maaji's Foods) is declared but not playable. THE PAGE PUBLISHES 22: window.__doors is built from
+ * CARD_DOORS at boot. Sixteen is the set with a shopfront behind them that can be dealt, on nine
+ * streets, and it is NOT the game's armed count - the word "armed" belongs to the 22.
  * (NOT the game's armed count, which is 22: this file carries 23 doors of which 22 are playable,
  * and sixteen is the set with a shopfront behind them that can be dealt. A reader who sees the
  * word "armed" takes it for the game's number, which is the mistake this header exists to stop.) The page
@@ -28,7 +31,9 @@
  * the dish so the whole set swaps together when the food dataset lands.
  */
 
-/* THE ARMED SET IS SEVENTEEN, every one with a plan face, a stand point and a sourced dish.
+/* THE ARMED SET IS TWENTY-TWO (playable: true), every one with a plan face, a stand point and a
+   sourced dish. This said seventeen until 27 Dec 2026, and the header above said sixteen: two
+   counts, neither of them the build's. Twenty-two is the count the page publishes.
    THIS FILE IS HAND-KEPT FROM 27 DEC 2026. It used to say it was generated from
    armed-set-ccd7a92a.json and card-data-51a847f7.json; neither of those files exists on the
    build box any more, so the claim was false and the file could only be edited, not

@@ -1,5 +1,6 @@
 {
  "build": "bandra-next12ap199",
+ "commit": "c16881a5d6239a1a263ec73edfa28abe68d99b6d",
  "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
@@ -7,8 +8,8 @@
    "sha256": "ca596cbb0309f558e09e54b88352ab578218cf8fc9bc718d90046e8a01f23859"
   },
   "bandra-carve.json": {
-   "bytes": 9498,
-   "sha256": "b9156b5529b7b08f813a3fd01516ab03fd5cfee7b522b5f2a778ee4487ccc31c"
+   "bytes": 11040,
+   "sha256": "99636dbbb18a22309d8be109979eda66c2d323acf239f06db3ec94ee45a295dd"
   },
   "bandra-carve.mjs": {
    "bytes": 8127,
@@ -59,8 +60,8 @@
    "sha256": "9c7110d9494842a7e660b0e5a5e297724383d47f10f2f9b4bc776f9e23a070b5"
   },
   "collect/doors-linking.js": {
-   "bytes": 17557,
-   "sha256": "5c63eed8c8fbe91433c3169d33583e2bf0f51197ad2189ef8cb9e673116988d5"
+   "bytes": 18026,
+   "sha256": "3e78c4e38bc2731cd306a295378178db04c204275f8da9d737dd35d761252a81"
   },
   "collect/handover.js": {
    "bytes": 3173,
