@@ -129,6 +129,11 @@ PYEOF
 
 echo "== 3c/4 build.json manifest"
 node make-build-json.mjs "$FOLDER"
+# THE MANIFEST IS CHECKED THE MOMENT IT IS WRITTEN. 158 shipped a manifest recording 157's
+# index.html: the two files are the same size and differ only in their ?v= queries, so every
+# size check passed and one line of JSON was wrong. This hashes every file against it, and
+# walks the other way so an unlisted file fails too.
+node verify-build-json.mjs "$FOLDER" || { echo "FAIL: $FOLDER/build.json does not describe the folder it was written for" >&2; exit 1; }
 
 echo "== 3d/4 every armed door is on the fare board"
 # THE 142 DEFECT, AS A GATE. Five doors were armed in collect/doors-linking.js and absent from
@@ -263,6 +268,9 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
     exit 1
   fi
 fi
+# AND AGAIN BEFORE THE PUSH: anything that edited the folder after the manifest was written
+# (a patch step, a prepare-index, a copy that landed late) is caught here, not by a player.
+node verify-build-json.mjs "$FOLDER" || { echo "FAIL: $FOLDER no longer matches its manifest - nothing is pushed" >&2; exit 1; }
 git push origin main
 # WHAT THE COMMIT DID, IN ONE LINE. A publish that deletes 300 files must not look like a clean one.
 echo "commit $(git rev-parse --short HEAD): $(git show --shortstat --format= HEAD | tail -1 | sed 's/^ *//')"
