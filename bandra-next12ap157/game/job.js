@@ -2092,6 +2092,15 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
             : (heldWord
               || (rr.metres != null ? (rr.dir || '')
                 : (risingAway() ? 'BEHIND' : directionTo(livePx(), livePz(), legEnd()))))),
+        /* THE CARRY LEG PUBLISHES ITS BEARING, WHICH IT NEVER DID. The pickup leg has published
+           bear since the arrow was drawn; this leg published only the word, so during a carry the
+           plate had no angle to draw and no angle to quantise a word from - the glyph hid and the
+           router's TURN word went through unchallenged. A fix that derived the word from the
+           bearing therefore passed its test on the pickup leg and changed nothing on the carry,
+           which is where a player spends the fare. lastBear is set by the directionTo call in the
+           expression just above whenever that branch runs, and the drop is the target of this leg,
+           so this is the bearing to the drop: the same quantity the arrow rotates to. */
+        bear: lastBear,
         line2: null,   /* the third print of the same sentence: the line above carries it, once */
         auto: null,
         /* THE MARK IS ABOVE A CLEAN DRIVE'S OWN COST. The brief's arithmetic gives a clean
