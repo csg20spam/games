@@ -25,24 +25,25 @@ function march(bx,f){
   const ux=(x1-x0)/L, uz=(z1-z0)/L; let nx=-uz, nz=ux;
   const mx=(x0+x1)/2, mz=(z0+z1)/2;
   if(nx*(f.stand[0]-mx)+nz*(f.stand[1]-mz)<0){nx=-nx;nz=-nz;}
-  let worst=0, open=0;
-  for(let i=0;i<21;i++){
-    const t=i*L/20, px=x0+ux*t, pz=z0+uz*t;
+  let worst=0, open=0, out=0;
+  for(let i=0;i<41;i++){
+    const t=i*L/40, px=x0+ux*t, pz=z0+uz*t;
     const lb=localBoxes(bx,px,pz);
     let res=null;
     for(let s=0;s>=-3.0;s-=0.01){ if(solidAt(lb,px+nx*s,pz+nz*s)){res=-s;break;} }
     if(res===null) res=3.0;
     if(res>worst) worst=res;
     if(!solidAt(lb,px-nx*0.15,pz-nz*0.15)) open++;
+    for(let s=0;s<=3.0;s+=0.01){ if(solidAt(lb,px+nx*s,pz+nz*s)){ if(s>out) out=s; break; } }
   }
-  return {worst:+worst.toFixed(2),open};
+  return {worst:+worst.toFixed(2),open,out:+out.toFixed(2)};
 }
 const STEP=1.2, STRIP=0.3, THICK=0.35;
 const carved=carveFrontage(raw,faces,{step:STEP});
 const strip=[]; const report=[];
 for(const f of faces){
-  const r=march(carved,f); report.push({id:f.id,name:f.name,worst:r.worst,open:r.open});
-  if(!(r.worst>0.15||r.open>0)) continue;
+  const r=march(carved,f); report.push({id:f.id,name:f.name,worst:r.worst,open:r.open,out:r.out});
+  if(!(r.worst>0.15||r.open>0||r.out>0.02)) continue;
   const [x0,z0,x1,z1]=f.face; const L=Math.hypot(x1-x0,z1-z0);
   let ux=(x1-x0)/L, uz=(z1-z0)/L; let nx=-uz, nz=ux;
   const mx=(x0+x1)/2, mz=(z0+z1)/2;
@@ -56,10 +57,11 @@ for(const f of faces){
   }
 }
 const withStrip=new Float32Array([...Array.from(carved),...strip]);
-const after=faces.map(f=>{const r=march(withStrip,f);return {id:f.id,name:f.name,worst:r.worst,open:r.open};});
-const fails=after.filter(r=>r.worst>0.30||r.open>0);
+const after=faces.map(f=>{const r=march(withStrip,f);return {id:f.id,name:f.name,worst:r.worst,open:r.open,out:r.out};});
+const fails=after.filter(r=>r.worst>0.30||r.open>0||r.out>0.05);
 const out={step:STEP,stripStep:STRIP,faces:faces.map(f=>({face:f.face,stand:f.stand})),strip,doors:after};
 fs.writeFileSync(dir+'/bandra-carve.json',JSON.stringify(out));
 console.log('payload boxes',raw.length/4,'carved',carved.length/4,'strip boxes',strip.length/4,'total',withStrip.length/4);
-console.log('strip on:',report.filter(r=>r.worst>0.15||r.open>0).map(r=>r.name+' '+r.worst).join(', ')||'none');
-console.log('march after strip: fails',fails.length,'of',faces.length, fails.length?JSON.stringify(fails):'');
+console.log('strip on:',report.filter(r=>r.worst>0.15||r.open>0||r.out>0.02).map(r=>r.name+' in '+r.worst+' out '+r.out).join(', ')||'none');
+console.log('march after strip, 41 points: fails',fails.length,'of',faces.length, fails.length?JSON.stringify(fails):'');
+console.log('outward protrusion max:',Math.max(...after.map(r=>r.out)));
