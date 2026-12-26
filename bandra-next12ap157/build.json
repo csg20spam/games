@@ -151,8 +151,8 @@
    "sha256": "87f37c5506fa663199565295501b0e4283b343e2c5caabe136df9aed79d79629"
   },
   "game/runhud.js": {
-   "bytes": 4572,
-   "sha256": "c977fed9be1cd61a70136e0b6c822bcabc572e9a962387a971632533af7829e9"
+   "bytes": 4855,
+   "sha256": "6abf758cd91e24466e48e35adacb1088b6da60ea71394eb73af0b19589eddfb8"
   },
   "game/score.js": {
    "bytes": 4881,
