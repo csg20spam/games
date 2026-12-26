@@ -100,6 +100,29 @@ array index — `GROUNDS[(i * 5 + 2) % 7]` — so reordering `DOORS` silently re
 the rule deserves a warning in the file beside it; and a pale untextured panel stands at the 16th
 Road frontage at 100 m, either a missing texture or a hoarding with nothing on it.
 
+## 5e. 163: a spent clock comes back lost
+
+`bandra-next12ap163`, commit 306ab90, built on 161 with the world change kept out. Measured on 161:
+a reload with a fare's clock already spent re-armed it at fareT 48 against a patience of 48, so the
+first carrying tick recomputed left to zero and the fare died on a clock the player never had.
+
+The fix marks that fare lost at adopt instead — phase `lost`, `lostKind` `late`, `lostAt` at the
+spent seconds, `left` 0 — so index's own lost path (which watches `phase === 'lost'`) raises the
+existing TIME UP card and the day advances from it. One loss path, not two.
+
+**Acceptance:** reload mid-fare with the clock spent, confirm the fare comes back counted lost with
+its card and the day advances; then five fares driven with at least two losses among them.
+
+## 5f. Provenance, when a build is questioned
+
+162's world change was briefly called a phantom because a diff walked `game/` and missed
+`world-r1.mjs`, which sits at the site root. The answer, in one message, was the file and the two
+shas: 161's served `world-r1.mjs` is 130,927 bytes at `4cca532f`, 162's is 138,218 at `81ed96fd`,
+and the local copies hash identically to the served ones.
+
+**The rule from here:** any report of a change names the file it lands in and its sha on the served
+build in the same breath. It costs one line and it settles a challenge without a browser session.
+
 ## 6. The dressing gap
 
 The facades lane's own item: the frontage dressing does not cover the whole band. Not this lane's
@@ -121,6 +144,10 @@ file; recorded so it is not lost.
 4. **Pages lag has two shapes**: the folder can 404 while files inside it serve, and a folder can
    serve while a file inside is still the previous build. Always check a served marker in the bytes
    you care about, never a 200 on the folder.
-5. **A check that cannot fail is not a check.** Twice on 26 Dec a green measurement came from an
+5. **This machine loses its toolchains intermittently.** node stopped starting at 13:20 with
+   0.05 s of user time, and Chrome stopped launching at 15:00; both had worked an hour earlier.
+   Nothing may depend on re-running a capture here — the pose list, the census CSV and the harness
+   live in this repository for that reason.
+6. **A check that cannot fail is not a check.** Twice on 26 Dec a green measurement came from an
    instrument that filtered out the failure mode: a sampler that dropped samples with no arrow, and
    a word reader that did not know the word `RIGHT`.
