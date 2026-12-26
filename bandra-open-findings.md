@@ -189,3 +189,62 @@ file; recorded so it is not lost.
 6. **A check that cannot fail is not a check.** Twice on 26 Dec a green measurement came from an
    instrument that filtered out the failure mode: a sampler that dropped samples with no arrow, and
    a word reader that did not know the word `RIGHT`.
+
+---
+
+# Findings entry: the promotion of 179, and two additions to "How to publish here"
+
+Written 26 Dec 2026, 17:08 IST, by the outside-verification lane. Ready to append to
+`bandra-open-findings.md`; nothing in the repo was touched by me.
+
+## 179: the promotion, with the numbers that made it a promotion and not a hope
+
+**The target was chosen on evidence, not on the newest number.** The rule applied: the newest folder that carries its
+own `boot-check.json`. At 17:04, `179` was the newest such folder (`index.html` 200, `boot-check.json` 200); `180`
+served `index.html` but had no boot record; `181` and `182` were 404. A promoted build that nobody has driven is
+exactly what the day's three faults shipped through, so an undriven folder is not a candidate however new it is.
+
+**Verified before acting**, with the committed `verify-build-json.mjs`:
+
+```
+== bandra-next12ap179
+   build.json says: bandra-next12ap179  (folder is bandra-next12ap179)
+   58 of 58 digests match, 58 files on disk
+PASS: 58 of 58 digests match, every file on disk is listed
+```
+
+**The stub was byte-identical in three places** - the file handed over, the file in commit `b412dad`, and the file the
+edge serves: 462 bytes, sha256 `576470d9cda6ea67df6d24f485f27331d0c3929e81bf6510de918013eab6db09`. The commit was
+one file, 4 insertions and 4 deletions, and nothing else.
+
+**The deploy lag was read as lag, not as failure.** At 17:05:23, three minutes after the push, `/games/bandra/` still
+named 151 - with `age: 0` and `max-age: 600`, which is the tell: the edge had just asked the origin and the origin was
+still serving the previous build, so the Pages build had not finished. That reading is *not-yet-propagated* and it is
+not a reason to roll back. By 17:07 the same check read `bandra-next12ap179`, 462 B, sha256 `576470d9`, `age: 18`, with
+`65` `v=179` queries in the build's own index - **took**. Four minutes from push to live.
+
+**The redirect was proved before the push, away from live**: the stub served at a staging path so its `../` references
+resolved as they would on the site, with the build folder proxied to the origin. One hop, 200 then 200, ready in 923 ms,
+0 exceptions, and the console's own `[build] index 210e303b0cdf (231878 B)` matching 179's manifest digest for
+`index.html` - the thing that booted was the thing that was digested.
+
+## Two additions to "How to publish here"
+
+7. **Verify the manifest, not just the files.** `node verify-build-json.mjs <folder>` hashes every file on disk against
+   the folder's own `build.json` and also fails on a file the manifest does not list. Run it after `make-build-json`
+   and again immediately before the push. Why it exists: `bandra-next12ap158` shipped a manifest recording
+   `bandra-next12ap157`'s `index.html` - both files 231,558 bytes, differing only in 65 `?v=` queries - so every size
+   check passed and one line of JSON was wrong for two hours. A size check cannot see this; a digest check cannot miss
+   it.
+8. **Nothing outside the target folder may be staged.** `33ffe4de` removed 299 files - folders 159 to 166 - inside a
+   commit whose message was about a feature. The range is exactly what `bandra-next12ap1{59..66}` expands to in a shell,
+   and no script in the repo stages or deletes anything (`publish.sh` uses explicit paths and never `-A`), so it was a
+   hand-run command. A `git diff --name-status --cached HEAD` gate that refuses any `D`, and any `M` outside the target
+   folder, would have stopped it at the commit step.
+
+## Lane note: the outside lane has no push credential
+
+The verification lane (mine) runs read-only against the repo. `git ls-remote` works because the repo is public; there is
+no credential file, no SSH key and no token in the environment, so `git push` cannot be run from here. Anything that must
+reach the repo goes to the studio through main as a file path. This is written down so the next lane does not spend a
+turn discovering it, and so a promotion is never planned around an action this lane cannot take.
