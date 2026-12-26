@@ -42,3 +42,17 @@ frames. Placing the car 6 m out from Doner Shack and stepping 40 frames ends wit
 10.85 to 11.19 m from the fascia at every heading tried: the start point is inside something
 and the physics ejects it. A drive needs a start point the car can actually sit at. Not settled
 by a car yet.
+
+## Second drive attempt (27 Dec 01:03)
+
+`tools-drive-wall2.mjs`. At Merwans the car does drive: from 6 m out it reaches the frontage and
+keeps going. But the run ended 21 m along the frontage from the fascia, so the signed distance
+to the fascia plane (-9.84 m) is not a penetration figure; a car sliding along a curved frontage
+changes that number with no penetration at all. Inconclusive as measured.
+
+At Doner Shack every start point tried, 3 to 8 m out, is ejected: the car moves 3.47 to 8.47 m
+on 30 idle frames, so it is standing inside something out in the street there and the physics
+pushes it out. That is a separate observation and it is not yet explained.
+
+Next: calibrate the forward vector from displacement at two known headings, cap the drive at
+first contact, and measure penetration against the wall line at the point of contact.
