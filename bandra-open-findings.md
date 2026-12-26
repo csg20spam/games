@@ -453,3 +453,22 @@ So the placement consequence I flagged when this started does not exist: props a
 baked into the payload as instance transforms, not placed against `solid()` at load, and cutting
 the boxes back does not move them. A figure standing 0.23 m from Bora Bora's wall was standing
 inside a collision box before this build and is simply standing on the pavement after it.
+
+## The opposite error: a drawn wall with no box under it
+
+The mirror of the overhang. A playthrough on 195 left the car beside a drawn shopfront at
+(4.0, -92.6), creeping at 0.05 to 0.3 m/s with the throttle held - 0.28 m in six seconds - and
+`world.solid(x, z, 1.05)` reports clear at the car's position AND clear in all four directions at
+1 m. There is no collision box there at all, beside a wall that is drawn. Whether the crawl is a
+pavement penalty or something else is unmeasured; the missing box is the fault worth chasing.
+
+Tomorrow's sweep, the same shape as the one that found the overhangs: for every armed door and the
+streets between them, find drawn wall geometry with no box within 1.5 m. Two tables, opposite
+errors, one map.
+
+## 195's comment says 10 cm and its code says on the wall
+
+The comment above the frontage correction says each edge is moved to 10 cm outside the drawn wall;
+the code puts it on the fascia. The independent measurement agrees with the code (0.00 to 0.03 m of
+wall remaining on all 22 doors), so the code is right and the comment is wrong. Fix the comment the
+next time that file is opened - not in a build of its own.
