@@ -1,5 +1,5 @@
 {
- "build": "bandra-next12ap155",
+ "build": "bandra-next12ap156",
  "files": 57,
  "manifest": {
   "bandra-audio.mjs": {
@@ -163,12 +163,12 @@
    "sha256": "9764e72f0e4c0598a01bbe2de743c87865e75ccc67550d7e8b15d2c796fddc03"
   },
   "game/speedring.js": {
-   "bytes": 9524,
-   "sha256": "b1535f56d7b0175b64a6bc71eb6231b651b808069bbed06ac8dfcf3add8d7407"
+   "bytes": 11416,
+   "sha256": "d88ca5ca9b48c263e66908bf4b8e35c572ce70e10298c0de672fe2ca30318f86"
   },
   "index.html": {
    "bytes": 230143,
-   "sha256": "7e46866d6bfef3e02bcc4b4ed2b80713ee508149ba7c53add1face37fa4699c6"
+   "sha256": "665f1868faa0701c891c9199332b2da79a355b82bbe589693b1322cbf418f567"
   },
   "lighting.mjs": {
    "bytes": 19546,
@@ -227,8 +227,8 @@
    "sha256": "c06cfe2e4099a86463dd20d40460afa5bfa6a1da1f51e8fb763845278d12527b"
   },
   "world-r1.mjs": {
-   "bytes": 131573,
-   "sha256": "1b8d9363a3818fd0cb864618b1aa696c9652694a7fa30b3d75776985e36087be"
+   "bytes": 130927,
+   "sha256": "4cca532fc9a85c641d755d730701a5b01ad191b97439b620874b3106905269f2"
   }
  }
 }
