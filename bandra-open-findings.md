@@ -132,6 +132,35 @@ and the local copies hash identically to the served ones.
 **The rule from here:** any report of a change names the file it lands in and its sha on the served
 build in the same breath. It costs one line and it settles a challenge without a browser session.
 
+## 5g. 165: the finish screen, and what the record actually keeps
+
+`bandra-next12ap165`, commit b3c5f30, built on 164. Four changes: counts rounded where they are
+made (a tenth on onTime/rupees/best, whole metres on a spill); the lost penalty moved inside `parts`
+so the record sums to its own score, with the clamp written as a part when it bites; `faresTotal`,
+`faresDelivered` and `faresLost` written beside `results` so one word stops meaning two quantities;
+and every row naming its shop with the dish beside it. Rendered on served 165 with a finished-day
+ledger: "Bora Bora - filter coffee +9 ... GOH JIA TING - chilli crab | time up | Pomodoro -
+handmade pasta | spilled at 3 m", ON TIME 43.5 s to spare.
+
+**Storage, as it actually is (read from the code, not inferred):**
+- `bandra.daily.v3` is ONE key and `startDaily` overwrites it. When a new day starts, the finished
+  day's score, parts, `results` and five fare rows are gone.
+- What survives is the album's BEST SHIFT (`shift.js:171` → `state.bestShift` in the collection
+  save; shown at `collect/atlasview.js:281`). One number, no breakdown.
+- "EARNED ALL TIME" is `state.score` in its own key, `bandra.score.v2` (`phase2.js:566`), added on
+  every hand-over (`:1043`) and read back at boot (`:574`). Survives a new day and a reload; does
+  not survive a cleared cache, another profile or another device.
+- There is no day list, graph or best-of: the album is the only place a past day shows up.
+
+A finished day deals nothing on the next load: `adoptDaily` returns null on `finishedAt`
+(`phase2.js:769`), the live fare is the next shift's boot fare, `startDaily` refuses a finished day
+("today is already played", `:891`) and `shift.js` only calls `finishDaily` while a daily is live.
+So a finished day cannot be re-finished or overwritten by a worse score; it is replaced only by the
+next day's start.
+
+**Open design question, not a bug:** the card shows a full breakdown that is discarded. One line per
+finished day appended to the collection save would keep it, and would be a build of its own.
+
 ## 6. The dressing gap
 
 The facades lane's own item: the frontage dressing does not cover the whole band. Not this lane's
