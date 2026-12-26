@@ -1,6 +1,6 @@
 {
- "build": "bandra-next12ap152",
- "files": 56,
+ "build": "bandra-next12ap153",
+ "files": 57,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
@@ -98,6 +98,10 @@
    "bytes": 6574,
    "sha256": "6e32cd8f5c5c4faa1e7a6473ef910bb4d3df89469e7faeca86d5f4d2c498f465"
   },
+  "game/confirm.js": {
+   "bytes": 3814,
+   "sha256": "28c2ac46465edf98f3b9afb76009b5305887005dd771c25bf01daae6cab04ef8"
+  },
   "game/job.js": {
    "bytes": 154487,
    "sha256": "27690c06b64179e3043f4eb9112aae823a868acbf334b7038d90fe2a4e356e1d"
@@ -111,8 +115,8 @@
    "sha256": "bced4465bf942eee608ccb42fcb58631879ede6604db6ecdfd0b9905b7529dbe"
   },
   "game/minimap.js": {
-   "bytes": 33910,
-   "sha256": "a3d31ea0e3e8eea41a56b841bb7580c06a9550ec63774f4cb6073f3d351d1c55"
+   "bytes": 35070,
+   "sha256": "a73ccaa19ab3fc4b650331c9c020222a2e160003128616320eb6e140293bd3d0"
   },
   "game/moment.js": {
    "bytes": 8646,
@@ -131,8 +135,8 @@
    "sha256": "3886d0f6ec87a0b696818eaea7698520d45539820035013098c104ad6d516ec9"
   },
   "game/plate.js": {
-   "bytes": 23481,
-   "sha256": "a43b54463fdf34e77f3c198ab7bd5b70ab5646710672e1754d411e38461fe509"
+   "bytes": 26315,
+   "sha256": "9096550e0fda93133c464cb4d212eaa1ecddb6c24657c2882a8d0d974b1e0792"
   },
   "game/run.js": {
    "bytes": 6468,
@@ -163,8 +167,8 @@
    "sha256": "b1535f56d7b0175b64a6bc71eb6231b651b808069bbed06ac8dfcf3add8d7407"
   },
   "index.html": {
-   "bytes": 227658,
-   "sha256": "638ab8446264d47e843c97c3cd4fbc325f987823a6c286c5db95c9ac174fe97a"
+   "bytes": 228695,
+   "sha256": "d9e768c9fd7b05d1039005dfe0ca853481f9789ed0d613b6f8f0907bc6b53a42"
   },
   "lighting.mjs": {
    "bytes": 19546,
