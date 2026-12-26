@@ -330,3 +330,29 @@ whether the map contains a corner that tight is unknown.
 displacement over two seconds is under 0.05 m, place it 1.5 m back along its heading with speed 0.
 No wall probing, no geometry queries, no state machine. A player who is genuinely stuck gets out;
 a player who is not never notices.
+
+## The camera sweep knows about buildings and nothing else
+
+152 connected a boom test to the chase camera: one 14-step `raycast2D` from the car to the camera,
+pulled in to the clear distance, floored at 2 m. The cold replay on 191 found the camera inside
+geometry twice in twenty-three minutes - pushed through a shopfront while braking at the card, and
+half inside a bench during a wedge. Both are the same hole.
+
+`raycast2D` asks `solid(x, z, r)`, and `solid` walks one array: `boxes`, the world payload's
+**building** collision AABBs (world-r1.mjs:827-836, "building collision boxes"). Street furniture
+is placed in people.mjs as instanced meshes and registers no collision boxes at all; the shopfront
+dressing is meshes too. So a bench cannot be in the camera's set because it is in nobody's set -
+the sweep is not misconfigured, its world is smaller than the world on screen.
+
+195's camera fix is therefore a second array, not a new test: the same 14-step sweep, the same
+predicate, applied to the street furniture's own placement boxes (people.mjs knows where every
+scooter, bin, handcart and bench stands, and their size), plus the shopfront dressing's world
+boxes. One more array read per step, no raycasts, no per-frame geometry queries.
+
+## What a first-time player said, and the condition
+
+Asked whether they would play again: yes - specifically to see a fare pay out and land on the
+shift card. With one condition: if the next session opens with a wedge in the first three
+minutes, they stop. Their session had three wedges in twenty-three minutes and one of them cost
+them the fare. That is the whole experience they took away, and it is why the unstick outranks
+scoring, dedupe and polish.
