@@ -124,12 +124,17 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
          stamp_street: null keeps meaning what it meant. */
       const all = mine.filter(d => seen(d.id) > 0);
       const total = mine.length || s.places || 0;
-      /* THE DATE BESIDE THE COUNT BELONGS TO THE COUNT. The header printed "2 of 2 - 22 DEC" on RK
-         Patkar Marg: the count came from every armed door, the date from the stamp card alone, so
-         the page stated a total reached on the 23rd and dated it the 22nd. The date is now the last
-         collection on the street - the moment the number above it was actually reached. The stamp's
-         own date is untouched in the save and still decides whether the street is stamped. */
+      /* THE DATE BESIDE A STAMP IS THE STAMP'S DATE, NOT THE STREET'S LAST COLLECTION. The row used
+         to print the last collection on the street, so on RK Patkar Marg - threshold 1 - the street
+         was completed when Bora Bora landed, and a later GOH JIA TING (a lane find that stamps
+         nothing) moved the printed date to a day the street was already complete. Each fact has one
+         owner: the DOOR owns which street a card belongs to, and the THRESHOLD owns when a street
+         was completed. So the date comes from the stamp record the completion wrote, and only a
+         street with no stamp record falls back to its own cards - which is what a street with no
+         stamp card has, and what the earned date is if a record is ever missing. */
       const allDates = all.map(d => at(d.id)).filter(Boolean);
+      const stampRec = save && save.state && save.state.stamps && save.state.stamps[s.id];
+      const earned = dates.length ? Math.max(...dates) : 0;   /* the last card that earned the stamp */
       /* THE MODEL'S RULE, NOT A SECOND ONE. This compared lengths - a street was finished
          only when every door on it had been seen - while the model calls a street complete at
          ceil(0.6 x cards). So the page could show a street unfinished that the model had
@@ -137,11 +142,21 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
          The threshold arrives from the model's own street rows; a street without one keeps
          the old length test so nothing that used to finish stops finishing. */
       const need = s.threshold > 0 ? s.threshold : counted.length;
-      const finished = mine.length && got.length >= need
-        ? Math.max(...(allDates.length ? allDates : dates), 0) : 0;
+      const complete = !!(mine.length && got.length >= need);
+      const finished = complete
+        ? ((stampRec && stampRec.at) ? stampRec.at : (earned || Math.max(...(allDates.length ? allDates : dates), 0)))
+        : 0;
       /* `locked` is carried, not dropped: the cover stamps NOT YET off this flag, and
          without it a street this build has no doors on renders as a blank row. */
-      return { id: s.id, name: s.name, total, done: all.length, hasDoors: mine.length > 0,
+      /* THE ROW NAMES THE STREET A PLAYER CAN FIND. "Padmashree Mohammed Rafi Marg (16th Road)" is
+         the longest string on the page and the least useful one; the half a player uses is the
+         short half, whichever side of the brackets it is on - 16th Road there, 23rd Road here,
+         where the brackets carry the formal alias instead. Both halves are in the name already, so
+         this is a rule and not a table. */
+      const nm = /^(.+?)\s*\((.+)\)\s*$/.exec(s.name || '');
+      const rowName = nm ? (nm[2].trim().length < nm[1].trim().length ? nm[2].trim() : nm[1].trim()) : s.name;
+      return { id: s.id, name: rowName, fullName: s.name, total, done: all.length,
+               need, stamp: !!stampCards.length, hasDoors: mine.length > 0,
                locked: !!s.locked, walkIn: !!s.walkIn,
                finishedOn: finished ? longDay(finished) : null, finishedMs: finished };
     /* A STREET WITH NOTHING ON IT IS NOT A ROW. General Arun Kumar Vaidya Marg carries
@@ -235,26 +250,39 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
       const n = v => Math.round(v * t);
       cap('THE ALBUM', M, 112, 20, FADED, 6, 700);
       cap('BANDRA', M, 226, 96, INK, 6, 800);
-      cap(END.tile, M, 268, 22, FADED, 5, 600);
+      /* TILE ZERO WENT. It was the map's own name for the square, printed on the glass
+         above a row that already says BANDRA. The tiling idea survives on the button. */
       ctx.fillStyle = RULE; ctx.fillRect(M, 306, W - M * 2, 1);
-      cap(n(d.cards) + ' CARDS \u00b7 ' + n(d.stamps) + ' STAMPS \u00b7 \u20b9' + n(d.fares), M, 366, 24, INK, 3, 700);
+      /* THE HEADER WENT. It said 22 CARDS, 7 STAMPS and the rupees, and the three rows
+         below it say the same three things with labels - six numbers for three facts. */
       /* ONE LABEL, ONE NUMBER, AND IT IS THE ONE THE ALBUM OWNS. The shift card's BEST FARE is
          this shift's best and the album's is the all-time record; on a first shift they agree,
          which is why two rows with one name looked fine. On any later shift with a lower best
          the card says one number and the album says another under the same words, and a player
          reads a contradiction. The card keeps BEST FARE - SHIFT DONE scopes it - and the album
          row names what it is. */
-      const BEST_FARE_LABEL = 'BEST FARE EVER';
+      /* THE TWO RECORD ROWS STAY. I removed them on the reading that nothing writes state.bestFare
+         or state.bestShift; game/shift.js:165 and :170 write both into window.__cards.save, the
+         same save this page reads, on every shift that sets a record. The dash means "no shift
+         scored yet", not "nothing measures this". */
+      /* A SCREEN DOES NOT PRINT A VALUE IT DOES NOT HAVE. The two record rows drew a permanent dash
+         until a shift set them, and a dash beside "CARDS 22 of 22" reads as a missing value rather
+         than an unplayed shift. They are written by game/shift.js:165 and :170 into this same save,
+         so the rows appear the moment there is a record and not before. Hiding needs no words, which
+         is why it is the fix here and a sentence like "no shift scored yet" is not. */
       const rows = [
         ['CARDS', n(d.cards) + ' of ' + d.cardsTotal],
         ['STAMPS', n(d.stamps) + ' of ' + d.stampsTotal],
-        ['FARES', '\u20b9' + n(d.fares) + ' earned'],
-        [BEST_FARE_LABEL, d.bestFare == null ? '\u2014' : '\u20b9' + d.bestFare],
-        ['BEST SHIFT', d.bestShift == null ? '\u2014' : d.bestShift + ' / 1000']
+        ['FARES', '\u20b9' + n(d.fares) + ' earned']
       ];
-      let y = 470, bestFareY = 470;
+      if (d.bestFare != null) rows.push(['BEST FARE EVER', '\u20b9' + n(d.bestFare)]);
+      /* A BARE SCORE IS A SCORE. 700 / 1000 was a fraction against a thousand the page never
+         explains; the number alone is a record, and the card it came from already shows the scale. */
+      if (d.bestShift != null) rows.push(['BEST SHIFT', n(d.bestShift)]);
+      /* THE ROWS MOVE UP BY THE LINE THAT WENT. 410 keeps the 104 px the first row sat below
+         the header, measured from the rule instead, so removing the header leaves no hole. */
+      let y = 410;
       for (let i = 0; i < rows.length; i++) {
-        if (rows[i][0] === BEST_FARE_LABEL) bestFareY = y;
         cap(rows[i][0], M, y, 26, FADED, 4, 600);
         ctx.save();
         ctx.font = '800 40px ' + FONT;
@@ -263,7 +291,8 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
            every paint and a real rupee record drew in the grey meant for an empty album. Same
            class as the label above: one quantity, and the name the row reads is the name the
            caller passes. */
-        ctx.fillStyle = d.bestFare == null && i === 3 ? FADED : INK;
+        /* every row that exists has a value: the dash is gone with the rows it belonged to */
+        ctx.fillStyle = INK;
         ctx.textAlign = 'right';
         ctx.fillText(rows[i][1], W - M, y);
         ctx.restore();
@@ -285,19 +314,8 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
          the one he is standing in is worse than a control that says nothing is there. */
       const bx = M, by = 992, bw = W - M * 2, bh = 112;
       ctx.save();
-      ctx.beginPath();
-      const r = 3;
-      ctx.moveTo(bx + r, by);
-      ctx.lineTo(bx + bw - r, by); ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
-      ctx.lineTo(bx + bw, by + bh - r); ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
-      ctx.lineTo(bx + r, by + bh); ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
-      ctx.lineTo(bx, by + r); ctx.quadraticCurveTo(bx, by, bx + r, by);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(23,21,18,0.05)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(23,21,18,0.35)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      /* NO BOX. A control that cannot be pressed, drawn in the shape of the controls that can,
+         is a lie told in layout rather than in words. The words stay; the chrome goes. */
       ctx.font = '700 30px ' + FONT;
       ctx.fillStyle = FADED;
       ctx.textAlign = 'center';

@@ -224,6 +224,31 @@ export function createSave({ data, store = memoryStore(), now = () => Date.now()
       }
     }
 
+    /* THE RECORD IS DERIVED FROM THE ALBUM, NOT THE OTHER WAY ROUND. A save can hold a card
+       collected before a street was corrected: the album re-derives the street from the door's
+       current street and shows it complete, while state.stamps kept nothing, because a stamp is
+       only written when a serve completes a street. That is the same divergence the asOf rule
+       had, moved into the record. So the missing stamps are written here, from the same
+       derivation the album uses - complete now, and not already recorded. A street that IS
+       already recorded is never rewritten: its date is when the player earned it, and a later
+       load is not a second earning. The date comes from collectedAs, the last card that earned
+       the stamp, not from the street's last collection: the album's row prints when the street's
+       count was reached, which is a different fact and stays the album's to print. */
+    const derived = [];
+    {
+      const now_ = stamped();
+      for (const st of col.streetList()) {
+        if (state.stamps[st.id]) continue;
+        const prog = col.streetProgress(st.id, now_, asOf());
+        if (!prog || !prog.complete) continue;
+        const at = prog.foundIds.reduce((m, id) => {
+          const rec = state.collectedAs[id];
+          return Math.max(m, (rec && rec.at) || 0);
+        }, 0);
+        state.stamps[st.id] = { label: prog.label, found: prog.found, total: prog.total, at, cards: prog.foundIds.slice(), derived: 'reconcile' };
+        derived.push({ street: st.id, at });
+      }
+    }
     state.data = col.fingerprint();
     write();
     lastReport = {
@@ -232,6 +257,7 @@ export function createSave({ data, store = memoryStore(), now = () => Date.now()
       orphaned,
       added: fresh.length,
       carried,
+      derived,
       stamps: Object.keys(state.stamps).length
     };
     return lastReport;

@@ -474,8 +474,19 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
     ctx.font = '600 ' + smallSize + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = (done || open) ? '#3a332b' : 'rgba(23,21,18,0.42)';
-    const line = done ? cards(s.total)
-      : open ? (s.done || 0) + ' of ' + cards(s.total)
+    /* A FINISHED ROW PRINTS WHAT HE COLLECTED, NOT HOW MANY DOORS THE STREET HAS. It printed
+       cards(s.total) - every armed door - so RK Patkar Marg read "2 cards" while he held one
+       (Bora Bora stamps it; GOH JIA TING is a lane find on the same street), Linking Road read
+       "4 cards" when its threshold is 3, and 16th Road read "6 cards" when its threshold is 4.
+       Three of the seven stamps overstated the collection. The open row already printed the
+       count held; this makes the finished row do the same. */
+    /* THE OPEN ROW SAYS WHAT THE STAMP ACTUALLY NEEDS. "2 of 6 cards" reads as "collect all six";
+       16th Road's stamp needs four. The threshold is already computed by rows() and was thrown
+       away at this line. It prints only when it is fewer than the street's doors, because on a
+       one-card street "1 for the stamp" is noise. */
+    const needTxt = (!done && open && s.need && s.need < s.total) ? ' \u00b7 ' + s.need + ' for the stamp' : '';
+    const line = done ? cards(s.done || 0)
+      : open ? (s.done || 0) + ' of ' + cards(s.total) + needTxt
       : s.total ? s.total + ' places' : 'no cards yet';
     ctx.fillText(line, M, y + smallSize + 8);
     /* WALK-IN ONLY, on the row itself. A one-card street with no fare that reaches it reads
@@ -507,7 +518,11 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
         ctx.font = '800 ' + stampFont + 'px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('INKED', stampW / 2, stampH / 2 + 1);
+        /* TWO ACHIEVEMENTS MUST NOT WEAR ONE RUBBER. A lane find stamps nothing, but on a street
+           whose only armed door is a lane find the row inked exactly like a stamp, so a player who
+           held one believed he had stamped the street. The word follows what the row actually did:
+           INKED where a stamp was earned, FOUND where a card was simply found. */
+        ctx.fillText(s.stamp ? 'INKED' : 'FOUND', stampW / 2, stampH / 2 + 1);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.restore();

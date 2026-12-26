@@ -22,14 +22,14 @@ export const COLLECTION = {
  },
  "counts": {
   "boards": 191,
-  "cards": 22,
+  "cards": 23,
   "hunts": 0,
   "background": 92,
   "collectable": 22,
   "streets_with_cards": 11,
   "stamp_streets": 7,
-  "cards_on_stamp_streets": 17,
-  "threshold_total": 14,
+  "cards_on_stamp_streets": 18,
+  "threshold_total": 15,
   "lane_find_cards": 5
  },
  "streets": [

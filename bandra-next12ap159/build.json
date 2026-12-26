@@ -23,12 +23,12 @@
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
-   "bytes": 27236,
-   "sha256": "f01511b7eba97d61c934cca221651a21bc754c38f1ecc9ea408c3cf26d8a01a2"
+   "bytes": 28645,
+   "sha256": "7ed508b05e29acd2448484b170ded1e54b1ee90c94e2b7eac06feca8befbc09e"
   },
   "collect/atlasview.js": {
-   "bytes": 26670,
-   "sha256": "6939a861dcf276ee8f0a04b0109f75adcfaad7a8492438b76ede0648427b3f07"
+   "bytes": 28854,
+   "sha256": "808f3ef408c1d3c405c6ce0b42026553604643e8d626b5ab6f476efeee8186ff"
   },
   "collect/cardface.js": {
    "bytes": 19935,
@@ -36,7 +36,7 @@
   },
   "collect/data.js": {
    "bytes": 15175,
-   "sha256": "fbe0323e8628d86a6ed7295fc87fd1dc6403d158fd790c5a8e46ba32202731cb"
+   "sha256": "9c7110d9494842a7e660b0e5a5e297724383d47f10f2f9b4bc776f9e23a070b5"
   },
   "collect/doors-linking.js": {
    "bytes": 16562,
@@ -47,16 +47,16 @@
    "sha256": "cf374b0215b4dbf8cdf4714ce48dde93ed16b841076a78aee42f0c042367bb2d"
   },
   "collect/model.js": {
-   "bytes": 8208,
-   "sha256": "4e44354bc43a5d4326c147f972e25afa728668621200c3537cf8f6c1ab15ba6c"
+   "bytes": 8807,
+   "sha256": "0edb356689f0c43d7a58a61845f8204559c51b1c74c77de2985a632a1b7fdd4a"
   },
   "collect/runend.js": {
    "bytes": 8124,
    "sha256": "92a99de36410acc9cc18672984a5c1263bd246a354f899e719d3418f22cd51bc"
   },
   "collect/save.js": {
-   "bytes": 15249,
-   "sha256": "0bae36559ea2e44036027d8af02dea0e6c26fb00579fda5d59673a045766e78b"
+   "bytes": 16828,
+   "sha256": "ee003820797c95332b99a9cd44ca23f7c93357fa750b90799cb688aac9d1448c"
   },
   "collect/share.js": {
    "bytes": 9070,

@@ -95,15 +95,22 @@ export function createCollection(data) {
 
   /* the state of one street given a set of stamped ids.
      `asOf` is what each card was collected as: id -> street id, or null for a
-     lane find. A card counts toward the street it was collected as, not the one
-     the current data puts it on, so correcting a street name in the layer cannot
-     take a stamp apart under a player. Cards with no asOf entry (collected
-     before this rule, or never collected) fall back to the current data. */
+     lane find. IT NO LONGER DECIDES THE STREET. A card belongs to its door, and
+     the door's current street is the street that stamps - the album, the ending
+     and the slip all derive it that way, and the model follows them rather than
+     keeping a second answer that agreed until a street was corrected. `asOf` is
+     still accepted because every caller passes it and the save still writes it;
+     it carries the collection DATE and nothing else. */
   function streetProgress(streetId, stamped, asOf) {
     const s = streets.get(streetId);
     if (!s) return null;
+    /* THE DOOR'S CURRENT STREET DECIDES THE STAMP. `asOf` used to win here, so a card collected
+       before a street was corrected counted toward the street it was collected as - which made
+       the model disagree with the album, the ending and the slip in exactly the case the old
+       comment was trying to protect. A card belongs to its door, and the door's street is the
+       street that stamps. `asOf` is still accepted (callers pass it) and still written by the
+       save; it carries the DATE and nothing else. One derivation, used everywhere. */
     const memberStreet = id => {
-      if (asOf && Object.prototype.hasOwnProperty.call(asOf, id)) return asOf[id];
       const c = cardOf(id);
       return c ? c.stampStreet : null;
     };
@@ -129,9 +136,8 @@ export function createCollection(data) {
       stamped: stamped.has(h.id)
     }));
     const laneIds = Object.keys(cards).filter(id => {
-      if (!cardOf(id)) return false;
-      if (asOf && Object.prototype.hasOwnProperty.call(asOf, id)) return !asOf[id];
-      return !cardOf(id).stampStreet;
+      const c = cardOf(id);
+      return !!c && !c.stampStreet;      /* the same rule as memberStreet: the current data decides */
     });
     const laneFound = laneIds.filter(id => stamped.has(id)).length;
     const huntsFound = huntRowsOut.filter(h => h.stamped).length;
