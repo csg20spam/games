@@ -13,10 +13,16 @@ const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(dir+'/'+files[0])).toString()
 const buf=Buffer.from(d.bldbox,'base64');
 const raw=new Float32Array(buf.length/2);
 for(let i=0;i<buf.length/2;i++) raw[i]=buf.readInt16LE(i*2)*0.1;
-const src=fs.readFileSync(dir+'/collect/doors-linking.js','utf8');
+let faces=[];
+if(fs.existsSync(dir+'/bandra-faces.mjs')){
+  const m2=fs.readFileSync(dir+'/bandra-faces.mjs','utf8').match(/export const CARVE_FACES = (\[.*?\]);/s);
+  faces=JSON.parse(m2[1]).map(o=>({id:o.id,name:o.name,face:o.face,stand:o.stand}));
+  console.log('faces from bandra-faces.mjs:',faces.length);
+}
+const src=fs.existsSync(dir+'/collect/doors-linking.js')?fs.readFileSync(dir+'/collect/doors-linking.js','utf8'):'';
 const re=/\{ id: '([^']+)', name: '((?:[^'\\]|\\.)*)'.*?stand: \[([-\d.]+), ([-\d.]+)\].*?face: \[([-\d.]+), ([-\d.]+), ([-\d.]+), ([-\d.]+)\]/g;
-const faces=[];let m;
-while((m=re.exec(src))) faces.push({id:m[1],name:m[2],stand:[+m[3],+m[4]],face:[+m[5],+m[6],+m[7],+m[8]]});
+let m;
+if(!faces.length) while((m=re.exec(src))) faces.push({id:m[1],name:m[2],stand:[+m[3],+m[4]],face:[+m[5],+m[6],+m[7],+m[8]]});
 const solidAt=(bx,x,z)=>{for(let i=0;i<bx.length;i+=4){if(x>=bx[i]&&x<=bx[i+2]&&z>=bx[i+1]&&z<=bx[i+3])return true;}return false;};
 const localBoxes=(bx,px,pz)=>{const o=[];for(let i=0;i<bx.length;i+=4){if(px>bx[i]-4&&px<bx[i+2]+4&&pz>bx[i+1]-4&&pz<bx[i+3]+4)o.push(bx[i],bx[i+1],bx[i+2],bx[i+3]);}return o;};
 function march(bx,f){

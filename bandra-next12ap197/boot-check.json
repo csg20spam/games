@@ -1,0 +1,18 @@
+{
+ "folder": "bandra-next12ap196",
+ "commit": "60713a4e0780b0838494807e945d438d1e909a43",
+ "served": "https://csg20spam.github.io/games/bandra-next12ap196/",
+ "at": "2026-12-27T03:52:49+05:30",
+ "recorded_against": "the served bytes, not a local server",
+ "drivable_ms": 5910,
+ "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -139.3",
+ "char": "DRIVING",
+ "path": "/games/bandra-next12ap196/",
+ "errors": 0,
+ "warns": 0,
+ "boxes": "window.__world.boxes() returns 3,316 boxes on the served page (13,264 floats, stride 4). 195 has no boxes() accessor, so 2,966 stays the generator's figure for 195.",
+ "frontage": "the carve is generated at build time by tools-gen-carve.mjs from this build's own payload and collect/doors-linking.js: carveFrontage slices every box that crosses a declared frontage along its run at 1.2 m and sets each slice's street edge to the innermost point of the wall over that slice, then a 0.3 m fill strip is added on any face whose own march fails. It runs before the grid is built and the grid is built from the grown array. The 195 FRONTAGE hand table is deleted.",
+ "verified": "door march on the served array, 41 points per door, 23 doors, 943 points: 0 doors fail inward (no point with collision missing within 0.15 m inside the line, none over 0.30 m) and maximum outward protrusion 0.00 m. Driven on the served page with heading h = atan2(-nx, nz): Merwans stops with the car centre 1.15 m from the drawn frontage, deepest 1.13 m, speed 0.00 at frame 156, nose 0.08-0.10 m short of the wall; Maaji's deepest 1.14 m, centre never closer. Console 0 errors and 0 warns on all three runs.",
+ "known_limits": "Doner Shack (BDR-125): the car is ejected 5.9 m into the street from a start 6 m off the fascia, so it cannot approach that frontage. Its own wall line passes the march; the box that shoves the car does not cross a declared frontage, so the carve never touches it. Same class as the opposite-error finding, belongs in the next build.",
+ "build_bytes": "unchanged since d7ad9131fe24f79b00b52898a53808a9b87a35a2; this record was added in 60713a4 and build.json regenerated with it"
+}
