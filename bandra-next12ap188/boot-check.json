@@ -1,0 +1,9 @@
+{
+ "folder": "bandra-next12ap188",
+ "commit": "dfa7b16",
+ "at": "2026-12-26T18:21:40+05:30",
+ "consoleErrors": 0,
+ "consoleWarns": 0,
+ "jobError": null,
+ "drove": "cold load on a fresh profile, drivable at 9.2 s with Bora Bora armed and a placeable drop at (20,-150.4); 15 s on the throttle took the distance 43 m to 48 m; the slip deadline armed through window.__slipDue fired from the interval watcher (14 beats, 1 fire, due cleared); console 0 errors, 0 warns"
+}
