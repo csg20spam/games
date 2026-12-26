@@ -1,0 +1,14 @@
+{
+ "folder": "bandra-next12ap195",
+ "commit": "pending at record time",
+ "at": "2026-12-26T22:47:00+05:30",
+ "drivable_ms": 7070,
+ "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -140.1",
+ "char": "DRIVING",
+ "errors": 0,
+ "warns": 0,
+ "shot": "/downloads/shot-195-boot.png",
+ "frontage": "22 doors carry a measured gap and the correction subtracts it from the street-facing edge of the containing box. After the fix every one of the 22 reports its box edge at 0.00 m from the drawn frontage, where before the range was 0.26 to 3.06 m.",
+ "verified": "Tavaa (24th Road, 1.86 m before): a car placed 0.9, 1.3 and 1.6 m off the drawn wall is free of collision, where before it could not get closer than 1.86 m. Eat Around the Corner (24th Road, 2.26 m before): STILL BLOCKED at 0.9, 1.3 and 1.6 m - a SECOND box sits about 0.9 m out from the wall, so the containing box was corrected and the pavement is still blocked by another. The march-to-first-free check does not see it (it stops at the wall and reports 0); the car test does.",
+ "known": "Masa Bakery (BDR-113) and Doner Shack (BDR-125) have no fascia record and no measurable edge, so their boxes are unchanged and they are NOT covered by this fix."
+}
