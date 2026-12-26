@@ -100,9 +100,18 @@ array index — `GROUNDS[(i * 5 + 2) % 7]` — so reordering `DOORS` silently re
 the rule deserves a warning in the file beside it; and a pale untextured panel stands at the 16th
 Road frontage at 100 m, either a missing texture or a hoarding with nothing on it.
 
-## 5e. 163: a spent clock comes back lost
+## 5e. 164: a spent clock comes back lost (163 superseded)
 
-`bandra-next12ap163`, commit 306ab90, built on 161 with the world change kept out. Measured on 161:
+`bandra-next12ap164`, commit bfc6ee3, built on 161 with the world change kept out. 163 (306ab90)
+carried the fix alone and is superseded: 164 adds the adopt line.
+
+The adopt line prints on every adopt, before the comparison:
+`[daily] adopt idx <n> resumeElapsed <v> patience <P> phase <phase> fareT <t>`.
+On the served build it reads, on a plain reload after a short carry:
+`adopt idx 0 resumeElapsed 0.7 patience 0 phase no-job fareT -` (the mount-time adopt, which has no
+job) and then `adopt idx 0 resumeElapsed 0.7 patience 43 phase toShop fareT 0.7` (the second adopt,
+after the arm, so patience is the resumed fare's own). A quiet console can no longer hide a branch
+that never ran. Measured on 161:
 a reload with a fare's clock already spent re-armed it at fareT 48 against a patience of 48, so the
 first carrying tick recomputed left to zero and the fare died on a clock the player never had.
 
