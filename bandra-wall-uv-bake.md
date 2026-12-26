@@ -43,32 +43,63 @@ quietly dumping every bay above the first into cell 3, which is why ap54's per-c
 tidy. And the reversed percentage was **never comparable across builds**, because the walls
 themselves changed: the 2048x1024 group went from 1 mesh and 86 triangles to 2 meshes and 142.
 
-## The four steps and their four checks
+## The four steps and their four checks (REWRITTEN 26 Dec, after the first attempt failed)
 
-1. **Correct the winding so the outward side is the front face.**
-   Check: with the sampler mirror removed, 100 per cent of `facade2`'s triangles have their winding
-   front pointing outward.
+**Step 1 as first written - "correct the winding so the outward side is the front face" - WAS
+WRONG AND HAS BEEN REPLACED.** It was built and it failed; the failure and the isolation test that
+followed it are below, and they are the reason step 1 now reads as it does.
+
+1. **Correct the u direction PER FACE, in the face's own atlas cell.** Not a global mirror, not a
+   winding flip. Each face's u must run the right way for a viewer standing outside the wall, and
+   each face must start at a cell edge and span whole cells, so the name it carries is the name the
+   bake put there.
+   Check: with no sampler mirror anywhere, every shop-band face reads its own name correctly from
+   the street on the 22-door sweep.
 2. **Drop the sampler mirror** (`repeat.x = 1`, `offset.x = 0` on `facade2`).
-   Check: the boards still read correctly from the street on the 22-door sweep.
+   Check: the boards still read correctly from the street on the 22-door sweep, and no face shows a
+   name that belongs to a different shop.
 3. **Only then FrontSide** on the wall band.
    Check: no bare band from the road - every armed door still shows its board.
 4. **The 22-door sweep again**, as the final gate.
-   Check: no wall carries a name that belongs to another shop. The mirror moves a different name
-   onto a wall rather than mirroring the same one, so this can fail even when 1-3 pass.
+   Check: nothing moved. The mirror moves a different name onto a wall rather than mirroring the
+   same one, so this can fail even when 1-3 pass.
+
+### Why step 1 was rewritten: the two experiments
+
+**Attempt 1 - winding flip plus mirror removed.** Reverse every shop-band triangle's vertex order
+at load (non-indexed buffer: swap the second and third vertex in position, colour and UV together)
+and drop the sampler mirror. If the 78.2 per cent were a winding problem, the boards should read
+correctly with no mirror.
+RESULT: the board across the street at the Vietnom pose - हाजी होटल upright on the live 154 - goes
+to a dark navy panel with faint marks and no readable name. Neither correct nor mirrored: nothing.
+Frame: `/downloads/155-bake-front-crop.png`.
+
+**Attempt 2 - the isolation test: winding flip only, sampler mirror KEPT.** Same camera, same pose.
+RESULT: the same board reads **BAKERY, upright and correct** - a different name on the same wall,
+correctly oriented.
+Frame: `/downloads/155-testA-crop.png`.
+
+**What the pair says.** The flip does not turn an inward-facing face outward; it reverses the u
+mapping, which changes WHICH CELL the face samples and, with the mirror still in place, leaves the
+text upright. So the mirror, not the winding, is what makes the street read correctly today, and a
+triangle flip only moves names between walls. The defect is the u direction per face, and a global
+mirror compensates for it while swapping names - which is exactly what a per-face alignment must
+replace.
 
 ## Pass condition for the whole bake
 
-With the sampler mirror REMOVED: 100 per cent of `facade2`'s triangles have their winding front
-pointing outward, AND the boards still read correctly from the street on the 22-door sweep. If the
-mirror is still needed to make the front read right, the bake has not finished.
+With NO sampler mirror on the shop band: every shop-band face reads its own name correctly from the
+street on the 22-door sweep, AND 100 per cent of those faces have their u running in the direction
+a viewer outside the wall reads, measured per face rather than by a global sign. If a mirror is
+still needed to make the front read right, the bake has not finished.
 
 ## What is settled and must not be reopened
 
 - Served `repeat.x = -1` makes the FRONT read correctly and the BACK reversed (fixed-camera pair:
   हाजी होटल upright at -1, YREKAB at +1, same pixels, same UVs).
-- 78.2 per cent of `walls[2]`'s triangles have their winding front pointing inward.
+- Flipping the winding is not the fix: it changes which cell a face samples and leaves the text
+  upright while the mirror is in place, and unreadable with it removed (attempts 1 and 2 above).
 - Scoped to the playable area, 267 of 494 shop-band faces front into a building with open street
-  behind: neither a handful nor nearly all, so turning panels round is not a small fix and FrontSide
-  alone would leave 267 faces as bare wall from the road.
+  behind, so FrontSide alone would leave those faces as bare wall from the road.
 - The 22-door sweep on 151 read 21 of 22 correctly, ELCO unread because its fascia point sits
   outside the visible city.
