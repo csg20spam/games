@@ -27,8 +27,8 @@
    "sha256": "b5404693ae290a7e4dc7205c7186908f23fc7206770daf8ef02c2572ec7ae4c7"
   },
   "boot-check.json": {
-   "bytes": 1650,
-   "sha256": "be0e3ef966fce38169064b189acbcccee6949aa799f322262fdef3faa435066d"
+   "bytes": 1974,
+   "sha256": "12e783ec1c1a416188b71f1f261c1cf02de9b1d551e6b6a16008e4393c00e28a"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
