@@ -18,6 +18,10 @@
    "bytes": 28702,
    "sha256": "b5404693ae290a7e4dc7205c7186908f23fc7206770daf8ef02c2572ec7ae4c7"
   },
+  "boot-check.json": {
+   "bytes": 410,
+   "sha256": "3c72f48f16a3700327161abb91ca1f85e1a43ec19fae181b344e02550c0476a0"
+  },
   "character.js": {
    "bytes": 40546,
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
