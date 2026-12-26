@@ -282,3 +282,32 @@ evidence; "it fired N times" is.
 - Do not add a second render loop to carry a check; call it from the loop the game already runs.
 - When a flag gates work ("done", "paused", "dead"), check whether the work the player is waiting
   for is on the other side of that flag. Three of today's faults were.
+
+## A log line that names a value nobody is using any more
+
+`[job] armed: Hakkasan, dim sum, 168 m out, chain next BDR-004` sits at index.html:2873, at the
+end of the boot block. It is a `console.log` only: nothing there arms, retargets or re-customers
+the job. By the time it runs, the day's `adoptDaily()` at 2726 has already re-armed the live job
+to the day's own fare, so the line prints the boot picker's `JOB_SHOP` - a shop the job no longer
+holds. Two shops appear in one resume log and only one of them is real.
+
+That cost a lane half an hour of chasing a "two writers on the fare" fault that did not exist. The
+rule: a log line must print the value that is live at the moment it prints, or say which snapshot
+it is reporting. `job.target()` is the live one; `JOB_SHOP` is the boot pick.
+
+Same class as the `.note` two-writer fault and the boot card's `children[1]` headline: the value
+was right where it was written and wrong where it was read.
+
+## The payoff gate, on the record (189)
+
+The bill is called from one branch and nowhere else, so a fare that pays without a receipt means
+that branch was never entered or its condition was false. 189 wraps `job.handOver` and prints its
+verdict with the five terms - phase, noDrop, canServe(), stopReady(), carriedDist against
+CARRY_FLOOR_M - and prints, once a second at the drop, what the job holds, what the day holds and
+what the plate says. Diagnostic only; no behaviour change.
+
+Two facts learned while trying to make it print: `state.dist` in `toShop` is the distance to the
+shop, not the drop, so the line cannot appear before a fare is being carried; and a headless
+software-rendered drive moves at about 0.4 m/s, so a 43 m fare is minutes of wall clock and not a
+usable harness for reaching the drop. The line is unproven until a car is at the drop and it
+appears.
