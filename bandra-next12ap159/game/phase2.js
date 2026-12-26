@@ -776,7 +776,12 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
        reload then showed a full clock, which is exactly the farmable behaviour this was meant to
        remove. The seconds are kept on the day instead, and applied by whoever first sees a job:
        applyResumeElapsed is idempotent and index's beat calls it before it writes anything. */
-    state.daily.resumeElapsed = keepElapsed;
+    /* AND IT CAN BE CALLED TWICE. It runs at phase2's mount and again once the job is real; the
+       first call arms the fare, which writes elapsed 0 into the record, so the second call read a
+       zero and overwrote the seconds the first had just queued. A pending restore is therefore
+       never clobbered by a later adopt that read the record after its own arm had zeroed it. */
+    if (keepElapsed > 0) state.daily.resumeElapsed = keepElapsed;
+    else if (state.daily.resumeElapsed === undefined) state.daily.resumeElapsed = 0;
     applyResumeElapsed();
     return { adopted: true, day: rec.day, idx: state.daily.idx, elapsed: keepElapsed };
   }
