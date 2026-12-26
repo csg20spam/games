@@ -56,3 +56,25 @@ produced it and whether it is the displayed one. A `clock_s` is not a player-fac
 This is a record of what the code does, not a mandate. Changing a law is a build, and the two must
 be changed together or not at all - otherwise a number that is invisible today becomes visible
 tomorrow at a different value.
+
+## The one case where the two paths can still differ, in the second opinion's words
+
+When the router cannot measure a leg, a **daily** fare falls back to `patienceFor(carry_m)` - the
+plan's own metres - while **free roam** falls to the dish floor. That is the only case left where
+the two paths could print different clocks for the same fare, and it is worth knowing before
+anyone reports "the daily and free roam disagree": they disagree exactly when the road is
+unmeasurable, and the daily's fallback is the more generous of the two.
+
+## Two comment corrections, made in 155 and not in 154
+
+Both are sentences, not numbers, and both were false on the bytes being served:
+
+1. `game/phase2.js` said the crow-versus-driven gap "made every fare 3 s shorter than its own card -
+   61 s against a card that says 64". A card never says 64: `clock_s` is displayed nowhere. The
+   sentence described a build where the job was also on `clockFor`, and it contradicted
+   `phase2.js:123-126` six hundred lines above it.
+2. `game/job.js`'s `patienceFor` comment said "flat 8 s plus the road" three lines above a constant
+   of 6.5. The 8 was never a value in the law.
+
+They were not edited into 154, which is staged: a served module's bytes do not change under a
+build that has been published. They go in with the next build number.
