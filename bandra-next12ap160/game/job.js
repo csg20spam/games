@@ -1914,8 +1914,6 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
            route that was measured, drawn and correct. The word is now reserved for the leg the
            router could not answer either: a straight line crossed AND no routed metres. */
         const clear0 = judged0 && !(straight0 && rr0.metres == null);
-        return { title: 'JOB 1', line: refusing() ? refuseText
-                     : ((judged0 && straight0 && rr0.metres == null) ? shopName + ' \u00b7 ROAD BLOCKED' : shopName),
         /* THE WORD AND THE ARROW COME FROM ONE CALL AND ONE DECISION. risingAway() is a stateful
            latch that the old line read twice - once to choose the word, once to choose the arrow -
            so within one frame the two could disagree. It is read once here, the word is built from
@@ -1927,6 +1925,8 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
         const dirEmpty = !!(judged0 && straight0 && rr0.metres == null);
         const wordNow = dirRouted ? (rr0.dir || '') : (dirEmpty ? '' : (wordAway ? 'BEHIND' : directionTo(livePx(), livePz(), shop)));
         const bearNow = (dirRouted || dirEmpty || wordAway) ? null : lastBear;
+        return { title: 'JOB 1', line: refusing() ? refuseText
+                     : ((judged0 && straight0 && rr0.metres == null) ? shopName + ' \u00b7 ROAD BLOCKED' : shopName),
         /* THE FARE IS PRICED AT ARM, WHICH IS THIS PHASE, so the arithmetic that priced it travels
            here and not only in the carrying payload: a reader of this frame can see which number
            won before the clock exists. THE WORD IS NOT PRINTED IN THIS PHASE, deliberately - the
