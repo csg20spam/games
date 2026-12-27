@@ -289,3 +289,16 @@ It clips. The wall is already at or near white where the eye lands, which is the
 about when it was told to darken below 1.0 rather than brighten. The patch's own darkening is the only real change here.
 If the walls need lifting later it is a map change or a darkening pass somewhere else, not a multiplier on a white
 material. Dropped by the parent after looking at both 3x crops.
+
+## The traffic warm-up was a fix for a stall that no longer existed (28 Dec 02:19)
+
+The premise came from a profile where traffic.mjs landed six seconds after __booted and its program compile sat in a
+single 6,698 ms frame. But traffic has been preloaded since the first publish of the night, so it mounts inside the boot,
+and the compile was never a frame the player had to sit through. Warming the three programs into a 1x1 target at mount
+measured 12,225 / 12,380 / 12,319 ms drivable against 11,737 / 12,353 / 11,742 before it: the ranges overlap and the
+medians differ by 577 ms in the wrong direction. Reverted. A warm-up that adds a render call and half a second for
+nothing is a regression dressed as a fix.
+
+Two prescriptions from the same hand died by measurement tonight, this and the palette lift. Both were plausible. The
+rule that caught them is the one to keep: measure before and after, on the served bytes, and report the pair even when
+it contradicts the person who asked.
