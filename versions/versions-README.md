@@ -383,3 +383,41 @@ contains the string at all.
 
 **All five appended fixes on this file live outside the source; a rebuild drops them and every one of these defects
 returns silently.**
+
+### gully-umpire gets a date-driven daily: today's ten (27 Dec 22:45)
+
+`gully-umpire.html` is sha256 `4e7e39bd3d4439cf`, 62,929 bytes, commit `ecc2326714a3`, published through the web UI.
+
+WHAT IT IS: the game's content is one shuffle of a 30-dispute bank, dealt ten at a time. An appended classic script at
+the end of the body seeds that shuffle from YYYYMMDD in local time and overrides `Math.random` before the deferred
+module builds the deck; the same script adds "Today's ten · 27 Dec 2026 · the same ten for everyone today" above the
+whistle button on the start screen, and hides it once the whistle is pressed so it never pushes the dispute header.
+
+EVIDENCE ON THE SERVED PAGE at 390x844: two loads on 27 Dec deal the same ten in the same order (D1 "The umpire's son
+is batting..." through D10 "The ball hits a fielder's cap that he left on..."); a load with the clock forced to 28 Dec
+deals a different deck (D1 becomes "The fielder dives...", D1-D8 all different, D9 and D10 coincide, which is what a
+reshuffle of the same 30 gives). Console clean in every run. The date line sits at top 424 in an 844 viewport, above
+the whistle.
+
+UNMEASURED: a real day boundary. The 28 Dec run injects a Date override before the page's scripts; it proves the seed
+follows the date, not that a page left open across midnight re-deals.
+
+**The daily lives outside the source; a rebuild drops the appended script and the game goes back to a fresh random
+deck on every load.**
+
+### bandra 200: lighting-face1 and the plate write guards (27 Dec 23:20)
+
+TWO CHANGES ON THE LIVE LINE, each published on its own through the web UI.
+
+`bandra-next12ap200/lighting.mjs` served sha256 `cae3641a5f97cb99`, 20,118 B, commit `4fad53ee180c`. Only the paper
+preset's three intensities moved: sun 4.2 -> 5.4, hemi 0.55 -> 0.20, ambient 0.85 -> 0.16, plus a header comment. The
+raw API copy is byte-identical to the file that was published. GitHub rewrote the commit message to "Adjust lighting
+intensities in lighting.mjs", so the commit log does not describe the change; the file header does.
+
+`bandra-next12ap200/game/plate.js` served sha256 `ae645c955a6b2c4e`, 31,972 B, commit `760e3c7211e0`. The plate now
+writes only when a value it draws has changed - a signature over the rendered values, an early return, and guarded
+setText/setStyle on all 22 call sites. The 10 Hz throttle in the patch was removed entirely, so the clock and distance
+still update on the frame they change. Verified on the served build: boot, 22 s drive at 4x CPU throttle, plate read
+"JOB 1 BORA BORA 44 M BEHIND LEFT", console 0 errors.
+
+Both live in the source files themselves, so unlike the appended fixes on the games they survive a rebuild.
