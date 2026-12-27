@@ -209,3 +209,59 @@ One false alarm worth remembering: a lease held by another task (the campaign wa
 read-only checks) reports as "another agent is using this config's saving browser", and that is not the same as your
 own stale lease. Ask the parent rather than trying to release or navigate someone else's lease - both are refused,
 correctly.
+
+## The cheapest daily is a seed, not new content (27 Dec 22:45)
+
+gully-umpire had no daily and needed none of the usual machinery: its whole content is one shuffle of a 30-item bank.
+Seeding that shuffle from the calendar date turns "ten random disputes" into "today's ten" with no new writing, no new
+layout and no server. Two details made it work: the classic script sits before `</body>` so it runs before the deferred
+module that builds the deck, and the date line is inserted relative to the whistle button, which exists only on the
+start screen, so it is there when it matters and hidden during play.
+
+The measurement that makes it a daily rather than a claim: two loads on one date produce the same ten in the same
+order, and a load on another date produces a different one. Read off the served page, not the source. Partial overlap
+across dates is expected and is not a defect - ten out of thirty.
+
+Driver lesson, the same shape as the label-list one: the verdict chips are not always "OUT. / NOT OUT." - dispute 6 is
+a broken window and its chips are "THE BATTER PAYS. / SPLIT BETWEEN ALL PLAYERS. / NOBODY PAYS. RUN. / MATCH
+CANCELLED. Everyone inside." A driver that matches chip labels stops at six disputes and reports a deck of six. Advance
+by clicking the first button that is not page chrome ("Sound off", "All ten games", "Next dispute"), preferring "Next
+dispute" when it exists.
+
+And an instrument note for this publish path: GitHub's code editor took about 30 seconds to mount tonight and showed
+"Loading editor" the whole time. A fill attempted before `.cm-editor` exists goes into whatever element the finder
+returns first - in one attempt that was the File name input, which swallowed the whole file as a filename. Wait for
+`.cm-editor`, and check the filename field before committing.
+
+## A-then-B is not a control (27 Dec 23:20)
+
+Two numbers from tonight died the same way. The errand lane's 4 MB heap leak and my "shadows cost 30 per cent of
+frames" were each produced by one A-then-B pair. Repeated, the leak swung by the size of the effect and turned out to
+be the instrument; my shadow pair is the same shape. The evidence for the rule, measured on the served build at a
+fixed 4x CPU throttle: two runs of one condition gave 7.2 fps and 1.9 fps, a 3.8x spread, the difference being
+whether the probe landed during world construction or after it. Interleave the conditions, quote the median, and
+treat a single pair as an anecdote.
+
+## A shadow map that is never allocated (27 Dec 23:20)
+
+Turning shadows on does nothing on this build, for two separate reasons. The paper preset sets sun.shadowRadius 0,
+and the lighting module only flags a mesh as a caster when it is within shadowRadius * 1.35 of the player, so with
+radius 0 the caster list is empty whatever `cast` says: stats came back shadows:true, casters:0 and the frame did not
+move. Give it a real box (radius 26) and 52 casters appear - and the frame still shows no shadow, no patch under an
+auto, nothing on the road. At runtime every light reports shadow.map null, so the pass never ran at all, which is why
+draw calls stayed at 82 with the map on and with it off. Until something makes the pass run, the flag is pure cost
+with no pixel: leave `cast: false`.
+
+## Nothing is written unless something changed (27 Dec 23:20)
+
+The plate's DOM writes are guarded now: a signature of exactly the values the plate draws, an early return when it has
+not changed, and setText/setStyle wrappers so a same-value assignment is not a mutation. The 10 Hz throttle that came
+with the patch was removed, not disabled - it moved the measured cost by 0.3 ms, below what three windows resolve, and
+it risks making the clock feel less live. bandra-next12ap200/game/plate.js served ae645c955a6b2c4e, commit 760e3c7211e0.
+
+## The 201 plate patch now rebases (27 Dec 23:20)
+
+bandra-next12ap201 is parked with a plate patch that touches game/job.js, game/plate.js, game/offer.js and
+collect/doors-linking.js as they were at 200. game/plate.js has changed on the live line since, so that patch is stale
+and must be rebased on the current 200 before it is applied to 201. Do not apply it to changed files and expect it to
+land.
