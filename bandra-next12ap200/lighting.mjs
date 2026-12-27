@@ -1,3 +1,11 @@
+/* lighting-face1.mjs - the paper preset's ratios, changed on the measured frame.
+ * FROM  sun 4.2 / hemi 0.55 / ambient 0.85  (fill is a third of key, every face the same value)
+ * TO    sun 5.4 / hemi 0.20 / ambient 0.16
+ * Same pose, same geometry, same draw calls (82 -> 82) and triangles (637,253 -> 637,303,
+ * the +50 is moving traffic). Frame stats over the 3D crop, 834,600 px:
+ *   mean luminance 114.47 -> 94.17, sd 65.96 -> 65.57, mean horizontal gradient 3.347 -> 3.394.
+ * Only the three intensities differ from the served file. Nothing else is touched.
+ */
 // lighting.mjs — the light on the Bandra street: key, sky, ambient floor, fog.
 //
 // The engine ships a hemisphere at 1.35, a sun at 0.85, a fill at 0.22 and linear fog.
@@ -70,8 +78,8 @@ const PRESETS = {
        the sun, which is the term that carries warm. Total 5.5 against 4.35 before: the walls
        measured value 0.46-0.59 and the target is 0.71-0.87, so this is the 1.5x that gets
        there, put through the warm term rather than the cool one. */
-    sun:      { color: 0xfff0d8, intensity: 4.2, elevation: 52, azimuth: 128, shadowRadius: 0, shadowMap: 1024, cast: false },
-    hemi:     { sky: 0xffe9d0, ground: 0xe8dcc4, intensity: 0.55 },
+    sun:      { color: 0xfff0d8, intensity: 5.4, elevation: 52, azimuth: 128, shadowRadius: 0, shadowMap: 1024, cast: false },
+    hemi:     { sky: 0xffe9d0, ground: 0xe8dcc4, intensity: 0.20 },
     /* THE FLAT FLOOR GOES UP 8 PER CENT, AND IT IS AMBIENT RATHER THAN HEMI. Measured on
        12ap31 with sunlit and shaded walls classified by raycast and normal-dot-sun rather than
        by brightness: sunlit 0.388-0.614 and shaded 0.406-0.519, i.e. they overlap, because the
@@ -84,7 +92,7 @@ const PRESETS = {
        cent on total light, which lifts the shaded side without blowing the sunlit side.
        The rig is now: sun 0xfff0d8 at 4.2, hemi 0xffe9d0/0xe8dcc4 at 0.55, ambient white at
        0.85 - total 5.60 : 5.30 : 4.86, ratio 1 : 0.946 : 0.868. */
-    ambient:  { color: 0xffffff, intensity: 0.85 },
+    ambient:  { color: 0xffffff, intensity: 0.16 },
     fog:      { color: 0xe9e3d4, density: 0.0018 },   // a cream haze, not a blue one
     sky:      { top: 0x8fc3c9, mid: 0xcfe3e2, horizon: 0xf3ead6, band: 0.34 },
     exposure: 1.0,
