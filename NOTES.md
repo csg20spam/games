@@ -387,3 +387,29 @@ Both renders belong in one evaluate, back to back, with nothing awaited between 
 pose - patch on, on, on, dispose, off, off, remount, on, on - read 87 calls and 6,991,952 triangles every time, which is
 what a stable instrument looks like. The same rule caught nothing wrong in the blob pair because that pair was already
 inside one evaluate; it is now written down so it is not a habit that depends on remembering.
+
+## The box payload carries footprints, not heights (28 Dec 05:01)
+
+W.bldbox is 2,966 boxes as a flat [x0,z0,x1,z1] sequence - four numbers per box, two dimensions, and no height in
+any field. Height is a property of the shell generator that baked the meshes, not of the data, so "raise the
+buildings" is a shell regeneration and not a payload edit. Worth writing down because it costs an hour to rediscover.
+
+Measured by casting a ray straight down from 80 m onto the shell and facade meshes at the centre of every fourth
+footprint (742 samples, 8 misses): height p10 6.7 m, p25 9.7, p50 12.8, p75 18.9, p90 25.0, max 40.2; 67 per cent
+above 10 m, 48 per cent above 15, 21 per cent above 20, 0.7 per cent above 30. Footprints: area p25 178 sq m, p50
+294, p75 466, p90 775, max 18,486, with 881 under 200 sq m. At a 3.2 m storey the median is four storeys and the
+upper quartile six, which is 16th Road's real band - the map is not short. Caveat: a ray can land on a stair room,
+water tank or antenna rather than the roof slab, so the heights are biased up and the true median is at or below
+12.8 m. The sample is per box, not per unit of floor area, so the few very large footprints are under-weighted.
+
+## The plaza is not an untextured plane (28 Dec 05:01)
+
+It was described twice tonight as "the unnamed two-triangle plane with no map and no uv", and that mesh is not the
+plaza. The only 2-triangle unnamed plane in the scene is 2,600 by 2,600 with zero extent in z - a vertical backdrop
+- and it carries a uv attribute and colour b0ada6. Every large ground mesh is a mesh@ chunk with a 512 by 512 map and
+uv present: mesh@1,1 574 by 670 m mapped, mesh@0,1 601 by 579 mapped, and so on down the list.
+
+So the plaza's flatness comes from a mapped chunk sampling a flat region of its atlas, which is what the facades lane
+said at 03:52, not from a mesh that cannot sample anything. The fix is therefore a remap - choosing a different atlas
+cell for those faces - which is a bake-level decision, not a uv attribute added at mount. Any work that starts from
+"give the untextured plane a uv" is starting from a mesh that is not the plaza.
