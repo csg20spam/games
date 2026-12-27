@@ -353,6 +353,11 @@ export function mountWallGrime({ THREE, scene, world, seed = 0 }){
   const limeU = [];
   for (const g of list){
     const m = g.mat;
+    if (m.map && THREE && THREE.RepeatWrapping !== undefined && m.map.wrapT !== THREE.RepeatWrapping){
+      m.map.wrapT = THREE.RepeatWrapping;
+      m.map.needsUpdate = true;
+      stats.wrapTFixed = (stats.wrapTFixed || 0) + 1;
+    }
     if (m.userData && m.userData.__wallGrime) continue;
     const isShop = shopIsLow && lowest !== null && g === lowest;
     m.userData = m.userData || {};
@@ -363,11 +368,6 @@ export function mountWallGrime({ THREE, scene, world, seed = 0 }){
        storey of every building in the game. The authored range only makes sense if the texture was
        meant to repeat. wrapS, repeat and offset are left exactly as they were: facade2's repeat of
        (-1, 1) and offset of (1, 0) are load-bearing for the shop band and are a separate matter. */
-    if (m.map && THREE && THREE.RepeatWrapping !== undefined && m.map.wrapT !== THREE.RepeatWrapping){
-      m.map.wrapT = THREE.RepeatWrapping;
-      m.map.needsUpdate = true;
-      stats.wrapTFixed = (stats.wrapTFixed || 0) + 1;
-    }
     const uUndo = { value: stats.undo };
     const uShop = { value: isShop ? 1 : 0 };
     const uOn = { value: 1 };
@@ -397,6 +397,23 @@ export function mountWallGrime({ THREE, scene, world, seed = 0 }){
     stats.meshes += g.meshes;
     stats.vertices += g.verts;
   }
+  /* FACADE2 IS NOT IN THE GROUP LOOP ABOVE, and it is the one that matters most: 31 wall meshes
+     carry it, it is the shop-band material with its own repeat of (-1, 1) and offset of (1, 0), and
+     it was still clamping after the first attempt - measured on the served build as wrapTFixed 3
+     with facade2's map at 1001 while the other three sat at 1000. This pass touches wrapT only:
+     repeat, offset and wrapS are left exactly as they are, because that mirror is load-bearing for
+     the shop band and is a separate matter from the smeared top of the atlas. */
+  scene.traverse((o) => {
+    if (!o.isMesh || !/^facade\d+@/.test(o.name || '')) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms){
+      if (m && m.map && THREE && THREE.RepeatWrapping !== undefined && m.map.wrapT !== THREE.RepeatWrapping){
+        m.map.wrapT = THREE.RepeatWrapping;
+        m.map.needsUpdate = true;
+        stats.wrapTFixed = (stats.wrapTFixed || 0) + 1;
+      }
+    }
+  });
   stats.mountMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
   stats.meanY = list.map(g => Math.round(g.meanY * 10) / 10);
   // a live switch, so before and after can be shot from one page at one pose
