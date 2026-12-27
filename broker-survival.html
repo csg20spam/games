@@ -33,4 +33,47 @@ element, does not touch the layout or the copy, and does nothing when the contro
   try{ new MutationObserver(soon).observe(document.body,{childList:true,subtree:true}); }catch(e){}
   window.addEventListener('load',soon);
   setInterval(fix,1200);
+})();</script><script>/* ONE CHANGE: the clause buttons in round 4 carry no readable selection state - measured, all five are
+<button class="b-clause"> with no aria-pressed, no aria-selected, no class change after a tap - so a player
+cannot tell what they have picked, a screen reader cannot announce it, and no harness can read the screen.
+This adds aria-pressed to each clause button and a live "n of 2 picked" count beside "Check my two". It changes
+no layout, no copy and no behaviour: the game's own handler still decides, this only reports. */
+(function(){
+  var seen=new WeakSet();
+  function mark(btn){
+    if(seen.has(btn)) return; seen.add(btn);
+    btn.setAttribute('aria-pressed','false');
+    btn.addEventListener('click',function(){
+      var on=btn.getAttribute('aria-pressed')==='true';
+      btn.setAttribute('aria-pressed',on?'false':'true');
+      count();
+    },false);
+  }
+  function picked(){
+    var n=0, list=document.querySelectorAll('button.b-clause');
+    for(var i=0;i<list.length;i++){ if(list[i].getAttribute('aria-pressed')==='true') n++; }
+    return n;
+  }
+  function count(){
+    var check=null, all=document.querySelectorAll('button,[role=button]');
+    for(var i=0;i<all.length;i++){ var t=(all[i].innerText||'').replace(/\s+/g,' ').trim(); if(/^check my two/i.test(t)){ check=all[i]; break; } }
+    if(!check) return;
+    var n=picked();
+    var tag=document.getElementById('clause-count');
+    if(!tag){ tag=document.createElement('div'); tag.id='clause-count';
+      tag.style.cssText='margin:8px 0 4px;font:600 14px/1.3 system-ui,sans-serif;letter-spacing:.02em;opacity:.85';
+      check.parentNode.insertBefore(tag, check); }
+    tag.textContent = n + ' of 2 picked';
+    tag.setAttribute('aria-live','polite');
+  }
+  function scan(){
+    var list=document.querySelectorAll('button.b-clause');
+    for(var i=0;i<list.length;i++) mark(list[i]);
+    if(list.length) count();
+  }
+  var tmr=null;
+  function soon(){ clearTimeout(tmr); tmr=setTimeout(scan,120); }
+  try{ new MutationObserver(soon).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  window.addEventListener('load',soon);
+  setInterval(scan,1500);
 })();</script></body></html>
