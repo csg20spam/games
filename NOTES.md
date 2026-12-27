@@ -150,3 +150,27 @@ Twice today I named a control's job from its label and was wrong. "Aaya kya?" re
 shout that costs patience; the round had ended because patience expired, not because I pressed it. Round 4's "Sign
 anyway" stayed in the DOM after it fired, so a loop that keyed on its presence pressed it sixteen times. In both
 cases the label was a hypothesis and the state was the evidence. Read the state, then say what the control does.
+
+## Where the six-game sweep stands (27 Dec 16:50)
+
+Served and hash-verified today: broker-survival (fold reveal + clause aria-pressed and picked count), gully-umpire
+(share card reveal), blockade (share row reveal at round end), aaya-kya (share card reveal + accessible names on both
+sliders). Every one is an appended script; every one reverts silently on a rebuild from source.
+
+Clean, no change: meter-down (steering by tap and drag read from G.px, boost 414 -> 658, every panel in view at
+390x844, 360x640, 320x568) and block-puzzle's input (drag and tap-tap at four viewports, shelf clear, score 178 /
+shelves 5, restart confirm).
+
+Unmeasured, per game, so the next session starts here:
+- broker-survival: round 5, the end card, reload mid-round, a lost round, the share/score path.
+- gully-umpire: "Save the image" on a real iOS or Android browser, rank thresholds above ten disputes.
+- blockade: the win path (only losses were played), "Copy my result", the sound toggle.
+- meter-down: buying an upgrade with a bank that can afford it, the meter-empty ending, the reversed-wheel curse in
+  play, the sound toggle.
+- block-puzzle: the no-piece-fits state and the end card (never reached), refused-placement feedback.
+- aaya-kya: the lock/win path (92% signal reached, never a locked picture), the second-phone mode, saving the card
+  on a device.
+
+block-puzzle's end state is the one that keeps escaping: a shape-aware driver that re-reads the tray still gets
+refusals it cannot explain (23 of 37 attempts in the last run), so the piece-selection step is the thing to fix
+before the end card can be reached honestly.
