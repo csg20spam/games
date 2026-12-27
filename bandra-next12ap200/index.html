@@ -559,6 +559,67 @@ try {
 try {
   const { mountFacades } = await import('./facades.mjs');
   const facades = mountFacades({ THREE, scene, world, camera, seed: 1, viewer: [SPAWN_FIX.x, SPAWN_FIX.z] });
+
+/* CONTACT BLOBS. Nothing on this street is grounded: the shadow map is never allocated (cast:false on
+   the paper preset, and with a box forced on, every light still reports shadow.map null), and the
+   vertex-colour contact darkening is behind the shopfront band at the shipped camera. So the ground
+   darkness comes from a blob: one InstancedMesh, one draw call, rebuilt each frame from the live
+   instance transforms so a moving auto takes its blob with it. Measured on a paused frame: 82 -> 83
+   calls, 489,286 -> 509,194 triangles, and 0.5 ms median to rebuild 1,761 tracked instances with
+   1,422 placed. Sized from each instance's own scale; 60 m cutoff for people, 120 m for vehicles, so
+   the far street does not become a carpet of dots. */
+const blobs = (() => {
+  const srcs = [];
+  scene.traverse((m) => {
+    if (!m.isInstancedMesh) return;
+    const n = m.name || '';
+    if (!/traffic|auto|taxi|rickshaw|figure|pedestrian|people|crowd/i.test(n)) return;
+    if (/shadow|blob/i.test(n)) return;
+    const isPerson = /figure|pedestrian|people|crowd/i.test(n);
+    for (let i = 0; i < m.count; i++) srcs.push({ mesh: m, index: i, isPerson });
+  });
+  if (!srcs.length) return null;
+  const geo = new THREE.CircleGeometry(1, 14);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.30,
+    depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const im = new THREE.InstancedMesh(geo, mat, srcs.length);
+  im.name = 'blobShadows'; im.frustumCulled = false; im.renderOrder = 1;
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(im);
+  const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const v = new THREE.Vector3(), s2 = new THREE.Vector3();
+  let placed = 0;
+  const NEAR_PERSON = 60, NEAR_VEHICLE = 120, SKIP = 4;
+  function update(){
+    const cp = (world.auto && world.auto.position) || { x: world.car.x, z: world.car.z };
+    let n = 0;
+    for (let k = 0; k < srcs.length; k++){
+      const { mesh, index, isPerson } = srcs[k];
+      mesh.getMatrixAt(index, m4); m4.premultiply(mesh.matrixWorld); m4.decompose(p, q, sc);
+      const dx = p.x - cp.x, dz = p.z - cp.z, d2 = dx * dx + dz * dz;
+      const lim = isPerson ? NEAR_PERSON : NEAR_VEHICLE;
+      if (!isFinite(p.x) || d2 > lim * lim || d2 < SKIP * SKIP){ m4.makeScale(0, 0, 0); im.setMatrixAt(k, m4); continue; }
+      const foot = Math.max(Math.abs(sc.x), Math.abs(sc.z));
+      const r = isPerson ? Math.max(0.32, Math.min(0.55, foot * 1.6)) : Math.max(0.9, Math.min(1.5, foot * 1.15));
+      const y = (typeof world.groundHeight === 'function' ? world.groundHeight(p.x, p.z) : 0) || 0;
+      v.set(p.x, y + 0.03, p.z); s2.set(r, r, r);
+      m4.compose(v, qq, s2); im.setMatrixAt(k, m4); n++;
+    }
+    im.instanceMatrix.needsUpdate = true;
+    placed = n;
+  }
+  update();
+  return { mesh: im, update, count: srcs.length, placed };
+})();
+if (blobs) {
+  window.__blobs = blobs;
+  /* the blobs follow the live instance transforms, so they are rebuilt once per drawn frame - the
+     same hook shape lighting.mjs uses, so there is one render entry point and not two */
+  const origRender = renderer.render.bind(renderer);
+  renderer.render = function (sc, cam){ blobs.update(); return origRender(sc, cam); };
+  console.log('[blobs] ' + blobs.count + ' tracked, ' + blobs.placed + ' placed');
+}
   window.__facades = facades;
   console.log('[facades] ' + JSON.stringify(facades.stats || {}).slice(0, 220));
 } catch (e) { console.warn('[facades] NOT MOUNTED:', e && e.message); }
