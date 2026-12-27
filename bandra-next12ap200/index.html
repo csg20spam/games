@@ -2988,10 +2988,11 @@ function spawnHeading(c) {
    a real drive instead of the 20 m hop that was the only fare in the game that was not a delivery.
    The heading is DERIVED here, not set: the bearing with the longest clear pavement run out of the
    spawn point IS the road direction at that point, so there is one computation and no constant to
-   drift from it. nudgeOffFootpath's per-frame overwrite is gone with the old point - a nudge that
-   fires every frame to correct a spawn that should never have been on the pavement was a second
-   writer fighting the first, and it cost the heading twice today. */
-const SPAWN_ON_ROAD = { x: 7.5, z: -52 };
+   drift from it. nudgeOffFootpath STILL RUNS and that is deliberate: it is the safety net for a
+   boot that never places the auto, and it now snaps to the nearest clear lane point instead of to
+   an authored one, so it no longer fights the spawn. (This comment used to claim the nudge was
+   gone while the function and its call site were both still there - which is how the 35 m it
+   caused stayed unexplained.) */
 function roadHeadingAt(w, x, z) {
   let best = { h: SPAWN_CARRIAGEWAY, run: -1 };
   for (let k = 0; k < 72; k++) {
@@ -3005,6 +3006,43 @@ function roadHeadingAt(w, x, z) {
   }
   return best;
 }
+/* THE SNAP POINT IS COMPUTED, NOT AUTHORED. SPAWN_ON_ROAD was a literal 35 m from the spawn, so a
+   car placed deliberately beside the player was teleported away from him on frame one. The intent
+   was always "if the car is on a footpath, put it on the carriageway", so the carriageway is read
+   from the world's own lane data - the same 146 lanes the roads and fares are built from - and the
+   nearest centreline point to the car wins. One source, no second constant to drift from it. */
+function nearestLanePoint(w, x, z, maxD){
+  /* BOUNDED, AND ONLY CLEAR POINTS COUNT. A nearest-centreline search that ignores the pavement
+     test picked a point 3.6 m away that pavementAt also called pavement - the lane geometry near
+     this corner sits under the footpath band. So the search samples along each lane and keeps the
+     nearest point that is genuinely off the pavement, inside maxD. No clear point inside maxD
+     means no snap: leaving the car where the world put it is always better than teleporting it. */
+  const R = maxD || 15, R2 = R * R;
+  let best = null;
+  for (const ln of (w.lanes || [])){
+    const p = ln && ln.pts;
+    if (!p || p.length < 2) continue;
+    for (let i = 1; i < p.length; i++){
+      const ax = p[i-1][0], az = p[i-1][1], bx = p[i][0], bz = p[i][1];
+      const dx = bx - ax, dz = bz - az;
+      const L = Math.hypot(dx, dz);
+      if (!L) continue;
+      const h = Math.atan2(dx, -dz);
+      const steps = Math.max(1, Math.ceil(L / 0.5));
+      for (let k = 0; k <= steps; k++){
+        const t = k / steps;
+        const px = ax + dx * t, pz = az + dz * t;
+        const ddx = px - x, ddz = pz - z;
+        const d2 = ddx * ddx + ddz * ddz;
+        if (d2 > R2) continue;
+        if (best && d2 >= best.d2) continue;
+        if (w.pavementAt(px, pz) !== null) continue;
+        best = { x: px, z: pz, d2, d: Math.sqrt(d2), h };
+      }
+    }
+  }
+  return best;
+}
 function nudgeOffFootpath() {
   try {
     const w = world, c = w.car;
@@ -3013,8 +3051,11 @@ function nudgeOffFootpath() {
        first two attempts. It only counts as done after a nudge that then reads clear. */
     if (w.pavementAt(c.x, c.z) === null) return spawnNudgeDone;
     const before = { x: c.x, z: c.z };
-    if (w.pavementAt(SPAWN_ON_ROAD.x, SPAWN_ON_ROAD.z) !== null) { console.warn('[spawn] the carriageway point is pavement too - left where the world put him'); return true; }
-    c.x = SPAWN_ON_ROAD.x; c.z = SPAWN_ON_ROAD.z; c.speed = 0;
+    const snap = nearestLanePoint(w, c.x, c.z, 15);
+    if (!snap) { console.warn('[spawn] no clear lane point within 15 m - left where the world put him'); return true; }
+    window.__snapDebug = { x: +snap.x.toFixed(2), z: +snap.z.toFixed(2), d: +snap.d.toFixed(2), pav: w.pavementAt(snap.x, snap.z) };
+    c.x = snap.x; c.z = snap.z; c.speed = 0;
+    window.__snapDist = +snap.d.toFixed(2);
     /* AND FACE DOWN THE ROAD. The offset alone was treating the symptom: a car whose heading points
        across the pavement band drives back onto it in under a second, whatever the position, and the
        first press stays on the footpath governor. Sampled at the spawn, pavementAt is clear for 8 m
@@ -3024,7 +3065,7 @@ function nudgeOffFootpath() {
     /* THE HEADING COMES FROM THE ROAD AT THIS POINT, and the job bearing is only a tie-break:
        if the first shop happens to lie within 60 degrees of the road direction, face it; otherwise
        face down the road, which is where the first press goes. */
-    const rh = roadHeadingAt(w, c.x, c.z);
+    const rh = { h: snap.h, run: 0 };
     const sh = spawnHeading(c);
     const off = Math.abs(Math.atan2(Math.sin(sh.h - rh.h), Math.cos(sh.h - rh.h)));
     c.heading = (off <= Math.PI / 3) ? sh.h : rh.h;
