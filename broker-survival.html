@@ -76,4 +76,36 @@ no layout, no copy and no behaviour: the game's own handler still decides, this 
   try{ new MutationObserver(soon).observe(document.body,{childList:true,subtree:true}); }catch(e){}
   window.addEventListener('load',soon);
   setInterval(scan,1500);
-})();</script></body></html>
+})();</script><script>
+/* Appended fix (27 Dec 22:20): on the end card, "Make a share card" inserts the generated card at the
+   bottom of the certificate, below the fold, so the player who taps it sees nothing change and cannot
+   reach the only control that saves it. Measured before, 390x844 on the served page: after the tap the
+   card is at top 766 / bottom 1203 against an 844 viewport (78px of 437 visible), "Save the image" at
+   1213-1274, scrollY 0, page grown to 1530. This reveals the card once, on the click that makes it -
+   keyed on the click because "Make the card again" reuses the same image element. */
+(function(){
+  var tries=0;
+  function reveal(){
+    var img=document.querySelector('img.bs-card-img');
+    if(!img || !img.getAttribute('src')) return false;
+    var r=img.getBoundingClientRect();
+    if(r.bottom > window.innerHeight - 8){
+      window.scrollTo(0, Math.max(0, r.top + window.pageYOffset - 56));
+    }
+    return true;
+  }
+  function pump(){
+    if(reveal() || ++tries > 20) return;
+    setTimeout(pump, 50);
+  }
+  document.addEventListener('click', function(e){
+    var t=e.target;
+    while(t && t!==document.body){
+      var txt=((t.innerText||'')+'').replace(/\s+/g,' ').trim();
+      if(/^make (a share card|the card again)$/i.test(txt)){ tries=0; setTimeout(pump, 30); return; }
+      t=t.parentElement;
+    }
+  }, true);
+})();
+</script>
+</body></html>
