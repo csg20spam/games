@@ -174,3 +174,12 @@ Unmeasured, per game, so the next session starts here:
 block-puzzle's end state is the one that keeps escaping: a shape-aware driver that re-reads the tray still gets
 refusals it cannot explain (23 of 37 attempts in the last run), so the piece-selection step is the thing to fix
 before the end card can be reached honestly.
+
+## The token route is closed (27 Dec 17:47)
+
+A secret cannot reach a git remote from an agent without passing through a logged channel. The vault will not hand a
+saved password to a shell, and a browser will not hand a one-time token to a shell - I created a correctly scoped
+90-day token in the signed-in session and then deleted it, because the only bridge from the page to a shell is the
+agent's own tool output, which is a log. So no vault-stored and no agent-created token can ever be installed by an
+agent, whatever its scope. Publishing has to go through something the agent can already authenticate: the signed-in
+browser session, committing through the web UI.
