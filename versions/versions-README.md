@@ -421,3 +421,29 @@ still update on the frame they change. Verified on the served build: boot, 22 s 
 "JOB 1 BORA BORA 44 M BEHIND LEFT", console 0 errors.
 
 Both live in the source files themselves, so unlike the appended fixes on the games they survive a rebuild.
+
+### bandra 200: the spawn nudge snaps to the nearest clear lane point (27 Dec 23:53)
+
+`bandra-next12ap200/index.html` served sha256 `189a7fc000bc68e8`, 250,741 B, commit `63dc3152a094`, with
+`build.json` regenerated in the same session (served `5a52b2f5013536cc`, commit `5701c34b0253`, naming
+`63dc3152a094`).
+
+THE DEFECT: the player's car was teleported 35 m from its spawn on the first frame. `nudgeOffFootpath` fires when
+`world.pavementAt(car)` is not null and moved the car to a literal `SPAWN_ON_ROAD = {x:7.5, z:-52}`. The spawn the
+build actually uses (-5.69,-17.43, from `placeAutoNearPlayer` on `SPAWN_FIX`) is deliberately beside the player's
+footpath position, so the guard tripped every boot and threw away a spawn chosen for a clear line to the first shop:
+the plate read 43 M to Bora Bora instead of 13 M. The comment above the function claimed the nudge's overwrite was
+gone; the function and its call site were both still there.
+
+THE FIX: the nudge keeps its trigger and its safety-net role, the literal is deleted, and the target is computed from
+`world.lanes` - bounded to 15 m, accepting only points `pavementAt` calls clear, sampled every 0.5 m along each lane.
+No clear point inside 15 m means no snap and a console warning, never a teleport.
+
+MEASURED ON THE SERVED BUILD at 390x844: car at -2.16,-16.67 after a 3.61 m snap; `pavementAt(car)` null; 0.00 m from
+the lane centreline; heading 158 deg from the lane direction with the existing job-facing tie-break; plate
+BORA BORA 17 M RIGHT; console clean. The 17 m against the old 13 m is the trade: 13 m came from a spawn that parked
+the car on the footpath.
+
+BOTH SAFETY PATHS TESTED: with the radius forced to 0.05 m the nudge logs "no clear lane point within 15 m - left
+where the world put him" and does not move the car; with the car at the placeholder (300.4,-430.5, `pavementAt` null)
+the nudge returns without acting and keeps polling, which is the original placeholder-at-origin net.
