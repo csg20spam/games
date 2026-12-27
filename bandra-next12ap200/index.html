@@ -253,6 +253,7 @@
   "./crowd.mjs": "./crowd.mjs?v=200",
   "./facade-patch-shader.mjs": "./facade-patch-shader.mjs?v=200",
   "./ground-patch.mjs": "./ground-patch.mjs?v=200",
+  "./kerbs.mjs": "./kerbs.mjs?v=200",
   "./facades.mjs": "./facades.mjs?v=200",
   "./frontage-dressing-r15.mjs": "./frontage-dressing-r15.mjs?v=200",
   "./game/astar-route.mjs": "./game/astar-route.mjs?v=200",
@@ -309,6 +310,7 @@
 <link rel="modulepreload" href="./frontage-dressing-r15.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./facade-patch-shader.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./ground-patch.mjs?v=200" fetchpriority="low">
+<link rel="modulepreload" href="./kerbs.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./shop-uv.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./game/confirm.js?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./collect/data.js?v=200" fetchpriority="low">
@@ -880,6 +882,14 @@ try {
   window.__groundPatch = mountGroundPatch({ scene, options: { variant: 'tarmac' } });
   console.log('[ground-patch] ' + JSON.stringify(window.__groundPatch.stats));
 } catch (e) { console.warn('[ground-patch] not mounted: ' + (e && e.message)); }
+/* KERBS. The pavement is a 0.10 m slab and at the driver's eye that step reads as a colour change on a
+   flat floor. One instanced box along every pavement edge, generated from the world's own lane data and
+   pavement mask - no payload, no bake. One draw call, 12 triangles a block, instance count capped. */
+try {
+  const { mountKerbs } = await import('./kerbs.mjs');
+  window.__kerbs = mountKerbs({ scene, THREE, world });
+  console.log('[kerbs] ' + JSON.stringify(window.__kerbs.stats));
+} catch (e) { console.warn('[kerbs] not mounted: ' + (e && e.message)); }
   window.__props = props;
   console.log('[props] ' + JSON.stringify((props && props.stats) || {}));
 } catch (e) { console.warn('[props] not mounted:', e && e.message); }
