@@ -15,14 +15,14 @@
   "char": "DRIVING"
  },
  "measured": {
-  "at": "2026-12-28T02:16:34.127+05:30",
-  "commit": "ed83fce7949705185befd791b9e21b1709c0d1b5",
-  "served_index_sha256": "e73cc1b56d69ecf9ec8689ac209a9c475ecd2650632cb3c1940a56903222c6b9",
-  "drivable_ms": 12319,
+  "at": "2026-12-28T03:19:43.070+05:30",
+  "commit": "5a395ff7a5c9526055c07021ab8ea7d90ae96ef8",
+  "served_index_sha256": "bdea8bb5b43c1b71ce90fd74bf1212e285edb0af5d95bb1e5535b8d275b81a0e",
+  "drivable_ms": 12612,
   "runs_ms": [
-   12225,
-   12380,
-   12319
+   13514,
+   12612,
+   11906
   ],
   "errors": 0,
   "warns": 0,

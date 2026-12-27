@@ -310,3 +310,17 @@ below 20 fps it slows in proportion: at 1 fps the game advances at 5 per cent of
 patience takes about 860 frames, 14 real minutes, to lose. Every frame number in these notes is therefore not a
 smoothness metric - it is how much of the player's time the game eats. The clamp stays: it is what stops the world
 tunnelling at low frame rate. The answer is to stay above 20 fps, not to weaken the clamp.
+
+## The boot record is gated by a script now, because a habit got skipped (28 Dec 03:20)
+
+boot-check.json went stale twice in one night. First make-build-json stamped a hand-written record with its own HEAD, so
+a file from the previous morning read as though it covered the bytes being published. Then the prose was corrected and
+the measurement was not, so the record claimed 12,319 ms for an index.html the site had already replaced - measured
+served_index_sha256 e73cc1b56d69 against a folder serving bdea8bb5b43c.
+
+The rule was written down at 01:32 and broken at 03:15, which is what a rule that lives in a habit does on a short run.
+So it is a file now: verify-boot-check.mjs <build-folder>, run after make-build-json and before publishing. It fails if
+the served index.html does not hash to measured.served_index_sha256, if the local index.html does not hash to the same
+value, or if the measured block has no timestamp or method. Run against the stale record it failed both checks with the
+two hashes named; run after a fresh measurement of the served bytes it passed. Refuse to publish on a failure rather
+than remembering to check.
