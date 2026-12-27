@@ -324,3 +324,27 @@ the served index.html does not hash to measured.served_index_sha256, if the loca
 value, or if the measured block has no timestamp or method. Run against the stale record it failed both checks with the
 two hashes named; run after a fresh measurement of the served bytes it passed. Refuse to publish on a failure rather
 than remembering to check.
+
+## The 11 m blob hole was a mount-order bug, not a cutoff (28 Dec 03:56)
+
+The ring of contact shadows stopped 11 to 14 m short of the player's auto while 132 blobs sat inside 30 m, and the one
+vehicle the player looks at all session had none at all. Two causes, both measured.
+
+The ring: the blob system collected its sources where the block sits in index.html, about 3,200 lines above the
+pedestrian (3806), people (3823) and traffic (3848) mounts. It tracked 23,914 slots against 24,634 instances that
+qualified by the first frame - a difference of exactly the 720 pedestrian body and head slots. The people walking
+1.61 m from the auto were not sources at all; the nearest tracked figure was a street-dressing one 14.31 m away. Sources
+are now collected on every frame until window.__booted is set, which only happens after every module has mounted, and
+each frame reads each batch's live count so a batch that grows later is picked up without a collect. The first version
+of that fix collected on the first drawn frame only and was still wrong on some boots - one run caught 838 instances and
+another 24,274 from the same build - which is why it is a repeated collect and not a single one.
+
+The auto: it is a plain mesh in world.auto.group, not an instanced batch, so no cutoff could ever have given it a blob.
+It is placed explicitly after the source loop, at the centre the cutoffs are measured from, with its footprint measured
+from its own geometry with the group's yaw zeroed (1.42 by 2.22 m, turned to the car's heading) so the shadow is the
+auto's shape rather than its world axis-aligned box.
+
+Measured at the 03:18 pose, same camera, one page load each: nearest blob 14.31 m to 0 m, blobs within 5 m 0 to 2,
+within 30 m 132 to 405, placed 256 to 588, tracked slots 23,914 to 24,274, one draw call either way. Heads are no
+longer sources: a head sits at its body's own x and z, so tracking both drew two blobs in one place at 0.30 alpha each,
+0.51 where every vehicle has 0.30.

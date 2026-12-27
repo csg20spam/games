@@ -606,48 +606,96 @@ try {
    1,422 placed. Sized from each instance's own scale; 60 m cutoff for people, 120 m for vehicles, so
    the far street does not become a carpet of dots. */
 const blobs = (() => {
-  const srcs = [];
-  scene.traverse((m) => {
-    if (!m.isInstancedMesh) return;
-    const n = m.name || '';
-    if (!/traffic|auto|taxi|rickshaw|figure|pedestrian|people|crowd/i.test(n)) return;
-    if (/shadow|blob/i.test(n)) return;
-    const isPerson = /figure|pedestrian|people|crowd/i.test(n);
-    for (let i = 0; i < m.count; i++) srcs.push({ mesh: m, index: i, isPerson });
-  });
-  if (!srcs.length) return null;
-  const geo = new THREE.CircleGeometry(1, 14);
-  const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.30,
-    depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const im = new THREE.InstancedMesh(geo, mat, srcs.length);
-  im.name = 'blobShadows'; im.frustumCulled = false; im.renderOrder = 1;
-  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  scene.add(im);
+  let im = null, meshes = [], geo = null, mat = null, capacity = 0, placed = 0, autoBox = null;
   const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const qa = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const v = new THREE.Vector3(), s2 = new THREE.Vector3();
-  let placed = 0;
   const NEAR_PERSON = 60, NEAR_VEHICLE = 120, SKIP = 4;
+  /* COLLECTED WHILE THE PAGE IS STILL BOOTING, NOT WHERE THIS BLOCK SITS. This block is about 3,200
+     lines above the pedestrians (3806), people (3823) and traffic (3848) mounts, so collecting here
+     left the 360 pedestrians nearest the player out of the list entirely: 23,914 slots tracked
+     against 24,634 instances that qualified by the first frame, a difference of exactly the 720
+     pedestrian body and head slots. That is the whole 11 to 14 m hole - the ring was made of
+     street-dressing figures standing 14.31 m away while the people walking 1.61 m from the auto had
+     no blob at all. The first version of this fix collected on the first drawn frame and was still
+     wrong on some boots, because the first frame can land before the late modules mount: one run
+     caught 838 instances and another 24,274 from the same build. So the collect repeats on every
+     frame until window.__booted is set, which only happens after every module has mounted, and each
+     frame reads each batch's live count so a batch that grows later is picked up without a collect.
+     Heads are skipped: a head sits at its body's own x and z, so tracking both drew two blobs in one
+     place at 0.30 alpha each - 0.51 where every vehicle has 0.30. */
+  function collect(){
+    meshes = [];
+    scene.traverse((m) => {
+      if (!m.isInstancedMesh) return;
+      const n = m.name || '';
+      if (!/traffic|auto|taxi|rickshaw|figure|pedestrian|people|crowd/i.test(n)) return;
+      if (/shadow|blob|head/i.test(n)) return;
+      meshes.push({ mesh: m, isPerson: /figure|pedestrian|people|crowd/i.test(n) });
+    });
+    /* THE PLAYER'S AUTO IS NOT AN INSTANCED BATCH, so it was never a source and the one vehicle the
+       player looks at all session had no contact patch. Its footprint is measured from its own
+       geometry with the group's yaw zeroed, so the blob is the auto's shape rather than its world
+       axis-aligned box; the two half-extents are kept and the blob is turned to the car's heading. */
+    const g = world.auto && world.auto.group;
+    if (g){
+      try {
+        const ry = g.rotation.y; g.rotation.y = 0; g.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(g); bb.getSize(sc);
+        autoBox = [Math.max(0.45, sc.x * 0.5 + 0.04), Math.max(0.45, sc.z * 0.5 + 0.04)];
+        g.rotation.y = ry; g.updateMatrixWorld(true);
+      } catch (e) { autoBox = [0.72, 1.12]; }
+    }
+  }
   /* UPLOAD ONLY WHAT IS DRAWN. The mesh is sized for every source instance - 23,914 slots now that
      the crowd and pedestrian batches are larger than when this was written - but only the ones
      inside the near cutoffs are ever visible. Marking the whole buffer dirty put 1.53 MB on the bus
      every frame to move about 90 KB of it. The placed blobs are written into the front of the buffer
      and im.count is set to how many were placed, so the upload is one range of exactly that many
      matrices. Order does not matter here: every blob is the same circle with the same material. */
+  function slots(){ let t = 0; for (let i = 0; i < meshes.length; i++) t += meshes[i].mesh.count; return t; }
+  function build(){
+    if (im){ scene.remove(im); im.dispose(); }
+    capacity = slots() + 1;
+    if (!geo) geo = new THREE.CircleGeometry(1, 14);
+    if (!mat) mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.30,
+      depthWrite: false, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    im = new THREE.InstancedMesh(geo, mat, Math.max(1, capacity));
+    im.name = 'blobShadows'; im.frustumCulled = false; im.renderOrder = 1;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(im);
+    console.log('[blobs] ' + meshes.length + ' batches, ' + slots() + ' slots, auto footprint ' +
+      (autoBox ? autoBox[0].toFixed(2) + ' x ' + autoBox[1].toFixed(2) + ' m' : 'NOT MEASURED'));
+  }
   function update(){
+    const booting = !globalThis.__booted;
+    if (!im){ collect(); build(); }
+    else if (booting){ collect(); if (slots() + 1 > capacity) build(); }
     const cp = (world.auto && world.auto.position) || { x: world.car.x, z: world.car.z };
     let n = 0;
-    for (let k = 0; k < srcs.length; k++){
-      const { mesh, index, isPerson } = srcs[k];
-      mesh.getMatrixAt(index, m4); m4.premultiply(mesh.matrixWorld); m4.decompose(p, q, sc);
-      const dx = p.x - cp.x, dz = p.z - cp.z, d2 = dx * dx + dz * dz;
-      const lim = isPerson ? NEAR_PERSON : NEAR_VEHICLE;
-      if (!isFinite(p.x) || d2 > lim * lim || d2 < SKIP * SKIP) continue;
-      const foot = Math.max(Math.abs(sc.x), Math.abs(sc.z));
-      const r = isPerson ? Math.max(0.32, Math.min(0.55, foot * 1.6)) : Math.max(0.9, Math.min(1.5, foot * 1.15));
-      const y = (typeof world.groundHeight === 'function' ? world.groundHeight(p.x, p.z) : 0) || 0;
-      v.set(p.x, y + 0.03, p.z); s2.set(r, r, r);
-      m4.compose(v, qq, s2); im.setMatrixAt(n++, m4);
+    for (let k = 0; k < meshes.length; k++){
+      const mesh = meshes[k].mesh, isPerson = meshes[k].isPerson;
+      for (let index = 0, cnt = mesh.count; index < cnt; index++){
+        if (n >= capacity) break;
+        mesh.getMatrixAt(index, m4); m4.premultiply(mesh.matrixWorld); m4.decompose(p, q, sc);
+        const dx = p.x - cp.x, dz = p.z - cp.z, d2 = dx * dx + dz * dz;
+        const lim = isPerson ? NEAR_PERSON : NEAR_VEHICLE;
+        if (!isFinite(p.x) || d2 > lim * lim || d2 < SKIP * SKIP) continue;
+        const foot = Math.max(Math.abs(sc.x), Math.abs(sc.z));
+        const r = isPerson ? Math.max(0.32, Math.min(0.55, foot * 1.6)) : Math.max(0.9, Math.min(1.5, foot * 1.15));
+        const y = (typeof world.groundHeight === 'function' ? world.groundHeight(p.x, p.z) : 0) || 0;
+        v.set(p.x, y + 0.03, p.z); s2.set(r, r, r);
+        m4.compose(v, qq, s2); im.setMatrixAt(n++, m4);
+      }
+    }
+    /* THE AUTO'S OWN BLOB, ALWAYS, WHATEVER THE CUTOFFS SAY. It sits exactly at the centre the
+       cutoffs are measured from, so SKIP would drop it; it is placed after the loop instead. */
+    if (autoBox && isFinite(cp.x) && isFinite(cp.z)){
+      const y = (typeof world.groundHeight === 'function' ? world.groundHeight(cp.x, cp.z) : 0) || 0;
+      qa.setFromAxisAngle(up, (world.car && world.car.heading) || 0).multiply(qq);
+      v.set(cp.x, y + 0.03, cp.z); s2.set(autoBox[0], autoBox[1], 1);
+      m4.compose(v, qa, s2); im.setMatrixAt(n++, m4);
     }
     const a = im.instanceMatrix;
     im.count = n;
@@ -655,8 +703,7 @@ const blobs = (() => {
     a.needsUpdate = true;
     placed = n;
   }
-  update();
-  return { mesh: im, update, count: srcs.length, placed };
+  return { get mesh(){ return im; }, update, get count(){ return slots(); }, get placed(){ return placed; } };
 })();
 if (blobs) {
   window.__blobs = blobs;
@@ -664,7 +711,7 @@ if (blobs) {
      same hook shape lighting.mjs uses, so there is one render entry point and not two */
   const origRender = renderer.render.bind(renderer);
   renderer.render = function (sc, cam){ blobs.update(); return origRender(sc, cam); };
-  console.log('[blobs] ' + blobs.count + ' tracked, ' + blobs.placed + ' placed');
+  /* the counts are printed by the first update, once the sources have actually been collected */
 }
   window.__facades = facades;
   console.log('[facades] ' + JSON.stringify(facades.stats || {}).slice(0, 220));
