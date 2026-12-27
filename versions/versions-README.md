@@ -184,3 +184,43 @@ Rest of the game, played twice to the end card: ten disputes a run, four verdict
 GULLY AGREEMENT counter incrementing only on a match (7 of 10 read back as 7, and a 4 of 10 run read back as 4).
 "Copy my verdict" swaps itself for "Copied. Paste it in the group." in view. Untested: what "Save the image" does
 on a real iOS or Android browser, and the rank thresholds above ten disputes.
+
+## blockade.html carries an appended fix: the share row is brought into view at round end (27 Dec 13:27)
+
+`blockade.html` at the repo root is now sha256 `cd4d339806f34f3f14e3e87655a8113391c1b8b760361f3570cc686c384320cc`, 46,375 bytes.
+Commit `dd3cde9f944a678e26df701e9ddf0516be049798`.
+
+The defect, measured on the served page at 390x844 before the fix: the round-end screen is 1150 tall against an
+844 viewport. "Rematch" 696-750 and "Play another game" 760-820 are in view, then "Make a share card" lands at
+830-886 - cut by the bottom edge with 14px showing - and "Copy my result" at 896-948 is entirely under the fold,
+with scrollY at 0. The player who has just finished a match sees a sliver of a button where the page appears to
+end, and the share action they were offered is not reachable without discovering a scroll.
+
+The fix, appended before `</body>`: when a round ends, find the last of the share controls ("Copy my result", else
+"Make a share card") and scroll the minimum that puts its bottom 16px above the fold. It runs once per round end,
+keyed on the score line, so it never fights a player's own scrolling afterwards - checked: after a manual scroll
+back to the top the page stays at 0.
+
+Verified on the served bytes after the fix: scrollY 120, "Make a share card" 710-766 in view, "Copy my result"
+776-828 in view, "Rematch" still at 576-630 and the board and pad still on screen, zero console errors.
+
+**Any rebuild from source drops this and the defect returns silently**, exactly as with broker-survival and
+gully-umpire. The source has no scroll behaviour of its own.
+
+Steering, checked on the served page before this change, because a thumb that cannot steer outranks any fold:
+real touch drags at 110ms three-step flicks and 700-1000ms slow drags, horizontal and vertical, all turn the head,
+read from the grid state (26x16, head = the cell carrying is-you is-head). One reading that looks like a bug is
+not one: a swipe that reverses the current direction (left while the head is running right) is ignored, so the
+head carries on right - the trail game will not let you turn back into yourself. Sampling the head at 130ms also
+reads "still" between ticks; 55ms sampling is what makes a direction readable.
+
+## One fault, three screens
+
+The same defect - a control the player needs, rendered below the fold, on a page that does not move - has now been
+found in three places: broker-survival's round-3 advance control, gully-umpire's generated share card, and
+blockade's share row. The card block is the same shape in every game (a share button, then an optional card div
+holding an img plus a "Save the image" link and a foot note), but it is **not** a shared component at runtime: each
+game ships its own bundled copy with its own class prefix - `gu-card-img` in gully-umpire, `bd-card-img` in
+blockade, `ak-card-img` in aaya-kya, `almari-card-img` in block-puzzle - and there is no source tree or generator
+for these pages in this repo. So a single fix cannot be made once here; the honest options are the appended
+snippet per game (what has been done so far) or fixing whatever generates the pages, which lives outside this repo.

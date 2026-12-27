@@ -54,3 +54,11 @@ viewport, so the touch hit nothing and the card never regenerated. A tap outside
 the control into view first, or assert `inView` before tapping, and print the scroll position next to the result.
 
 This is the same family as the state-transition rule below: the driver's belief about the page is not the page.
+
+## Reading a direction out of a game that has no heading (27 Dec)
+
+blockade exposes no direction anywhere: the head cell carries `is-you is-head` and nothing else. Two samples of the
+head 130ms apart often read the same cell, because the head advances on a tick - so a driver that samples too slowly
+reports "did not turn" for a turn that happened. Sample every 55ms and read the direction from the last two distinct
+cells. And before calling a swipe broken, check what the game means to allow: a swipe that reverses the current
+direction is ignored by a trail game, so "left does nothing while running right" is the rule, not the defect.
