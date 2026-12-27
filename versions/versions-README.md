@@ -117,3 +117,23 @@ A player 33 m off the line and 24 m up was being told they would land 66.7 m fro
 Measured on the same frames: 24 m up and 33 m off the line, marker 47.9 m against a straight flight of 48.2 m (0.3 m error); 24 m up and 21 m off, 28.4 against 28.6 (0.2 m); 20 m up and 17 m off, 22.3 against 22.4 (0.1 m); 35 m up and 9 m off, where correcting still wins, 14.5 against 14.9 (0.4 m) with the label still saying hold the line. The pilot the page asks for is unchanged: over the same 50 combinations, median 0.10 m and worst 0.26 m, and half-steering and double-steering are unchanged at 0.70/1.72 and 0.23/1.29.
 
 Nothing in the physics, the spawn or the target changed.
+
+## broker-survival.html carries an appended fix - a rebuild must carry it too (27 Dec 12:55)
+
+`broker-survival.html` at the repo root (sha256 `8e176be3c7cded222f737cef2fa545a78dc4ba7b59bc471b269a5a40800ba7d9`,
+53,626 bytes) is the build that was live from 12:54 on 27 Dec. It differs from the 52,059-byte build before it by
+one script appended before `</body>`, which brings a round's primary advance control into view when that control
+renders below the fold.
+
+The defect it fixes, measured at 390x844: round 3's "Lock this layout" sat at y 948 and round 2's next control at
+y 1048 against an 844 px viewport, with nothing cut off at the fold to show the page continued - a finished-looking
+screen that looks stuck. After the fix, round 3 arrives at scrollY 98 with the control at y 724, in view.
+
+**The caveat, in the terms it has to be carried in: the fix lives in the built HTML, not in the game's source.**
+That file is a minified bundle, so a rebuild from source will drop the script and the defect will come back
+silently - and it will look fixed in this record while being broken on the page. Any rebuild of broker-survival
+must either carry this script forward or add the same behaviour at the source (bring the primary advance control
+into view when it renders past the viewport).
+
+Next thing to fix in that game, not done: round 4's "Check my two" gives no readable sign of which clauses are
+selected, so a player - and any harness - has to guess before pressing it. A "2 of 2 picked" count would remove it.

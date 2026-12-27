@@ -27,3 +27,13 @@ the car stopped inside the ring - full throttle all the way in spills the dish (
 Beside the autopilot line above, because between them they are the two instrument faults that cost the most
 time tonight: drive the real input (`world.input`, not `__controls`), and click with a real pointer
 (`element.click()` is not a click on this page).
+
+## broker-survival: the scroll-into-view fix is appended to the built HTML (27 Dec)
+
+`broker-survival.html` carries one fix added to the built file, not to a source tree: a script before `</body>`
+that scrolls a round's primary advance control into view when it renders below the fold. Measured before it:
+round 3's "Lock this layout" at y 948, round 2's next control at y 1048, viewport 844, cutAtFold empty. After:
+round 3 arrives at scrollY 98 with the control at y 724.
+
+**Any rebuild from source drops it and the defect returns silently.** Carry the script forward or add the same
+behaviour at the source. Also recorded in `versions/versions-README.md`.
