@@ -864,8 +864,7 @@ try {
      mean going 88.2 to 87.0, darken-only, draw calls and triangles unchanged. toneAmp 0: tone at 0.06 was
      measured invisible (max delta 4 levels, 0.65 per cent of the frame), so it is off until it is chosen. */
   facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.60, namePattern: /^facade\d+@/,
-    storeyOn: true, winAmp: 0.46, lineAmp: 0.20, toneAmp: 0,
-    parapetFrac: 0, parapetMin: 0, parapetMax: 0 } });
+    storeyOn: true, winAmp: 0.46, lineAmp: 0.20, toneAmp: 0 } });
   window.__facadePatch = facadePatch;
   console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
 } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }

@@ -101,7 +101,6 @@ const DEFAULTS = {
   storey: 3.2, colW: 2.6, winW: 1.25, winH: 1.55, sill: 0.95,
   winAmp: 0.30, lineAmp: 0.12,
   gateY: 4.6,
-  parapetFrac: 0.25, parapetMin: 0.6, parapetMax: 3.2,
   toneAmp: 0.0,
   boardPattern: /board|shopfront|fascia|hoard/i
 };
@@ -122,7 +121,7 @@ const FRAG_PARS = [
   '  varying vec3 vBandraNormal;',
   '  uniform float uBandraStorey, uBandraColW, uBandraWinW, uBandraWinH, uBandraSill;',
   '  uniform float uBandraWinAmp, uBandraLineAmp, uBandraTone;',
-  '  uniform float uBandraGate, uBandraTop, uBandraCellP, uBandraParFrac, uBandraParMin, uBandraParMax;',
+  '  uniform float uBandraGate, uBandraCellP;',
   '  float bandraHash(vec3 p){',
   '    p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));',
   '    p *= 17.0;',
@@ -155,8 +154,7 @@ export function mountFacadePatchShader({ scene, options = {} }){
                    '|' + parts.mix2 + '|' + parts.hue +
                    (o.storeyOn ? ('|st|' + num(o.storey) + '|' + num(o.colW) + '|' + num(o.winW) + '|' +
                      num(o.winH) + '|' + num(o.sill) + '|' + num(o.winAmp) + '|' + num(o.lineAmp) + '|' +
-                     num(o.gateY) + '|' + num(o.parapetFrac) + '|' + num(o.parapetMin) + '|' +
-                     num(o.parapetMax) + '|' + num(o.toneAmp)) : '|st0');
+                     num(o.gateY) + '|' + num(o.toneAmp)) : '|st0');
 
   const fragMain = [
     '  {',
@@ -173,9 +171,7 @@ export function mountFacadePatchShader({ scene, options = {} }){
     '  }',
     '  if ( uBandraStorey > 0.0 ) {',
     '    float bandraY = vBandraWorldPos.y;',
-    '    float bandraAvail = max( 0.5, uBandraTop - uBandraGate );',
-    '    float bandraPar = clamp( uBandraParFrac * bandraAvail, uBandraParMin, uBandraParMax );',
-    '    if ( bandraY > uBandraGate && bandraY < uBandraTop - bandraPar ) {',
+    '    if ( bandraY > uBandraGate ) {',
     '      float bandraAx = abs( vBandraNormal.x );',
     '      float bandraAz = abs( vBandraNormal.z );',
     '      float bandraH = mix( vBandraWorldPos.z, vBandraWorldPos.x, step( bandraAx, bandraAz ) );',
@@ -266,11 +262,7 @@ export function mountFacadePatchShader({ scene, options = {} }){
       shader.uniforms.uBandraLineAmp = { value: +o.lineAmp };
       shader.uniforms.uBandraTone = { value: +o.toneAmp };
       shader.uniforms.uBandraGate = { value: GATE };
-      shader.uniforms.uBandraTop = { value: 1000 };
       shader.uniforms.uBandraCellP = { value: 14.0 };
-      shader.uniforms.uBandraParFrac = { value: +o.parapetFrac };
-      shader.uniforms.uBandraParMin = { value: +o.parapetMin };
-      shader.uniforms.uBandraParMax = { value: +o.parapetMax };
       rec.uniforms = shader.uniforms;
       const ok = shader.vertexShader.indexOf('vBandraWorldPos') >= 0 &&
                  shader.fragmentShader.indexOf('bandraHash') >= 0 &&
