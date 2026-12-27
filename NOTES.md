@@ -62,3 +62,46 @@ head 130ms apart often read the same cell, because the head advances on a tick -
 reports "did not turn" for a turn that happened. Sample every 55ms and read the direction from the last two distinct
 cells. And before calling a swipe broken, check what the game means to allow: a swipe that reverses the current
 direction is ignored by a trail game, so "left does nothing while running right" is the rule, not the defect.
+
+## The below-fold reveal snippet, written once (27 Dec)
+
+Three games now carry the same appended fix, so here is the block itself and the reasoning, to be copied into any
+new game before it ships rather than after a measurement finds it.
+
+**What it does.** When a control the player needs renders below the fold, bring it into view - the minimum scroll
+that shows the whole thing, with a small margin - and do it once, on the state change that produced it.
+
+**Why it keys on the transition, not the element.** The same element is reused across states (gully-umpire's card
+image is the same node on "Make the card again"; blockade's share row is the same node every round end). A rule of
+"scroll when you see the element" either fires once and never again, or fires on every mutation and fights the
+player's own scrolling. So key on the event that produces the state - the click that makes the card, the round end
+that shows the share row - and remember a key for that occurrence (the image element, the score line) so the same
+occurrence never triggers twice.
+
+**The minimum-scroll rule.** Compute how far the target's bottom sits past `innerHeight - margin` (margin 16px),
+scroll by exactly that, and do nothing when it is already visible. Never scroll to the top, never centre, never
+animate: the player is looking at a board or a result, and moving it further than needed is its own defect.
+
+**The shape.**
+
+```js
+(function(){
+  var lastKey=null;
+  function reveal(){
+    var el=<the control the player needs>;            // by its own text, not a class that changes
+    if(!el) return;
+    var k=<a string that changes once per occurrence>; // score line, round number, image element
+    if(k===lastKey) return; lastKey=k;
+    var r=el.getBoundingClientRect();
+    var over=r.bottom-(window.innerHeight-16);
+    if(over>0) window.scrollTo(0, window.pageYOffset+over);
+  }
+  new MutationObserver(function(){ /* debounce ~80ms, then */ reveal(); })
+    .observe(document.body,{childList:true,subtree:true});
+})();
+```
+
+Measured instances: broker-survival round 3's "Lock this layout" at y 948 of an 844 viewport; gully-umpire's
+generated card at 521-958 with "Save the image" at 968; blockade's "Make a share card" at 830-886 and "Copy my
+result" at 896-948. All three verified after the fix on the served bytes, and all three revert silently on a
+rebuild from source, because none of these pages has any scroll behaviour of its own.
