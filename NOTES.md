@@ -302,3 +302,11 @@ nothing is a regression dressed as a fix.
 Two prescriptions from the same hand died by measurement tonight, this and the palette lift. Both were plausible. The
 rule that caught them is the one to keep: measure before and after, on the served bytes, and report the pair even when
 it contradicts the person who asked.
+
+## Below 20 fps the game runs in slow motion, which is why the frame work matters (28 Dec 02:40)
+
+world.tick clamps dt to 0.05 s and steps every system with that, so at 60 or 20 fps the world runs in real time and
+below 20 fps it slows in proportion: at 1 fps the game advances at 5 per cent of real time, and a 43-second fare
+patience takes about 860 frames, 14 real minutes, to lose. Every frame number in these notes is therefore not a
+smoothness metric - it is how much of the player's time the game eats. The clamp stays: it is what stops the world
+tunnelling at low frame rate. The answer is to stay above 20 fps, not to weaken the clamp.
