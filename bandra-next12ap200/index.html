@@ -846,7 +846,14 @@ try {
 let facadePatch = null;
 try {
   const { mountFacadePatchShader } = await import('./facade-patch-shader.mjs');
-  facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.35, namePattern: /^facade\d+@/ } });
+  /* AMP 0.60, SWEPT ON ONE PAGE LOAD. Green mass flatness 31.6 per cent at 0.35, 25.0 at 0.60, 23.1
+     at 0.85, against 4 per cent mean luminance at 0.60 and 9 per cent at 0.85; draw calls and
+     triangles identical at every amplitude (71, 461,813). At 0.60 the green breaks into tonal patches
+     that read as staining on a wall; at 0.85 it reads blotchy. 0.60 is the pick.
+     DO NOT ACCEPT ON THE MODULE'S OWN verify() FLAG: across a dispose-and-remount on this build it
+     reports patched 0 and skipped 4 even when the amplitude has visibly taken effect. Accept on the
+     frame and the flatness number. */
+  facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.60, namePattern: /^facade\d+@/ } });
   window.__facadePatch = facadePatch;
   console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
 } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }

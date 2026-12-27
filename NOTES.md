@@ -348,3 +348,20 @@ Measured at the 03:18 pose, same camera, one page load each: nearest blob 14.31 
 within 30 m 132 to 405, placed 256 to 588, tracked slots 23,914 to 24,274, one draw call either way. Heads are no
 longer sources: a head sits at its body's own x and z, so tracking both drew two blobs in one place at 0.30 alpha each,
 0.51 where every vehicle has 0.30.
+
+## Facade patch amplitude is 0.60, and its own verify() flag cannot be trusted (28 Dec 03:57)
+
+Swept on one page load, same pose, same traffic: green mass flatness 31.6 per cent at amp 0.35, 25.0 at 0.60, 23.1 at
+0.85, against a cost of 4 per cent mean luminance at 0.60 and 9 per cent at 0.85. Draw calls and triangles identical at
+every amplitude, 71 and 461,813. At 0.60 the green mass breaks into tonal patches that read as staining on a wall; at
+0.85 it reads blotchy and dirty. 0.60 is the pick.
+
+The module's verify() flag is not an acceptance test on this build: across a dispose-and-remount it reports patched 0
+and skipped 4 even when the amplitude has visibly taken effect. Accept on the frame and on the flatness number.
+
+## Traffic moves between page loads, so a before/after pair is not pixel-diffable (28 Dec 03:57)
+
+Two loads of the identical build differ on 23.9 per cent of pixels with a max delta of 251, because traffic and the
+crowd are seeded by wall clock and move. Any pair shot from two separate loads is same-pose but cannot be diffed pixel
+by pixel, so a small real change can hide inside the traffic's own movement. Every honest comparison has to be inside
+one page load with requestAnimationFrame stubbed after boot, so nothing advances between the two renders.
