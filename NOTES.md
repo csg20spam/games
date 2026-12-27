@@ -198,3 +198,14 @@ it. Round 4's control is "Next: the money" and was never matched, so the defect 
 open one round later - on the served page, measured at y 972 in an 844 viewport. Fixed by matching `next(:.*)?`.
 The lesson is the day's lesson again: a rule that enumerates what it recognises is a bet that the page will not say
 anything new, and the page always does.
+
+## Publishing rule after tonight (27 Dec 22:05)
+
+The publish path is the web-UI commit in the signed-in browser. Never fall back to the git token: it expires
+2026-12-28 22:33 and depending on it is the thing we are retiring. If the browser is blocked, say so and wait - a
+publish an hour late is fine, a publish that quietly reverts to the dying credential is not.
+
+One false alarm worth remembering: a lease held by another task (the campaign watch had config-c's saving browser for
+read-only checks) reports as "another agent is using this config's saving browser", and that is not the same as your
+own stale lease. Ask the parent rather than trying to release or navigate someone else's lease - both are refused,
+correctly.
