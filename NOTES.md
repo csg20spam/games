@@ -265,3 +265,14 @@ bandra-next12ap201 is parked with a plate patch that touches game/job.js, game/p
 collect/doors-linking.js as they were at 200. game/plate.js has changed on the live line since, so that patch is stale
 and must be rebased on the current 200 before it is applied to 201. Do not apply it to changed files and expect it to
 land.
+
+## A publish is not finished until build.json agrees with it (27 Dec 23:42)
+
+build.json went stale tonight: it named e55b6b78 with the old sizes while lighting.mjs, game/plate.js and
+road-mumbai.mjs had all changed under it. Regenerating it is part of publishing, not a separate step. The manifest is
+path -> {bytes, sha256} for all 62 files, and it can be checked against the repo file by file.
+
+A file cannot contain its own commit hash - the hash is computed over content that would include it - so build.json
+names the commit whose tree it describes, and the commit carrying build.json is always the next one. Report both
+hashes together so the gap is never silent. The old file used single quotes and was not strict JSON; the regenerated
+one is.
