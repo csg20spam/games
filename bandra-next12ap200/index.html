@@ -585,7 +585,7 @@ let facadePatch = null;
     let tries = 0;
     const timer = setInterval(() => {
       tries++;
-      if (window.__booted || tries > 100) { clearInterval(timer); setTimeout(start, 1500); }
+      if (window.__booted || tries > 100) { clearInterval(timer); start(); }   /* mount the moment the world is booted: the settle that was here left the walls unpatched for nine seconds, which is a visible pop */
     }, 100);
   } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }
 })();
