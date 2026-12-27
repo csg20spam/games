@@ -374,3 +374,16 @@ DevToolsActivePort or opens the port, so the harness reports CHROME_FAIL after t
 is broken. Asked for --remote-debugging-port=0, it writes the chosen port into <user-data-dir>/DevToolsActivePort and
 everything works as before. Read the port out of that file after launch; boot-check.mjs is patched that way and the rest
 of the older harnesses still need it. Anyone hitting CHROME_FAIL on a harness that used to work should look here first.
+
+## Before/after shots go in one evaluate, not just one page load (28 Dec 04:29)
+
+The traffic rule said one page load. That is not enough, and it cost a pair tonight. Two renders in separate
+Runtime.evaluate calls in the SAME page gave different worlds: between two evaluates the page gets idle time, the game's
+own timers run, and traffic and people arrive. The first driver-height pair read 87 draw calls and 6,991,952 triangles
+in the "on" frame and 80 calls and 4,649,333 triangles in the "off" frame, with a vehicle and pedestrians that had not
+been there a moment earlier. It looked exactly like a 7-call regression and it was nothing but time passing.
+
+Both renders belong in one evaluate, back to back, with nothing awaited between them. A control of five shots at one
+pose - patch on, on, on, dispose, off, off, remount, on, on - read 87 calls and 6,991,952 triangles every time, which is
+what a stable instrument looks like. The same rule caught nothing wrong in the blob pair because that pair was already
+inside one evaluate; it is now written down so it is not a habit that depends on remembering.
