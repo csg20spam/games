@@ -344,3 +344,19 @@ a shell, and the git token is being retired on 2026-12-28 22:33. After every pub
 byte-for-byte against the local file (the GitHub editor is a whole-document fill, so a silent truncation is the one
 failure that would corrupt a file), then the Pages build for that commit is read back and the served file hashed
 against the copy that was driven. If the browser is blocked, the publish waits; it never falls back to the token.
+
+## The live stub now points at bandra-next12ap200 (27 Dec 22:15)
+
+`bandra/index.html` - the file the published address redirects through - now sends players to
+`../bandra-next12ap200/`, replacing `bandra-next12ap191`. Committed through the web UI as `49dc824d33dc`, 462 bytes,
+sha256 `3e17b40e790c3d82598f`, all four references (meta refresh, canonical, location.replace, fallback link) updated
+together.
+
+Verified from the published address, not from a local copy: https://csg20spam.github.io/games/bandra/ serves those
+exact 462 bytes, follows through to https://csg20spam.github.io/games/bandra-next12ap200/, and that build's
+index.html is served at 248,569 bytes, sha256 `2a88a6eba7b701563d6b`, identical to the repo copy. A car was then
+driven on the live URL itself - a real ArrowUp press moved it from (-5.69, -17.43) to (7.50, -52.02) - and the console
+read clean: zero errors, with the world exposing its full system list on boot.
+
+ap191 is still on disk and still served at its own address; only the stub's pointer changed, so rolling back is the
+same one-file edit in reverse.
