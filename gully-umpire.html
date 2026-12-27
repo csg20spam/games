@@ -42,4 +42,41 @@ input,select,textarea{min-height:48px;box-sizing:border-box}
   }, true);
 })();
 </script>
+<script>
+/* Appended change (27 Dec): make this a real daily. The game's whole content is one shuffle of a
+   bank of 30 disputes, so seeding that shuffle from the calendar date deals "today's ten" - the same
+   ten for everyone all day, a different ten tomorrow - with no new content and no layout change.
+   The seed is YYYYMMDD; the line on the start screen names the date so a player can see it is today's.
+   The script is classic and sits before </body>, so it runs before the deferred module that builds
+   the deck, which is why the override is in place in time. */
+(function(){
+  var d=new Date();
+  var y=d.getFullYear(), m=d.getMonth()+1, day=d.getDate();
+  var a=((y*10000+m*100+day)>>>0);
+  Math.random=function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  var mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var label="Today's ten \u00b7 "+day+' '+mn[m-1]+' '+y+' \u00b7 the same ten for everyone today';
+  function whistle(){
+    var all=document.querySelectorAll('button');
+    for(var i=0;i<all.length;i++){
+      if(/^blow the whistle$/i.test((all[i].innerText||'').replace(/\s+/g,' ').trim())) return all[i];
+    }
+    return null;
+  }
+  function place(){
+    var b=whistle(), p=document.getElementById('daily-line');
+    if(!b){ if(p) p.style.display='none'; return; }
+    if(!p){
+      p=document.createElement('p');
+      p.id='daily-line';
+      p.style.cssText='margin:0 0 10px;font:600 13px/1.45 system-ui,sans-serif;letter-spacing:.02em;color:#ffc93c;text-align:center';
+      p.textContent=label;
+      b.parentNode.insertBefore(p, b);
+    }
+    p.style.display='';
+  }
+  try{ new MutationObserver(place).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  window.addEventListener('load',place);
+})();
+</script>
 </body></html>
