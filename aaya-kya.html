@@ -42,4 +42,22 @@ input,select,textarea{min-height:48px;box-sizing:border-box}
   }, true);
 })();
 </script>
+<script>
+/* Appended fix (27 Dec): the two antenna sliders are plain input type=range with no accessible name -
+   no aria-label, no id, no label element - so a screen reader announces two unnamed sliders and cannot
+   say which is direction and which is height. The DIRECTION and HEIGHT numbers are printed as text, so
+   only sighted players can tell them apart. This names them in the game's own words, in DOM order. */
+(function(){
+  function label(){
+    var ins=document.querySelectorAll('input[type=range]');
+    if(!ins.length) return;
+    var names=['Antenna direction','Antenna height'];
+    for(var i=0;i<ins.length;i++){
+      if(!ins[i].getAttribute('aria-label')) ins[i].setAttribute('aria-label', names[i]||('Antenna control '+(i+1)));
+    }
+  }
+  label();
+  try{ new MutationObserver(label).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
 </body></html>
