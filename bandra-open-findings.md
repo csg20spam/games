@@ -595,3 +595,45 @@ bytes. Until now the boot record said "pending at record time; set by make-build
 that script never touched the file, so the claim was false and the record could not name its own build.
 Tested on a throwaway folder: both files carried the same sha and the manifest's hash for boot-check.json
 matched the stamped file.
+
+## The unstick can place the car inside geometry - measured geometrically (27 Dec 10:35)
+
+Found by sampling the placement as a function instead of driving into corners: the landing is
+deterministic in (position, heading), so the question is enumerable.
+
+THE NUMBERS, on the served 200 with the game's own `solid()`: a 12 m grid across the tile, -480 to 480 in
+both axes, at 24 headings, is 91,680 (position, heading) pairs. Of those, 313 are genuine wedges by the
+rule's own definition - the car fits where it stands (`solid` false at 1.05 m) and the box 1.1 m ahead is
+solid. Of those 313, **152 place the landing - 1.5 m straight back along the heading - inside `solid()`**.
+Just under half of the wedge cases on the grid.
+
+Bounds on the claim: the grid samples positions rather than surveying every point, so the true fraction
+differs; a grid wedge does not prove a player could drive into every one of those corners; and the heading
+at a real fire is whatever the car was holding. Testing all 24 headings is the worst case for the rule,
+which is how to find the failure, not an estimate of how often a player meets it.
+
+THE RULE, as it runs: index.html in the frame body, the "DUMB UNSTICK" block after `world.tick(dt)`. If
+throttle is above 0.05 and the state is DRIVING, it accumulates SIM seconds (clamped at 0.05 s a frame like
+the world's own dt) and after 2 sim seconds, if the car has moved less than 0.05 m, it places the car 1.5 m
+back along its heading at rest. It reads throttle from `window.__foot.input`, not from `world.input`, which
+is a harness trap rather than a player defect: a real key press writes both (measured - one trusted
+ArrowUp raises both to 1 and lowers both to 0), but any scripted driver that writes `world.input` alone
+drives the car and never arms the rule.
+
+THE EDIT, ready and unwritten - goes in only when he calls a build. In the build's own `index.html`, in
+that block, at the placement:
+
+    _c.x -= Math.sin(_c.heading) * 1.5;      // line 3120 in bandra-next12ap200
+    _c.z += Math.cos(_c.heading) * 1.5;      // line 3121
+
+replace the fixed 1.5 m step with a ladder: 1.5, then 1.0, then 0.5, then 0. For each step compute the
+landing and test `world.solid(lx, lz, 1.05)` - the same test and the same radius the physics already uses,
+one call per step. Take the first step whose landing is clear; if every step is solid, skip the move
+entirely and leave the car where it is rather than move it somewhere worse. Still bump `window.__unstuck`
+and log the step actually used, so the counter keeps meaning "the rule fired" and the log says how far it
+could move.
+
+WHY THE FIX HAS NOTHING TO TRADE OFF: with the throttle held, the current rule hops the car 1.5 m back and
+the player drives straight back into the same corner, so a stuck player gets a repeated hop at the same
+wall. A ladder that can end at 0 kills that loop as well as the placement into geometry, so it is strictly
+better on both counts.
