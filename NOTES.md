@@ -105,3 +105,19 @@ Measured instances: broker-survival round 3's "Lock this layout" at y 948 of an 
 generated card at 521-958 with "Save the image" at 968; blockade's "Make a share card" at 830-886 and "Copy my
 result" at 896-948. All three verified after the fix on the served bytes, and all three revert silently on a
 rebuild from source, because none of these pages has any scroll behaviour of its own.
+
+## block-puzzle: what is established, what is still open (27 Dec 13:39)
+
+Input is sound, checked on the served page by reading the grid's own cells (`ap-cell` with `is-filled`), not the
+pixels. A real touch drag from the tray into the grid places the piece and the piece follows the finger; tap the
+piece then tap a square also places it. Checked at 390x844, 320x844, 390x568 and 327x581 (the last two are short
+viewports where the page scrolls), and the page never scrolled instead of dragging. An invalid drop is refused with
+a toast, which is the game behaving, not failing.
+
+Two of my own readings were wrong before that was established, both instrument faults: hard-coded cell coordinates
+from a 390-wide layout do not land on a cell at 320 wide, and a "first empty cell" anchor is not a legal anchor for
+most pieces, so a run of refused placements looked like a dead board.
+
+Still open: filling a shelf edge to edge and the clear, the score/combo progression, what happens when no piece
+fits, the two-tap "Start over" confirm, and the end card. Do those with a driver that picks a legal anchor for the
+piece's actual shape, not the first empty cell.
