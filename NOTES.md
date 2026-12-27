@@ -133,3 +133,13 @@ anyone calls the restart broken.
 
 Unmeasured and left open: what happens when no piece fits, the end card, and whether a refused placement says
 anything to the player.
+
+## aaya-kya: the two sliders work, and they have no names (27 Dec 16:45)
+
+Both antenna controls are real range inputs and both move under a thumb: a tap on the track jumps the value, a drag
+walks it, and the signal meter answers on both axes (a 7x7 sweep peaked at 75% near direction 39 / height 55, a fine
+sweep reached 92%). The round ends on patience at about 20-21 seconds; "Aaya kya?" is a shout that costs patience,
+not a give-up button - I first read it as one because patience had already expired.
+
+The next change here is the accessible name: neither slider has an aria-label, an id, or a label element, so a screen
+reader reads two unnamed sliders. The printed DIRECTION and HEIGHT values cover sighted players only.

@@ -214,11 +214,11 @@ not one: a swipe that reverses the current direction (left while the head is run
 head carries on right - the trail game will not let you turn back into yourself. Sampling the head at 130ms also
 reads "still" between ticks; 55ms sampling is what makes a direction readable.
 
-## One fault, three screens
+## One fault, four screens
 
 The same defect - a control the player needs, rendered below the fold, on a page that does not move - has now been
-found in three places: broker-survival's round-3 advance control, gully-umpire's generated share card, and
-blockade's share row. The card block is the same shape in every game (a share button, then an optional card div
+found in four places: broker-survival's round-3 advance control, gully-umpire's generated share card, blockade's
+share row, and aaya-kya's generated share card. The card block is the same shape in every game (a share button, then an optional card div
 holding an img plus a "Save the image" link and a foot note), but it is **not** a shared component at runtime: each
 game ships its own bundled copy with its own class prefix - `gu-card-img` in gully-umpire, `bd-card-img` in
 blockade, `ak-card-img` in aaya-kya, `almari-card-img` in block-puzzle - and there is no source tree or generator
@@ -247,3 +247,34 @@ buildShop), so a ₹0 player is not tapping a dead live button.
 
 Untested and not claimed: buying an upgrade with a bank that can afford it, the meter-empty ending (only the crash
 ending was reached), the reversed-wheel curse in play, and the sound toggle.
+
+## aaya-kya.html carries an appended fix: the generated share card is brought into view (27 Dec 16:45)
+
+`aaya-kya.html` at the repo root is now sha256 `7dacee7a43dc31154a89e980ef116726c47fd0bbc42cebe651bbe658d8144ae6`, 53,615 bytes.
+Commit `5c34ae66e25f0637607dc4e3a1235f55c201547c`.
+
+The defect, measured on the served page at 390x844 before the fix: the result screen is 1055 tall with "Make a share
+card" in view at 528-584. Tapping it inserts the card at the very bottom of the page - top 795, bottom 1232, so only
+49px of a 438px card is visible - with "Save the image" at 1242-1303, entirely under the fold, scrollY still 0 and
+the page grown to 1604. The player taps the share button and nothing they can see changes.
+
+The fix is the same snippet as gully-umpire's, with the class swapped: on the click that makes the card, wait for
+`img.ak-card-img` and scroll the minimum that puts its bottom inside the fold. It keys on the click because "Make the
+card again" reuses the same image element.
+
+Verified on the served bytes after the fix: scrollY 739, card at top 56 / bottom 493 fully in view, "Save the image"
+at 503-564 in view, zero console errors.
+
+**Any rebuild from source drops this and the defect returns silently**, as with the other three.
+
+The game itself, measured on the served page: both controls are real `input type=range` sliders, 0-100, no min/max
+attributes but min 0 and max 100. A tap on the direction track jumps it (11 -> 100) and a drag walks it back
+(100 -> 0); the same for height. The signal meter responds to both: a 7x7 sweep at 390x844 peaked at 75% around
+direction 39 / height 55, and a fine sweep around that reached 92%, so the meter is a real two-axis readout and not
+decoration. The round ends when patience runs out (about 20-21 seconds), and the result screen's own controls are
+all in view.
+
+**Open, and the next change to this game:** the two sliders have no accessible name - no `aria-label`, no `id`, no
+`<label>` - so a screen reader announces two unnamed sliders and cannot say which is direction and which is height.
+The values are printed as text for sighted players, which is why it reads fine on screen. Same class as the
+aria-pressed fix on broker-survival; deliberately left as the next single change so this one stayed one change.
