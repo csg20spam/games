@@ -429,3 +429,22 @@ Two surfaces have now been misidentified from a report rather than measured in o
 at the wrong mesh: the "21.4 per cent of the frame is untextured wall" that was mostly road and footpath, and this
 plaza. The rule that comes out of it: name a surface by raycasting into it and reading the mesh name, never by
 matching a description.
+
+## "Clean up the ads" has a wrong version, and it is the obvious one (28 Dec 05:13)
+
+The facadeAds ladder was fixed by clamping every ad into a 3.0 to 6.0 m fascia band: 976 quads kept, vertices above
+10 m from 2,758 to 0, above 20 m from 632 to 0. The version a future lane will reach for first is deletion - drop every
+ad outside the band - and it took the map from 976 quads to 13. Thirteen. The street reads bare and the fix that looked
+cleaner on paper is the one that empties it. Deleting a misplacement and re-seating it are different jobs: a ladder is
+one ad in the wrong place, not eight ads too many.
+
+## The sun is a preset, not a constant, so a baked ground shadow has a condition (28 Dec 05:13)
+
+lighting.mjs carries PRESETS with sun elevation and azimuth per rig: late afternoon 64 degrees at azimuth 128, gold 10
+at 22, and the default rig 52 at 128. The light also follows the player - its position is set from the player's x and z
+every frame - and the module exposes preset('gold') as "one call, both times of day". index.html mounts it with no
+preset, so the build opens on the default rig, but a baked shadow is only correct while the preset does not change. If
+the daily clock or anything else calls preset(), a shadow baked for 52/128 points the wrong way under the gold rig at
+10/22 and that reads worse than no shadow. Before shipping any bake, find out whether preset() is ever called at
+runtime; if it is, the bake has to be regenerated on the switch (one 1024 texture, milliseconds) or the shadow has to be
+computed per fragment from the box list instead of baked.
