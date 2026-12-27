@@ -214,7 +214,7 @@ not one: a swipe that reverses the current direction (left while the head is run
 head carries on right - the trail game will not let you turn back into yourself. Sampling the head at 130ms also
 reads "still" between ticks; 55ms sampling is what makes a direction readable.
 
-## One fault, four screens
+## One fault, five screens
 
 The same defect - a control the player needs, rendered below the fold, on a page that does not move - has now been
 found in four places: broker-survival's round-3 advance control, gully-umpire's generated share card, blockade's
@@ -296,3 +296,27 @@ moves it 41 -> 70, zero console errors.
 
 **Both appended fixes on this file need carrying on any rebuild from source**: the share-card reveal and these
 labels. Neither exists in the source.
+
+## block-puzzle.html carries an appended fix: the share card is brought into view (27 Dec 21:45)
+
+`block-puzzle.html` at the repo root is now sha256 `911447142b131d8da54f`-family build, 46,989 bytes, committed
+through the GitHub web UI as `05570b4f52f1` (the publish path is the signed-in browser now, not a token).
+
+The defect, measured on the served page at 390x844 before the fix: when the cupboard fills and no shape fits, the
+page is already scrolled to 393 and the result panel sits with "Make a share card" in view at 689-745. Tapping it
+inserts the card at the bottom of the page: top 829, bottom 1287 against an 844 viewport - 15px of a 458px card
+visible - with "Save the image" at 1297-1357 entirely under the fold, scrollY unchanged at 393 and the page grown
+to 1954. The player taps the share button and nothing they can see changes.
+
+The fix is the same snippet as the other three card fixes, with the class swapped to `img.ap-card-img`: on the click
+that makes the card, wait for it and scroll the minimum that puts its bottom inside the fold.
+
+Verified on the served bytes after the fix: scrollY 1194, card at top 112 / bottom 569 fully in view, "Save the
+image" at 579-640 in view, zero console errors. The no-piece-fits state itself is reached and correct: "No shape
+fits. That is the run." with a rank panel, and "Play again" resets the board to zero.
+
+**Any rebuild from source drops this and the defect returns silently.**
+
+Block-puzzle's earlier "refused placements" were mine, not the game's: a placement that clears a shelf lowers the
+filled-cell count, and a driver that reads "more filled cells" as success calls that a refusal. With success read
+from points/shelves/tray instead, 46 taps ran with zero refusals.
