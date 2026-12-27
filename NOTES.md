@@ -413,3 +413,19 @@ So the plaza's flatness comes from a mapped chunk sampling a flat region of its 
 said at 03:52, not from a mesh that cannot sample anything. The fix is therefore a remap - choosing a different atlas
 cell for those faces - which is a bake-level decision, not a uv attribute added at mount. Any work that starts from
 "give the untextured plane a uv" is starting from a mesh that is not the plaza.
+
+## What the ground actually is, so no lane inherits the wrong picture (28 Dec 05:04)
+
+Measured on the served build, in the scene, not from a report. Every large ground surface is a mesh@ chunk carrying a
+512 by 512 map and a uv attribute - mesh@1,1 is 574 by 670 m mapped, mesh@0,1 601 by 579 m mapped, and there are
+fourteen of those before any unmapped surface appears. The pavements are the same chunks raised 0.100 m above the
+carriageway (42 lateral edge samples, every one at exactly 0.100). Road wear is its own set of chunks, road-wear--1,-1
+and so on, sitting 0.13 m above the road with no map. Road paint is one 2,420 by 3,525 m mesh with no map and no uv.
+And the mesh that has twice been called "the plaza, an unnamed two-triangle plane with no map and no uv" is a 2,600 by
+2,600 vertical backdrop with zero extent in z, which carries a uv attribute and colour b0ada6 - it is not ground at
+all. The pale surface in the driver frame is a mapped chunk sampling a flat region of its atlas.
+
+Two surfaces have now been misidentified from a report rather than measured in one night, and both times it aimed work
+at the wrong mesh: the "21.4 per cent of the frame is untextured wall" that was mostly road and footpath, and this
+plaza. The rule that comes out of it: name a surface by raycasting into it and reading the mesh name, never by
+matching a description.
