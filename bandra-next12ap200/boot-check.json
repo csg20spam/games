@@ -1,6 +1,6 @@
 {
  "folder": "bandra-next12ap200",
- "commit": "pending at record time; set by make-build-json.mjs from git",
+ "commit": "339c252b450e645943766b15699f9e45a403d898",
  "served": "https://csg20spam.github.io/games/bandra-next12ap200/",
  "at": "2026-12-27T05:25:23+05:30",
  "recorded_against": "the served bytes, not a local server",
