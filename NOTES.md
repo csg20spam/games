@@ -365,3 +365,12 @@ Two loads of the identical build differ on 23.9 per cent of pixels with a max de
 crowd are seeded by wall clock and move. Any pair shot from two separate loads is same-pose but cannot be diffed pixel
 by pixel, so a small real change can hide inside the traffic's own movement. Every honest comparison has to be inside
 one page load with requestAnimationFrame stubbed after boot, so nothing advances between the two renders.
+
+## Chrome only publishes DevToolsActivePort on port 0, so hardcoded-port harnesses fail (28 Dec 04:05)
+
+Every capture harness in /tmp from before this run launches Chrome with --remote-debugging-port=<fixed> and polls
+127.0.0.1:<fixed>/json/version. On this box that now never comes up: Chrome starts, runs, and simply never writes
+DevToolsActivePort or opens the port, so the harness reports CHROME_FAIL after twelve seconds and it reads like Chrome
+is broken. Asked for --remote-debugging-port=0, it writes the chosen port into <user-data-dir>/DevToolsActivePort and
+everything works as before. Read the port out of that file after launch; boot-check.mjs is patched that way and the rest
+of the older harnesses still need it. Anyone hitting CHROME_FAIL on a harness that used to work should look here first.
