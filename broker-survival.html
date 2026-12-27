@@ -57,7 +57,7 @@ no layout, no copy and no behaviour: the game's own handler still decides, this 
   function count(){
     var check=null, all=document.querySelectorAll('button,[role=button]');
     for(var i=0;i<all.length;i++){ var t=(all[i].innerText||'').replace(/\s+/g,' ').trim(); if(/^check my two/i.test(t)){ check=all[i]; break; } }
-    if(!check) return;
+    if(!check){ var stale=document.getElementById('clause-count'); if(stale&&stale.parentNode) stale.parentNode.removeChild(stale); return; }
     var n=picked();
     var tag=document.getElementById('clause-count');
     if(!tag){ tag=document.createElement('div'); tag.id='clause-count';
