@@ -224,3 +224,26 @@ game ships its own bundled copy with its own class prefix - `gu-card-img` in gul
 blockade, `ak-card-img` in aaya-kya, `almari-card-img` in block-puzzle - and there is no source tree or generator
 for these pages in this repo. So a single fix cannot be made once here; the honest options are the appended
 snippet per game (what has been done so far) or fixing whatever generates the pages, which lives outside this repo.
+
+## meter-down.html: clean pass, no change (27 Dec 13:32)
+
+`meter-down.html` unchanged at sha256 `73f33746ff33b8d5`-family build served on 27 Dec, 44,855 bytes - no edit was
+needed, and none was made.
+
+Steering, measured on the served page at 390x844 by reading the game's own state (`G.px`, `G.ptx`, `G.speed`,
+`G.meter`), not the pixels: a tap at x 70 pulls the car from px 195 to 70.2; a drag to x 320 takes it to 319.9;
+pointerdown/pointermove/pointerup counts match the drag, with zero pointercancel, and the canvas carries
+`touch-action:none` while the body is `overflow:hidden`, so nothing eats the gesture. Hold-to-boost measured: speed
+414.4 -> 657.8 while held with `G.boost` true, back to 523.2 after release.
+
+Panels all fit, at 390x844, 360x640 and 320x568: on the start panel the three routes, "Start the shift" and "Garage"
+are all in view at every size; the end panel's "Another shift" / "Garage" / "Change route" are at 640 / 704 / 768 of
+844; the garage's three upgrades and "Back" are in view at all three sizes. No page overflow anywhere (the body
+cannot scroll at all), so there is no below-fold class of defect to fix here.
+
+Also checked: route selection moves `routeIdx` 0 -> 1 and the run starts on the new route; the garage's upgrade
+buttons are genuinely `disabled` when the bank is under the price (`b.disabled = max || save.bank < c` in
+buildShop), so a ₹0 player is not tapping a dead live button.
+
+Untested and not claimed: buying an upgrade with a bank that can afford it, the meter-empty ending (only the crash
+ending was reached), the reversed-wheel curse in play, and the sound toggle.
