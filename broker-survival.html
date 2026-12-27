@@ -6,4 +6,31 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 button,a,[role=button],input,select,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea{min-height:48px;box-sizing:border-box}
 @media (pointer:coarse){button:not([aria-label^="row "]),a[role=button]{min-height:52px}}
-</style></head><body><div id="root"></div></body></html>
+</style></head><body><div id="root"></div><script>/* ONE FIX: on a phone the way forward in some rounds sits entirely below the fold - round 2's
+"Enough looking, next" at y 1048 and round 3's wall options and "Lock this layout" at y 881 and 948, against
+a 844 px viewport - and nothing at the fold says the page continues, so a player sees a finished screen and
+stops. This brings a primary advance control into view when it renders below the fold. It does not move any
+element, does not touch the layout or the copy, and does nothing when the control is already visible. */
+(function(){
+  var LABELS=/^(enough looking, next|lock this layout|check my two|next dispute|sign anyway.*|ask for changes.*|start the round|blow the whistle|fix the picture|start the call|next|continue|see the result|get the certificate)$/i;
+  function fix(){
+    var els=document.querySelectorAll('button,[role=button],a,div,span');
+    for(var i=0;i<els.length;i++){
+      var el=els[i];
+      if(!el.offsetParent) continue;
+      var t=(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();
+      if(!LABELS.test(t)) continue;
+      var r=el.getBoundingClientRect();
+      if(r.height<20) continue;
+      if(r.bottom>window.innerHeight-4){   /* fully below the fold, or cut by it */
+        el.scrollIntoView({block:'center'});
+        return;
+      }
+    }
+  }
+  var tmr=null;
+  function soon(){ clearTimeout(tmr); tmr=setTimeout(fix,150); }
+  try{ new MutationObserver(soon).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  window.addEventListener('load',soon);
+  setInterval(fix,1200);
+})();</script></body></html>
