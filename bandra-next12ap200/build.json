@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "commit": "b3f2afc105b2a2edfde2bc8f85cc4b42af24982a",
- "files": 65,
+ "commit": "22684606133f1a1dfc09edce54e7da0c761e7b86",
+ "files": 66,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
@@ -33,7 +33,7 @@
   },
   "boot-check.json": {
    "bytes": 3678,
-   "sha256": "4feb851e6ee20ba5b8943b6c076eb4f4894d9844b8f53372991e0b25dc18a085"
+   "sha256": "051997c49c52ccd116142829efcb2e5c6bfeb8b7a1762030a9b24ec203fedf9a"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -87,9 +87,13 @@
    "bytes": 54256,
    "sha256": "b0432d8a3817fc1736fac57c58d04de8ae35151f0ba83c78535e4d3eb3afebd7"
   },
-  "facade-patch-shader.mjs": {
+  "facade-patch-shader-v3.mjs": {
    "bytes": 11716,
    "sha256": "fc5439f1c65fd03577b16f8fc5a44efc9c359ad0822af5df50559b243a51b18a"
+  },
+  "facade-patch-shader.mjs": {
+   "bytes": 20841,
+   "sha256": "35748dd71b60452ab80822e5f6906ddd718531a525f530a4ff2dfca44f43720e"
   },
   "facades.mjs": {
    "bytes": 51123,
@@ -196,8 +200,8 @@
    "sha256": "a9fbada86338570a3217f782bf23f1f368b3cf8ee192fa7438c45831dcdbb35e"
   },
   "index.html": {
-   "bytes": 265736,
-   "sha256": "8b82bc7611c3551d304ff9890f6f4aca427b8392a98e48a28a4f08f11964cc54"
+   "bytes": 266490,
+   "sha256": "096209bd078bea234329c472c0123a89e02edcf00b7835d21fbba70e19ec5acd"
   },
   "kerbs.mjs": {
    "bytes": 8260,
