@@ -710,7 +710,20 @@ export function mountFacades({ THREE, scene, world, camera, seed = 1, viewer = n
   // pale ones, so the letters read from across the road in both cases.
   const INK_DARK_WALL = [[0.88, 0.84, 0.72], [0.90, 0.90, 0.86], [0.86, 0.70, 0.30]];
   const INK_LIGHT_WALL = [[0.42, 0.045, 0.04], [0.03, 0.09, 0.34], [0.03, 0.22, 0.09], [0.05, 0.05, 0.055]];
+  /* ONE AD PER SHOPFRONT, AT FASCIA HEIGHT. Measured on the served build, this emitter put 976 ad
+     quads between 0.52 m and 27.70 m: 2,758 vertices above 10 m and 632 above 20 m, and on a 3 m grid
+     82 columns carried a genuine ladder of three or more, median vertical gap 3.63 m - one per storey,
+     which is not a thing. A projecting board hangs off one shopfront; the wall above it carries
+     windows. So every ad is CLAMPED into the 3.0 to 6.0 m fascia band: the ones already there do not
+     move, and the ones that climbed are brought back down instead of deleted, so the street keeps its
+     ad count. Dropping them instead took the whole map from 976 quads to 13, which empties the street -
+     measured, not guessed. */
+  const AD_Y0 = 3.0, AD_Y1 = 6.0;
   const placeAd = (f, fi, uMid, w, h, yMid, isBoard, cell) => {
+    if (yMid < AD_Y0 || yMid > AD_Y1) {
+      stats.adsClamped = (stats.adsClamped || 0) + 1;
+      yMid = Math.min(AD_Y1, Math.max(AD_Y0, yMid));
+    }
     const uHalf = (w / 2) * (f.u1 - f.u0) / f.L;
     const lift = isBoard ? 0.16 : 0.05;
     let tint = [1, 1, 1];
