@@ -108,6 +108,55 @@ class Layer {
   }
 }
 
+/* A CHUNKED LAYER: THE SAME QUADS, BUCKETED BY WHERE THEY ARE.
+ *
+ * The wear layer was one mesh for the whole map - 122,572 quads, 245,144 triangles - so every frame
+ * submitted all of it whatever the camera was looking at. The quads are unchanged: this class only
+ * decides which bucket each one lands in, and each bucket becomes its own mesh with its own bounding
+ * sphere, so the frustum can drop the part of the map that is behind the player.
+ *
+ * A QUAD IS NEVER SPLIT ACROSS A BOUNDARY. The bucket is chosen by the quad's centre, so every quad
+ * stays whole in exactly one chunk and the chunk edges are the edges the geometry always had - there
+ * is nothing to sew and no gap to fill. What the split CAN change is the order the transparent meshes
+ * are drawn in, which is why the seam check is a frame check and not a geometry check.
+ */
+class ChunkedLayer {
+  constructor(cell){
+    this.cell = cell || 100;
+    this.buckets = new Map();
+    this.n = 0;
+    this.alphaMap = null;
+    this.built = 0;
+  }
+  bucket(key){
+    let b = this.buckets.get(key);
+    if (!b){ b = new Layer(); b.alphaMap = this.alphaMap; this.buckets.set(key, b); }
+    return b;
+  }
+  /* SOME QUADS ARE WRITTEN BY HAND rather than through quad() - the kerb face is a vertical strip
+     built straight into pos/col/idx because it is the one piece of the wear with a height. Those
+     callers need the bucket itself, chosen from the point they are standing on. */
+  bucketFor(x, z){
+    return this.bucket(Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell));
+  }
+  quad(ax, az, bx, bz, cx, cz, dx, dz, y, c, a0, a1, a2, a3){
+    const mx = (ax + bx + cx + dx) * 0.25;
+    const mz = (az + bz + cz + dz) * 0.25;
+    const key = Math.floor(mx / this.cell) + ',' + Math.floor(mz / this.cell);
+    this.bucket(key).quad(ax, az, bx, bz, cx, cz, dx, dz, y, c, a0, a1, a2, a3);
+    this.n += 4;
+  }
+  buildAll(THREE, material, name){
+    const out = [];
+    for (const [key, b] of this.buckets){
+      const m = b.build(THREE, material, name + '-' + key);
+      if (m) out.push(m);
+    }
+    this.built = out.length;
+    return out;
+  }
+}
+
 // ---------- ribbons out of the baked road polygons ----------
 
 function buildRibbons(pos, opts){
@@ -323,7 +372,7 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
      makes a narrow lane read as a road - and it was drawn at alpha 0.027 to 0.498 with a mean of
      0.191. At a fifth of full strength over a brown road it is not a surface, it is noise nobody
      can see. Lift its floor and the road stops being a runway without a single new marking. */
-  const wear = new Layer();
+  const wear = new ChunkedLayer(opts.wearChunkM || 400);
   wear.alphaMap = (a) => 0.42 + 0.58 * a;
 
   // The world bakes a sparse set of markings (W.marks) as an unlit mesh sitting at
@@ -441,7 +490,9 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
         if (!full(a, b)) continue;
         const ax = a.x + a.nx * off, az = a.z + a.nz * off;
         const bx = b.x + b.nx * off, bz = b.z + b.nz * off;
-        const a2 = wear;
+        /* the kerb face is the one piece of wear built by hand, so it takes its bucket from the
+           point it stands on - the same rule quad() uses for everything else */
+        const a2 = wear.bucketFor(ax, az);
         // four corners: bottom two at road level, top two 0.13 m up
         const al = 0.30;
         a2.pos.push(ax, rb.y + 0.001, az, bx, rb.y + 0.001, bz, bx, rb.y + 0.13, bz, ax, rb.y + 0.13, az);
@@ -449,6 +500,7 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
         const base = a2.n;
         a2.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
         a2.n += 4;
+        wear.n += 4;
       }
     }
 
@@ -672,9 +724,9 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
 
   const group = new THREE.Group();
   group.name = 'road-mumbai';
-  const wearMesh = wear.build(THREE, wearMat, 'road-wear');
+  const wearMeshes = wear.buildAll(THREE, wearMat, 'road-wear');
   const paintMesh = paint.build(THREE, paintMat, 'road-paint');
-  if (wearMesh) group.add(wearMesh);
+  for (const m of wearMeshes) group.add(m);
   if (paintMesh) group.add(paintMesh);
   if (scene) scene.add(group);
 
