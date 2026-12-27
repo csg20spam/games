@@ -183,3 +183,10 @@ saved password to a shell, and a browser will not hand a one-time token to a she
 agent's own tool output, which is a log. So no vault-stored and no agent-created token can ever be installed by an
 agent, whatever its scope. Publishing has to go through something the agent can already authenticate: the signed-in
 browser session, committing through the web UI.
+
+## block-puzzle's share card, and the fifth fold (27 Dec 21:45)
+
+The no-fit end state had the same defect as the other four: tapping "Make a share card" put the card at 829-1287 of
+an 844 viewport with "Save the image" at 1297, and the page never moved. Fixed with the documented snippet keyed on
+the click, verified on the served bytes (scrollY 1194, card 112-569, save 579-640). Committed through the GitHub web
+UI, not a push: that is the publish path now.
