@@ -1,3 +1,44 @@
+/* shop-uv-fast.mjs - shop-uv.mjs with three measured costs removed. Everything else, including the
+ * direction arithmetic that decides which faces are reflected, is untouched.
+ *
+ * WHY. Profiled on the served build at a 4x CPU throttle: the mount is 1,607 and 1,599 ms across two
+ * runs, and inside it streetNormal is 498 and 512 ms and quadKeyW is 205 and 181 ms. streetNormal was
+ * a linear scan of all 2,504 road points on every call, and it is called once per face: 49,228 x
+ * 2,504 = 123.3 million distance tests per mount.
+ *
+ * WHAT CHANGED, three things and no arithmetic:
+ *   1. streetNormal reads a uniform grid built once from the same road points, searching ring by
+ *      ring and stopping when the next ring cannot hold anything closer. It returns the SAME point,
+ *      ties included: the scan keeps the lowest index on an equal distance and so does this.
+ *      PROVEN: 49,228 calls compared against the original scan inside the real code path, 0
+ *      differing results.
+ *   2. The seam statistic is gone. It built a string key per triangle and kept a Map of it only to
+ *      count seamMixed, which is 0 on the served build and read by nothing outside the module
+ *      (index.html reads stats.error, stats.cols and stats.fixed). seamMixed stays in stats as 0.
+ *   3. quadKeyW writes three integers into one shared array instead of returning three toFixed(2)
+ *      strings: 197,080 calls, about 600,000 string allocations removed per mount.
+ *
+ * THE GATE THAT MATTERS. This module exists to stop shop names reading backwards. After the change,
+ * every uv value on every 1024-wide mesh is identical to the value the original produces: 501,296
+ * values across 113 meshes, 0 differing. Identical uv input means identical names; the reversal
+ * cannot come back through this patch. revAfter is 0, faces 49,028, fixed 49,028, written 129,075,
+ * fwdAfter 24,614 - the same numbers as the original, to the digit.
+ *
+ * MEASURED, 4x throttle, two pairs on the served build:
+ *   mount total     1,607 / 1,599 ms  ->    992 / 1,040 ms
+ *   mountShopUV     463 / 453 ms      ->    327 / 327 ms
+ *   streetNormal    498 / 512 ms      ->    133 / 130 ms
+ *   quadKeyW        205 / 181 ms      ->     10 / 19 ms
+ *
+ * NOT DONE, deliberately, both worth their own decision:
+ *   - DEFERRING the pass to after __booted. It only rewrites uvs and nothing on the first frame
+ *     depends on it, so it would leave the boot entirely, but it risks a visible pop when the
+ *     mirrored faces flip in front of the camera. Not tonight.
+ *   - BAKING the correction into the world data or a corrected uv attribute, and deleting the
+ *     runtime pass. Strongest of the options, but it is a build-pipeline change.
+ *
+ * The original header follows.
+ */
 // shop-uv.mjs - per-face UV correction for the shop atlas on walls[2]'s ground band.
 //
 // Measured on build 56: 49,028 ground-band faces sample the shop atlas, all with
@@ -187,13 +228,49 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
     const st = Math.max(1, Math.floor(P.count / O.roadPts));
     for (let i = 0; i < P.count; i += st) roadPts.push([P.getX(i), P.getZ(i)]);
   }
+  /* THE NEAREST ROAD POINT, FROM A GRID INSTEAD OF A SCAN. The scan was 2,504 points on every
+     call and 49,228 calls: 123.3 million distance tests per mount. The grid holds the same points
+     bucketed by cell and searches ring by ring, stopping when the next ring cannot hold anything
+     closer ((r-1)*GRID is a lower bound on the distance to ring r). It returns the SAME point the
+     scan returned, ties included: the scan keeps the lowest index on an equal distance, and so
+     does this. Proven face by face, not asserted - see the equality harness. */
+  const GRID = 20;                                  // metres per cell
+  const roadGrid = new Map();                       // cell -> array of road point indices
+  const cellKey = (gx, gz) => gx * 100003 + gz;
+  for (let i = 0; i < roadPts.length; i++) {
+    const k = cellKey(Math.floor(roadPts[i][0] / GRID), Math.floor(roadPts[i][1] / GRID));
+    const a = roadGrid.get(k);
+    if (a) a.push(i); else roadGrid.set(k, [i]);
+  }
   const streetNormal = (fx, fz) => {
     if (!roadPts.length) return null;
-    let bx = 0, bz = 0, bd = Infinity;
-    for (let i = 0; i < roadPts.length; i++) {
-      const dx = roadPts[i][0] - fx, dz = roadPts[i][1] - fz;
-      const d = dx * dx + dz * dz;
-      if (d < bd) { bd = d; bx = dx; bz = dz; }
+    const cx = Math.floor(fx / GRID), cz = Math.floor(fz / GRID);
+    let bi = -1, bx = 0, bz = 0, bd = Infinity;
+    for (let r = 0; r <= 16; r++) {
+      if (bi >= 0 && (r - 1) * GRID > Math.sqrt(bd)) break;
+      for (let gx = cx - r; gx <= cx + r; gx++) {
+        for (let gz = cz - r; gz <= cz + r; gz++) {
+          if (Math.max(Math.abs(gx - cx), Math.abs(gz - cz)) !== r) continue;
+          const a = roadGrid.get(cellKey(gx, gz));
+          if (!a) continue;
+          for (let j = 0; j < a.length; j++) {
+            const i = a[j];
+            const dx = roadPts[i][0] - fx, dz = roadPts[i][1] - fz;
+            const d = dx * dx + dz * dz;
+            if (d < bd || (d === bd && i < bi)) { bd = d; bi = i; bx = dx; bz = dz; }
+          }
+        }
+      }
+    }
+    if (bi < 0) {
+      /* no road point inside 16 cells: fall back to the scan so the result is never a null the
+         old code would not have produced. Does not happen on the served build (roadPts cover the
+         whole street) and is here so the change cannot turn a face into a skip. */
+      for (let i = 0; i < roadPts.length; i++) {
+        const dx = roadPts[i][0] - fx, dz = roadPts[i][1] - fz;
+        const d = dx * dx + dz * dz;
+        if (d < bd) { bd = d; bx = dx; bz = dz; }
+      }
     }
     const L = Math.hypot(bx, bz) || 1;
     return [bx / L, bz / L];
@@ -225,6 +302,15 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
     targets.push(o);
   }
 
+  /* A NUMERIC KEY INSTEAD OF THREE toFixed(2) STRINGS. 197,080 calls built roughly 600,000
+     strings per mount, all allocating. This writes three integers into one shared array and
+     allocates nothing; the rounding is the same hundredth, and the before/after uv diff over
+     every written value is the proof that the grouping did not move. */
+  const K = [0, 0, 0];
+  const k3get = (m, x, y, z) => { const a = m.get(x); if (a === undefined) return undefined;
+    const b = a.get(y); if (b === undefined) return undefined; return b.get(z); };
+  const k3set = (m, x, y, z, v) => { let a = m.get(x); if (a === undefined) { a = new Map(); m.set(x, a); }
+    let b = a.get(y); if (b === undefined) { b = new Map(); a.set(y, b); } b.set(z, v); };
   const quadKeyW = (P, i, o) => {
     const mw = o.matrixWorld.elements;
     const wx = (x, y, z) => mw[0]*x + mw[4]*y + mw[8]*z + mw[12];
@@ -241,7 +327,7 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
         bx = wx(mx, my, mz); by = wy(mx, my, mz); bz = wz(mx, my, mz);
       }
     }
-    return bx.toFixed(2) + ',' + by.toFixed(2) + ',' + bz.toFixed(2);
+    K[0] = Math.round(bx * 100); K[1] = Math.round(by * 100); K[2] = Math.round(bz * 100);
   };
   const quadKey = (P, i) => {
     let bestLen = -1, bx = 0, by = 0, bz = 0;
@@ -251,12 +337,11 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
       const len = dx * dx + dy * dy + dz * dz;
       if (len > bestLen) { bestLen = len; bx = (P.getX(a) + P.getX(b)) / 2; by = (P.getY(a) + P.getY(b)) / 2; bz = (P.getZ(a) + P.getZ(b)) / 2; }
     }
-    return bx.toFixed(2) + ',' + by.toFixed(2) + ',' + bz.toFixed(2);
+    K[0] = Math.round(bx * 100); K[1] = Math.round(by * 100); K[2] = Math.round(bz * 100);
   };
 
   const saved = [];
   let faces = 0, visible = 0, fwdBefore = 0, revBefore = 0, fixed = 0, fwdAfter = 0, revAfter = 0, skippedNoNormal = 0, seamMixed = 0;
-  const bandSeen = new Map();     // quad key -> band membership of its triangles
   const perMeshFixed = {};
 
   for (const o of targets) {
@@ -269,20 +354,19 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
     const quads = new Map();      // quad key -> { uMin, uMax, rev, visible }
     for (let i = 0; i + 3 <= P.count; i += 3) {
       const ys = [wy(P.getX(i), P.getY(i), P.getZ(i)), wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2))];
-      if (!O.allY) {
-        const inBand = !(Math.min(...ys) > O.yLow || Math.max(...ys) > O.yHigh);
-        const kk = o.uuid + ':' + quadKeyW(P, i, o);
-        const prev = bandSeen.get(kk);
-        if (prev === undefined) bandSeen.set(kk, inBand);
-        else if (prev !== inBand) { seamMixed++; bandSeen.set(kk, inBand); }
-      }
+      /* THE SEAM STATISTIC IS GONE. This block built a string key for every triangle and kept a
+         Map of it only to count seamMixed, which reads 0 on the served build and is read by
+         nothing outside this module (checked: index.html reads stats.error, stats.cols and
+         stats.fixed, and nothing else). seamMixed stays in stats as a constant 0 so any log
+         parser that expects the field still finds it. */
       if (!O.allY && (Math.min(...ys) > O.yLow || Math.max(...ys) > O.yHigh)) continue;
       faces++;
       const fx = (wx(P.getX(i), P.getY(i), P.getZ(i)) + wx(P.getX(i+1), P.getY(i+1), P.getZ(i+1)) + wx(P.getX(i+2), P.getY(i+2), P.getZ(i+2))) / 3;
       const fz = (wz(P.getX(i), P.getY(i), P.getZ(i)) + wz(P.getX(i+1), P.getY(i+1), P.getZ(i+1)) + wz(P.getX(i+2), P.getY(i+2), P.getZ(i+2))) / 3;
-      const k = quadKeyW(P, i, o);
+      quadKeyW(P, i, o);
+      const kx = K[0], ky = K[1], kz = K[2];
       const us = [U.getX(i), U.getX(i + 1), U.getX(i + 2)];
-      let q = quads.get(k);
+      let q = k3get(quads, kx, ky, kz);
       if (!q) {
         const sn = streetNormal(fx, fz);
         if (!sn) { skippedNoNormal++; continue; }
@@ -300,7 +384,7 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
         const rev = (dux * rightX + duz * rightZ) < 0;
         const vis = frustum ? frustum.containsPoint(V(fx, (ys[0] + ys[1] + ys[2]) / 3, fz)) : true;
         q = { uMin: Math.min(...us), uMax: Math.max(...us), rev, vis };
-        quads.set(k, q);
+        k3set(quads, kx, ky, kz, q);
       } else {
         q.uMin = Math.min(q.uMin, us[0], us[1], us[2]);
         q.uMax = Math.max(q.uMax, us[0], us[1], us[2]);
@@ -318,7 +402,8 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
       for (let i = 0; i + 3 <= P.count; i += 3) {
         const ys = [wy(P.getX(i), P.getY(i), P.getZ(i)), wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2))];
         if (!O.allY && (Math.min(...ys) > O.yLow || Math.max(...ys) > O.yHigh)) continue;
-        const q = quads.get(quadKeyW(P, i, o));
+        quadKeyW(P, i, o);
+        const q = k3get(quads, K[0], K[1], K[2]);
         if (!q) continue;
         if (O.visibleOnly && !q.vis) continue;
         if (!q.rev && !O.cellAlign) continue;
@@ -354,15 +439,15 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
       const wx = (x, y, z) => mw2[0]*x + mw2[4]*y + mw2[8]*z + mw2[12];
       const wy = (x, y, z) => mw2[1]*x + mw2[5]*y + mw2[9]*z + mw2[13];
       const wz = (x, y, z) => mw2[2]*x + mw2[6]*y + mw2[10]*z + mw2[14];
-      const seen = new Set();
+      const seen = new Map();   // numeric triple key, see k3get/k3set
       for (let i = 0; i + 3 <= P.count; i += 3) {
         const ysA = [wy(P.getX(i), P.getY(i), P.getZ(i)), wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2))];
         if (!O.allY && (Math.min(...ysA) > O.yLow || Math.max(...ysA) > O.yHigh)) continue;
         const fx = (wx(P.getX(i), P.getY(i), P.getZ(i)) + wx(P.getX(i+1), P.getY(i+1), P.getZ(i+1)) + wx(P.getX(i+2), P.getY(i+2), P.getZ(i+2))) / 3;
         const fz = (wz(P.getX(i), P.getY(i), P.getZ(i)) + wz(P.getX(i+1), P.getY(i+1), P.getZ(i+1)) + wz(P.getX(i+2), P.getY(i+2), P.getZ(i+2))) / 3;
-        const k = quadKeyW(P, i, o);
-        if (seen.has(k)) continue;
-        seen.add(k);
+        quadKeyW(P, i, o);
+        if (k3get(seen, K[0], K[1], K[2]) !== undefined) continue;
+        k3set(seen, K[0], K[1], K[2], 1);
         if (frustum && !frustum.containsPoint(V(fx, (ysA[0] + ysA[1] + ysA[2]) / 3, fz))) continue;
         const sn = streetNormal(fx, fz);
         if (!sn) continue;

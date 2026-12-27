@@ -1,6 +1,6 @@
 {
  "build": "bandra-next12ap200",
- "commit": "f9e54e6112d069144721c5b6a050e18da16a4996",
+ "commit": "09ddf705caae02f6f7b9dbdb5ae1d5e561138d6d",
  "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
@@ -232,8 +232,8 @@
    "sha256": "a914b846e7389dda93ae93e73485004a357f9febe462dd4ba77564497d437477"
   },
   "shop-uv.mjs": {
-   "bytes": 27923,
-   "sha256": "f99bdc805443992eb46d259c5dfb696e85163c55d11d359f1bbc14c67a318aa1"
+   "bytes": 33719,
+   "sha256": "c308c1512a7e06019196491c7fd967aa0c445e73e05d2ca50ab9665b2f6e3d0f"
   },
   "shopfront.mjs": {
    "bytes": 13345,
