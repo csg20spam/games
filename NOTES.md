@@ -121,3 +121,15 @@ most pieces, so a run of refused placements looked like a dead board.
 Still open: filling a shelf edge to edge and the clear, the score/combo progression, what happens when no piece
 fits, the two-tap "Start over" confirm, and the end card. Do those with a driver that picks a legal anchor for the
 piece's actual shape, not the first empty cell.
+
+## block-puzzle: the clear, the score, and the restart confirm (27 Dec 13:43)
+
+Measured on the served page. Placements accepted, rows cleared, and the game's own counters read Points 174 /
+Shelves 4 with the combo line showing "+2 x3" and a "CUPBOARD ON FIRE" state, zero console errors - so the loop past
+the first screen runs. The two-tap restart also works: the first tap on "Start over" swaps the label to "Tap again to
+wipe this run", and it reverts to "Start over" within about three seconds, so a second tap after a pause only
+re-arms the confirm rather than wiping. That is a safety behaviour, not a defect, but it is worth knowing before
+anyone calls the restart broken.
+
+Unmeasured and left open: what happens when no piece fits, the end card, and whether a refused placement says
+anything to the player.
