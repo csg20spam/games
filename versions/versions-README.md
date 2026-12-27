@@ -320,3 +320,19 @@ fits. That is the run." with a rank panel, and "Play again" resets the board to 
 Block-puzzle's earlier "refused placements" were mine, not the game's: a placement that clears a shelf lowers the
 filled-cell count, and a driver that reads "more filled cells" as success calls that a refusal. With success read
 from points/shelves/tray instead, 46 taps ran with zero refusals.
+
+### Third change to broker-survival.html: the fold fix now covers "Next: ..." (27 Dec 22:00)
+
+`broker-survival.html` is now sha256 `ef53b2a52b480bad7db2`-family build, 55,798 bytes, commit `6820f7d5ce3a`.
+
+The gap, in my own first fix: it scrolls a primary advance control into view when it renders below the fold, but it
+matched a fixed label list whose entry was a bare "Next". Round 4's advance control after the two clauses is
+labelled "Next: the money", so it was never matched. Measured on the served page at 390x844: after "Check my two"
+the ruling renders and "Next: the money" sits at y 972 against an 844 viewport, below the fold with no cue - the
+exact defect the first fix exists to close, left open by a label.
+
+The fix: the pattern's `next` became `next(:.*)?`, so any "Next: ..." control is covered. Verified on the served
+bytes after the fix: scrollY 337 and "Next: the money" at 702-756, in view; the clause aria-pressed and the picked
+count still read 2 of 2 on the same run.
+
+**Rebuild caveat as before: all three appended fixes on this file live outside the source and a rebuild drops them.**

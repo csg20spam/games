@@ -190,3 +190,11 @@ The no-fit end state had the same defect as the other four: tapping "Make a shar
 an 844 viewport with "Save the image" at 1297, and the page never moved. Fixed with the documented snippet keyed on
 the click, verified on the served bytes (scrollY 1194, card 112-569, save 579-640). Committed through the GitHub web
 UI, not a push: that is the publish path now.
+
+## A label list is a hidden assumption (27 Dec 22:00)
+
+The fold fix I wrote for broker-survival matched advance controls by a fixed list of labels, with a bare "Next" in
+it. Round 4's control is "Next: the money" and was never matched, so the defect the fix was written to close stayed
+open one round later - on the served page, measured at y 972 in an 844 viewport. Fixed by matching `next(:.*)?`.
+The lesson is the day's lesson again: a rule that enumerates what it recognises is a bet that the page will not say
+anything new, and the page always does.
