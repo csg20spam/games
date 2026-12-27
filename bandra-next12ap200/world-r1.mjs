@@ -2457,8 +2457,17 @@ function step(dt){
         if (c && srcC){ const sc = idx[j] * 3, dc = j * 3; c[dc] = srcC[sc]; c[dc + 1] = srcC[sc + 1]; c[dc + 2] = srcC[sc + 2]; }
       }
       b.mesh.count = k;
-      b.mesh.instanceMatrix.needsUpdate = true;
-      if (c) b.mesh.instanceColor.needsUpdate = true;
+      /* UPLOAD THE DRAWN RANGE, NOT THE CAPACITY. The instances that survive the distance test are
+         already packed into the front of the array above, so the part that matters is [0, k). The
+         buffers are sized for every prop in the city - balconySlabs holds 10,114 slots to draw 269 -
+         and marking the whole attribute dirty put 632 KB on the bus for 17 KB of content, three
+         times a second, for every one of the twenty batches. k is 0 on a batch with nothing in
+         range, and then there is nothing to send at all. */
+      if (k > 0){
+        const im2 = b.mesh.instanceMatrix;
+        im2.clearUpdateRanges(); im2.addUpdateRange(0, k * 16); im2.needsUpdate = true;
+        if (c){ const ic = b.mesh.instanceColor; ic.clearUpdateRanges(); ic.addUpdateRange(0, k * 3); ic.needsUpdate = true; }
+      }
       if (b.bbMesh){
         const bm = b.bbMesh.instanceMatrix.array;
         let k2 = 0;
@@ -2477,7 +2486,7 @@ function step(dt){
           k2++;
         }
         b.bbMesh.count = k2;
-        b.bbMesh.instanceMatrix.needsUpdate = true;
+        if (k2 > 0){ const bm2 = b.bbMesh.instanceMatrix; bm2.clearUpdateRanges(); bm2.addUpdateRange(0, k2 * 16); bm2.needsUpdate = true; }
       }
     }
   }

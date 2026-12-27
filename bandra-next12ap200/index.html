@@ -629,6 +629,12 @@ const blobs = (() => {
   const v = new THREE.Vector3(), s2 = new THREE.Vector3();
   let placed = 0;
   const NEAR_PERSON = 60, NEAR_VEHICLE = 120, SKIP = 4;
+  /* UPLOAD ONLY WHAT IS DRAWN. The mesh is sized for every source instance - 23,914 slots now that
+     the crowd and pedestrian batches are larger than when this was written - but only the ones
+     inside the near cutoffs are ever visible. Marking the whole buffer dirty put 1.53 MB on the bus
+     every frame to move about 90 KB of it. The placed blobs are written into the front of the buffer
+     and im.count is set to how many were placed, so the upload is one range of exactly that many
+     matrices. Order does not matter here: every blob is the same circle with the same material. */
   function update(){
     const cp = (world.auto && world.auto.position) || { x: world.car.x, z: world.car.z };
     let n = 0;
@@ -637,14 +643,17 @@ const blobs = (() => {
       mesh.getMatrixAt(index, m4); m4.premultiply(mesh.matrixWorld); m4.decompose(p, q, sc);
       const dx = p.x - cp.x, dz = p.z - cp.z, d2 = dx * dx + dz * dz;
       const lim = isPerson ? NEAR_PERSON : NEAR_VEHICLE;
-      if (!isFinite(p.x) || d2 > lim * lim || d2 < SKIP * SKIP){ m4.makeScale(0, 0, 0); im.setMatrixAt(k, m4); continue; }
+      if (!isFinite(p.x) || d2 > lim * lim || d2 < SKIP * SKIP) continue;
       const foot = Math.max(Math.abs(sc.x), Math.abs(sc.z));
       const r = isPerson ? Math.max(0.32, Math.min(0.55, foot * 1.6)) : Math.max(0.9, Math.min(1.5, foot * 1.15));
       const y = (typeof world.groundHeight === 'function' ? world.groundHeight(p.x, p.z) : 0) || 0;
       v.set(p.x, y + 0.03, p.z); s2.set(r, r, r);
-      m4.compose(v, qq, s2); im.setMatrixAt(k, m4); n++;
+      m4.compose(v, qq, s2); im.setMatrixAt(n++, m4);
     }
-    im.instanceMatrix.needsUpdate = true;
+    const a = im.instanceMatrix;
+    im.count = n;
+    if (n > 0){ a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); }
+    a.needsUpdate = true;
     placed = n;
   }
   update();
