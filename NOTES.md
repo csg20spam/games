@@ -37,3 +37,11 @@ round 3 arrives at scrollY 98 with the control at y 724.
 
 **Any rebuild from source drops it and the defect returns silently.** Carry the script forward or add the same
 behaviour at the source. Also recorded in `versions/versions-README.md`.
+
+## Driver rule, learned the hard way three times in one day (27 Dec)
+
+A driver must advance on a STATE TRANSITION, never on a control's presence. Three runs were lost to this today:
+a menu that had already been replaced (so the same coordinates hit the game's own answer button), an "All ten
+games" link that no longer existed when the tap landed, and round 4's "Sign anyway", which stays in the DOM after
+it fires - so a loop that keys on "is the control there" presses it sixteen times and calls the game stuck.
+Read the page's state, or read a state field the page exposes, and act on the change.

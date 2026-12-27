@@ -137,3 +137,19 @@ into view when it renders past the viewport).
 
 Next thing to fix in that game, not done: round 4's "Check my two" gives no readable sign of which clauses are
 selected, so a player - and any harness - has to guess before pressing it. A "2 of 2 picked" count would remove it.
+
+### Second change to the same file, same day: the clause selection is readable now (27 Dec 13:03)
+
+`broker-survival.html` at the repo root is now sha256 `5d8c60abc92969e6a30f71b02c74c5fe440a425d6d49ca75ac7446d6fe126c97`, 55,792 bytes.
+On top of the scroll-into-view script it carries a second appended script: each round-4 clause button gets
+`aria-pressed` (false, then true/false as it is tapped), and a live "n of 2 picked" line sits beside "Check my two".
+
+The gap it closes, measured: all five clauses were `<button class="b-clause">` with no aria-pressed, no
+aria-selected, no role and no class change after a tap, so a player could not tell what they had picked, a
+screen reader could not announce it, and a harness could not read the screen. Verified on the served bytes:
+"0 of 2 picked" with all five false, then "1 of 2 picked" with clause 2 true, then "2 of 2 picked" with clauses
+2 and 4 true.
+
+**Same rebuild caveat as the script above, and it applies to both: neither lives in the game's source.** A
+rebuild from source drops both and the defects return silently - the fold that looks stuck, and the selection
+that cannot be read - while this record says they were fixed.
