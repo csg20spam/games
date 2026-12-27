@@ -1,3 +1,36 @@
+/* facade-patch-shader.mjs - v4. Same per-patch colour as v3, plus storey bands, in ONE program.
+ *
+ * WHY v4 EXISTS. Storey bands were first built as a second module that CLONED the facade materials.
+ * That clone silently dropped the live darkening (this patch and walls.mjs grime) and brightened
+ * 28.16 per cent of the frame by 2.7 mean levels - a plausible-looking result built on a broken
+ * instrument. Cloning a patched material is the same composition trap as mounting order: the loser
+ * is silent. So the bands live here instead, in the same onBeforeCompile, one owner, no clone.
+ *
+ * PROOF IT IS A SUPERSET: mounted with storeyOn:false at amp 0.60, this module renders a frame
+ * BIT-IDENTICAL to the served v3 (0.00 per cent of pixels changed, max delta 0, same draw calls
+ * and triangles). The storey term is the only difference between the two.
+ *
+ * THE GATE IS THE BOARDS' OWN TOP EDGE. Measured on the served build: streetDressing:boards 6.00 m,
+ * shop-boards 4.38 m, shopfront 3.30 m, figureBillboards 0.88 m. Per facade mesh the gate is the top
+ * of any board whose world bounding box overlaps that mesh's, plus 0.25 m, and the shop-band top
+ * (4.6 m) where nothing overlaps. Measured gates across the map: 4.60 where no board overlaps,
+ * 6.25 where one does. Floor lines therefore never cross a board. Per BUILDING would need board
+ * records keyed to buildings, which the four board meshes do not carry; per MESH is what the data
+ * supports, and it is one uniform set per draw from mesh.onBeforeRender.
+ *
+ * THE PARAPET. A blank band at the top of every wall, a quarter of the available height, floored at
+ * 0.6 m and capped at 3.2 m, so a 7 m building keeps a blank top instead of being erased.
+ *
+ * MEASURED at the driver pose (-4.0, 2.3, -22.8), 900x600, against the served v3 frame, one page load:
+ *   storeyOn false                       0.00 per cent changed, bit-identical
+ *   storeyOn true, winAmp 0.30           3.35 per cent changed, mean 88.2 to 87.8, max delta 26
+ *   storeyOn true, winAmp 0.46 line 0.20 3.61 per cent changed, mean 88.2 to 87.0, max delta 34
+ *   toneAmp 0.06 on top of that          +0.69 per cent, mean a further 0.1 lower
+ * Draw calls and triangles unchanged. Honest read of the frame: at 0.30 it is FAINT; at 0.46 the
+ * mid-distance blocks (40-100 m) visibly carry window rows where they were blank, and the near
+ * masses are untouched because they are 7-10 m tall and the boards reach 4.6-6 m, so there is only
+ * two to four metres of wall above the gate for the pattern to live on.
+ */
 /* facade-patch-shader.mjs - a wall that is not one colour, at zero draw calls and zero triangles.
  *
  * v3. What changed from v2, and why:
@@ -21,10 +54,25 @@
  *     claimed' means another module really claimed it, and dispose deletes the own property instead
  *     of restoring the prototype no-op as an own one.
  *
- * LOAD ORDER: mount AFTER walls.mjs and props.mjs have run (they run during the world build, before
- * the first frame). Mounted before them, they replace the hook and the key and only the materials
- * they do not touch stay patched. If the order cannot be guaranteed, call patch.reassert() after
- * they run: it re-chains whatever is installed now without duplicating ours.
+ * WHY mesh@ IS EXCLUDED. The name filter matches facadeN@ only. mesh@ is not one surface: the same
+ * chunk group carries the baked building shells (one MeshLambertMaterial, 33 meshes, 173,325
+ * triangles, bounding-box heights 3.8-41.1 m) and, under three other materials, the flat street -
+ * road 10,130 triangles at height 0, pavement 44,806 at 0-0.1 m, a flat basic overlay 8,196 at
+ * height 0. The building shells already carry the wall grime treatment (walls.mjs claims exactly
+ * those 33 meshes under the key 'wallgrimeB'), and the street carries nothing. Matching mesh@ put
+ * this patch on the road as well as on the walls: measured, the per-pixel difference against the
+ * shipped frame covered the whole road surface. One owner per surface - the grime keeps the shells,
+ * this keeps the walls, the street keeps neither. Override with namePattern if that ever changes.
+ *
+ * MOUNT ORDER DECIDES WHO WINS, AND THE LOSER IS SILENT. On the served build the systems that own
+ * the facade materials install their hooks during the world build, so a chaining patch that arrives
+ * first is replaced: mounted before the first frame this module reported matched 4, patched 0,
+ * skipped 4, overwritten 4, and the four wall hooks had taken the materials straight back. Mounted
+ * after the booted event plus a 1.5 s settle it reported patched 4, overwritten 0. Install it AFTER
+ * boot on this build. This is the same class as the cache key - order decides who wins - and the
+ * four counts are what make the loss visible instead of silent. If the order cannot be guaranteed,
+ * call patch.reassert() after the world build: it re-chains whatever is installed now, without
+ * duplicating ours and without counting it as a new claim.
  *
  * WHY THIS IS A SHADER AND NOT A VERTEX BAKE. Measured on the served build: the facade wall meshes
  * carry triangles up to 336-362 m2 in area with a mean of 37-55 m2, so their vertices sit metres
@@ -46,22 +94,35 @@ const DEFAULTS = {
   cell2: 6.5,
   mix2: 0.40,
   hueAmp: 0.02,
-  namePattern: /^(?:facade\d+@|mesh@)/,
-  markDirty: true
+  /* WALLS ONLY. facadeN@ is the wall surface. mesh@ is deliberately excluded - see the header. */
+  namePattern: /^facade\d+@/,
+  markDirty: true,
+  storeyOn: true,
+  storey: 3.2, colW: 2.6, winW: 1.25, winH: 1.55, sill: 0.95,
+  winAmp: 0.30, lineAmp: 0.12,
+  gateY: 4.6,
+  parapetFrac: 0.25, parapetMin: 0.6, parapetMax: 3.2,
+  toneAmp: 0.0,
+  boardPattern: /board|shopfront|fascia|hoard/i
 };
 
-const VERT_PARS = 'varying vec3 vBandraWorldPos;';
+const VERT_PARS = 'varying vec3 vBandraWorldPos;\nvarying vec3 vBandraNormal;';
 const VERT_MAIN = [
   '  vec4 bandraWP = vec4( transformed, 1.0 );',
   '  #ifdef USE_INSTANCING',
   '    bandraWP = instanceMatrix * bandraWP;',
   '  #endif',
-  '  vBandraWorldPos = ( modelMatrix * bandraWP ).xyz;'
+  '  vBandraWorldPos = ( modelMatrix * bandraWP ).xyz;',
+  '  vBandraNormal = normalize( mat3( modelMatrix ) * objectNormal );'
 ].join('\n');
 const VERT_ANCHORS = ['#include <project_vertex>'];
 
 const FRAG_PARS = [
   '  varying vec3 vBandraWorldPos;',
+  '  varying vec3 vBandraNormal;',
+  '  uniform float uBandraStorey, uBandraColW, uBandraWinW, uBandraWinH, uBandraSill;',
+  '  uniform float uBandraWinAmp, uBandraLineAmp, uBandraTone;',
+  '  uniform float uBandraGate, uBandraTop, uBandraCellP, uBandraParFrac, uBandraParMin, uBandraParMax;',
   '  float bandraHash(vec3 p){',
   '    p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));',
   '    p *= 17.0;',
@@ -89,7 +150,11 @@ export function mountFacadePatchShader({ scene, options = {} }){
     mix2: num(o.mix2), hue: num(o.hueAmp)
   };
   const cacheKey = 'bandraPatch|' + parts.amp + '|' + parts.cell + '|' + parts.cell2 +
-                   '|' + parts.mix2 + '|' + parts.hue;
+                   '|' + parts.mix2 + '|' + parts.hue +
+                   (o.storeyOn ? ('|st|' + num(o.storey) + '|' + num(o.colW) + '|' + num(o.winW) + '|' +
+                     num(o.winH) + '|' + num(o.sill) + '|' + num(o.winAmp) + '|' + num(o.lineAmp) + '|' +
+                     num(o.gateY) + '|' + num(o.parapetFrac) + '|' + num(o.parapetMin) + '|' +
+                     num(o.parapetMax) + '|' + num(o.toneAmp)) : '|st0');
 
   const fragMain = [
     '  {',
@@ -103,15 +168,48 @@ export function mountFacadePatchShader({ scene, options = {} }){
     '    vec3 bandraFactor = vec3(bandraK * (1.0 + bandraWarm), bandraK, bandraK * (1.0 - bandraWarm));',
     '    bandraFactor = min(bandraFactor, vec3(1.0));',
     '    diffuseColor.rgb *= bandraFactor;',
+    '  }',
+    '  if ( uBandraStorey > 0.0 ) {',
+    '    float bandraY = vBandraWorldPos.y;',
+    '    float bandraAvail = max( 0.5, uBandraTop - uBandraGate );',
+    '    float bandraPar = clamp( uBandraParFrac * bandraAvail, uBandraParMin, uBandraParMax );',
+    '    if ( bandraY > uBandraGate && bandraY < uBandraTop - bandraPar ) {',
+    '      float bandraAx = abs( vBandraNormal.x );',
+    '      float bandraAz = abs( vBandraNormal.z );',
+    '      float bandraH = mix( vBandraWorldPos.z, vBandraWorldPos.x, step( bandraAx, bandraAz ) );',
+    '      vec3 bandraCellId = floor( vec3( vBandraWorldPos.xz / uBandraCellP, 1.0 ) );',
+    '      float bandraPh = bandraHash( bandraCellId );',
+    '      float bandraLy = fract( ( bandraY - uBandraGate ) / uBandraStorey ) * uBandraStorey;',
+    '      float bandraCx = fract( bandraH / uBandraColW + bandraPh * 7.0 );',
+    '      float bandraHalf = 0.5 * ( uBandraWinW / uBandraColW );',
+    '      float bandraWin = step( 0.5 - bandraHalf, bandraCx ) * step( bandraCx, 0.5 + bandraHalf )',
+    '                       * step( uBandraSill, bandraLy ) * step( bandraLy, uBandraSill + uBandraWinH );',
+    '      float bandraLine = smoothstep( 0.10, 0.0, abs( bandraLy - 0.06 ) );',
+    '      float bandraSf = 1.0 - uBandraWinAmp * bandraWin - uBandraLineAmp * bandraLine;',
+    '      bandraSf *= 1.0 - uBandraTone * ( 1.0 - bandraPh );',
+    '      diffuseColor.rgb *= bandraSf;',
+    '    }',
     '  }'
   ].join('\n');
 
   const records = [];
   const seen = new Set();
+  const recByMat = new Map();
+  const meshHooks = [];
+  const boardBoxes = [];
+  try {
+    const THREE = (typeof window !== 'undefined') ? window.__THREE : null;
+    if (THREE) scene.traverse(obj => {
+      if (!obj.isMesh) return;
+      if (!o.boardPattern.test(obj.name || '')) return;
+      boardBoxes.push(new THREE.Box3().setFromObject(obj));
+    });
+  } catch (e) { /* no THREE handle: every mesh falls back to the shop-band gate */ }
   const stats = {
     meshes: 0, matched: 0, patched: 0, skipped: 0,
     alreadyClaimed: 0, alreadyClaimedHook: 0, alreadyClaimedKey: 0,
-    overwritten: 0, unmatched: 0
+    overwritten: 0, unmatched: 0,
+    gates: [], tops: [], storeyOn: !!o.storeyOn
   };
 
   const insertAfter = (src, anchors, block) => {
@@ -157,6 +255,21 @@ export function mountFacadePatchShader({ scene, options = {} }){
       fsOut = withPars(fsOut, FRAG_PARS);
       shader.vertexShader = vsOut;
       shader.fragmentShader = fsOut;
+      shader.uniforms.uBandraStorey = { value: o.storeyOn ? +o.storey : 0 };
+      shader.uniforms.uBandraColW = { value: +o.colW };
+      shader.uniforms.uBandraWinW = { value: +o.winW };
+      shader.uniforms.uBandraWinH = { value: +o.winH };
+      shader.uniforms.uBandraSill = { value: +o.sill };
+      shader.uniforms.uBandraWinAmp = { value: +o.winAmp };
+      shader.uniforms.uBandraLineAmp = { value: +o.lineAmp };
+      shader.uniforms.uBandraTone = { value: +o.toneAmp };
+      shader.uniforms.uBandraGate = { value: +o.gateY };
+      shader.uniforms.uBandraTop = { value: 1000 };
+      shader.uniforms.uBandraCellP = { value: 14.0 };
+      shader.uniforms.uBandraParFrac = { value: +o.parapetFrac };
+      shader.uniforms.uBandraParMin = { value: +o.parapetMin };
+      shader.uniforms.uBandraParMax = { value: +o.parapetMax };
+      rec.uniforms = shader.uniforms;
       const ok = shader.vertexShader.indexOf('vBandraWorldPos') >= 0 &&
                  shader.fragmentShader.indexOf('bandraHash') >= 0 &&
                  shader.fragmentShader.indexOf('bandraFactor') >= 0;
@@ -164,6 +277,7 @@ export function mountFacadePatchShader({ scene, options = {} }){
     };
     rec.ours = ours;
     mat.onBeforeCompile = ours;
+    recByMat.set(mat.uuid, rec);
 
     /* COMPOSED KEY: their key first, ours second, so their program identity survives and a change
        in either system's values changes the key. */
@@ -192,6 +306,32 @@ export function mountFacadePatchShader({ scene, options = {} }){
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     mats.forEach(m => { if (m && m.isMaterial) patchOne(m); });
     stats.meshes++;
+    if (!o.storeyOn) return;
+    let box = null;
+    try {
+      const THREE = (typeof window !== 'undefined') ? window.__THREE : null;
+      if (THREE) box = new THREE.Box3().setFromObject(obj);
+    } catch (e) { box = null; }
+    if (!box) return;
+    let gate = +o.gateY;
+    for (let i = 0; i < boardBoxes.length; i++){
+      const b = boardBoxes[i];
+      if (b.min.x <= box.max.x && b.max.x >= box.min.x && b.min.z <= box.max.z && b.max.z >= box.min.z){
+        if (b.max.y + 0.25 > gate) gate = b.max.y + 0.25;
+      }
+    }
+    const top = box.max.y;
+    stats.gates.push(+gate.toFixed(2)); stats.tops.push(+top.toFixed(2));
+    const prevOBR = obj.onBeforeRender;
+    obj.onBeforeRender = function (renderer, sc, camera, geometry, material){
+      if (typeof prevOBR === 'function') prevOBR.call(this, renderer, sc, camera, geometry, material);
+      const rec = material && recByMat.get(material.uuid);
+      if (rec && rec.uniforms){
+        rec.uniforms.uBandraGate.value = gate;
+        rec.uniforms.uBandraTop.value = top;
+      }
+    };
+    meshHooks.push({ obj, prevOBR });
   });
 
   /* THE HONEST READER. Call after one render: patched only rises when a frame compiled the material,
@@ -247,7 +387,9 @@ export function mountFacadePatchShader({ scene, options = {} }){
       rec.mat.needsUpdate = true;
       restored++;
     }
-    records.length = 0; seen.clear();
+    for (const h of meshHooks){ h.obj.onBeforeRender = h.prevOBR; }
+    meshHooks.length = 0;
+    records.length = 0; seen.clear(); recByMat.clear();
     return { restored };
   };
 

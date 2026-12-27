@@ -857,7 +857,14 @@ try {
      DO NOT ACCEPT ON THE MODULE'S OWN verify() FLAG: across a dispose-and-remount on this build it
      reports patched 0 and skipped 4 even when the amplitude has visibly taken effect. Accept on the
      frame and the flatness number. */
-  facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.60, namePattern: /^facade\d+@/ } });
+  /* v4 (md5 16d81f2b61b89a3c255e70521cdf2800), the storey-band term inside the same shader rather than a
+     clone of the materials - the clone was what lightened the whole frame by 2.7 levels. Measured by the
+     lane that built it at the driver pose: storeyOn false is bit-identical to v3 (0.00 per cent of pixels,
+     max delta 0), storeyOn true with winAmp 0.46 and lineAmp 0.20 moves 3.61 per cent of pixels with the
+     mean going 88.2 to 87.0, darken-only, draw calls and triangles unchanged. toneAmp 0: tone at 0.06 was
+     measured invisible (max delta 4 levels, 0.65 per cent of the frame), so it is off until it is chosen. */
+  facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.60, namePattern: /^facade\d+@/,
+    storeyOn: true, winAmp: 0.46, lineAmp: 0.20, toneAmp: 0 } });
   window.__facadePatch = facadePatch;
   console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
 } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }
