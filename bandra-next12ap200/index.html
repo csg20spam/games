@@ -252,6 +252,7 @@
   "./collect/share.js": "./collect/share.js?v=200",
   "./crowd.mjs": "./crowd.mjs?v=200",
   "./facade-patch-shader.mjs": "./facade-patch-shader.mjs?v=200",
+  "./ground-patch.mjs": "./ground-patch.mjs?v=200",
   "./facades.mjs": "./facades.mjs?v=200",
   "./frontage-dressing-r15.mjs": "./frontage-dressing-r15.mjs?v=200",
   "./game/astar-route.mjs": "./game/astar-route.mjs?v=200",
@@ -307,6 +308,7 @@
 <link rel="modulepreload" href="./bandra-crowd-gait-4648aaeb418c.mjs?v=200">
 <link rel="modulepreload" href="./frontage-dressing-r15.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./facade-patch-shader.mjs?v=200" fetchpriority="low">
+<link rel="modulepreload" href="./ground-patch.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./shop-uv.mjs?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./game/confirm.js?v=200" fetchpriority="low">
 <link rel="modulepreload" href="./collect/data.js?v=200" fetchpriority="low">
@@ -857,6 +859,27 @@ try {
   window.__facadePatch = facadePatch;
   console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
 } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }
+/* THE STREET FLOOR, VARIANT 2 OF THREE. Same mount point and the same reason: the street materials are
+   claimed during the world build, so this lands after the last hook and before the first frame. The
+   module multiplies the ground fragment by a per-patch factor from world position - no texture, no
+   draw call, no triangle - and gates on world y under 0.35 m so it cannot touch anything standing on
+   the street. Per-mesh cloned materials, because the four street materials are shared with props and a
+   shared patch leaks onto them.
+   MEASURED BY THE LANE THAT BUILT IT, one page load at the street pose: 154 meshes matched and patched,
+   0 skipped, cacheKey bandraGround|1|0.060|3.50|22.00|0.100|0.060|0.35, draw calls and triangles
+   unchanged at 71 and 468,826, whole frame 29.58 per cent of pixels changed, the plaza region 18.5 per
+   cent, the bottom 45 per cent of the frame 44.8 per cent, and dispose() restores every mesh.
+   TWO GUARDS THAT CAME OUT OF ITS TEST AND MUST SURVIVE ANY REWRITE: a null option must not be read as
+   zero (it gave a zero cell size, a divide by zero and NaN black patches over 2.9 per cent of the
+   frame), and a mesh carrying a material array must keep its per-group materials rather than being
+   collapsed to one clone (it retextured a beige surface dark green).
+   WHAT IT IS NOT: a two-triangle plane with no uv cannot carry paving grain, only large-scale tonal
+   variation. Do not describe it as paving. */
+try {
+  const { mountGroundPatch } = await import('./ground-patch.mjs');
+  window.__groundPatch = mountGroundPatch({ scene, options: { variant: 'tarmac' } });
+  console.log('[ground-patch] ' + JSON.stringify(window.__groundPatch.stats));
+} catch (e) { console.warn('[ground-patch] not mounted: ' + (e && e.message)); }
   window.__props = props;
   console.log('[props] ' + JSON.stringify((props && props.stats) || {}));
 } catch (e) { console.warn('[props] not mounted:', e && e.message); }
