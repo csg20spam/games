@@ -560,35 +560,7 @@ try {
   const { mountFacades } = await import('./facades.mjs');
   const facades = mountFacades({ THREE, scene, world, camera, seed: 1, viewer: [SPAWN_FIX.x, SPAWN_FIX.z] });
 
-/* FACADE PATCH (v3). The walls the camera looks at - facade0@, facade1@, facade2@, facade3@ - carry only
-   prophost, a per-host scale attribute, so they have no surface treatment of their own and read as one
-   flat fill. This multiplies their albedo by a stepped world-space field, per fragment: no new mesh,
-   material, draw call, triangle or texture. The filter is /^facade\d+@/ only, so mesh@ keeps the wallgrime
-   it already owns and the street gets no second treatment on top of it. v3 chains the existing
-   onBeforeCompile and composes the cache key instead of replacing either.
-   MOUNTED LATE, ON PURPOSE. Measured on this build: mounted before the first frame, all four materials
-   come back overwritten (patched 0, skipped 4, overwritten 4) because the wall hooks are installed after
-   the boot mount and take the materials back. Mounted after boot has settled, the same module reports
-   matched 4, patched 4, alreadyClaimed 4, overwritten 0. So the mount waits for window.__booted and one
-   settle window; that ordering is the fix, not a preference. */
-let facadePatch = null;
-(async () => {
-  try {
-    const { mountFacadePatchShader } = await import('./facade-patch-shader.mjs');
-    const start = () => {
-      try {
-        facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.35, namePattern: /^facade\d+@/ } });
-        window.__facadePatch = facadePatch;
-        console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
-      } catch (e) { console.warn('[facade-patch] mount failed: ' + (e && e.message)); }
-    };
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries++;
-      if (window.__booted || tries > 100) { clearInterval(timer); start(); }   /* mount the moment the world is booted: the settle that was here left the walls unpatched for nine seconds, which is a visible pop */
-    }, 100);
-  } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }
-})();
+
 
 /* CONTACT BLOBS. Nothing on this street is grounded: the shadow map is never allocated (cast:false on
    the paper preset, and with a box forced on, every light still reports shadow.map null), and the
@@ -770,6 +742,23 @@ try {
 try {
   const { mountProps } = await import('./props.mjs');
   const props = mountProps({ THREE, scene, world, camera, seed: 0 });
+
+/* FACADE PATCH (v3). The walls the camera looks at - facade0@..facade3@ - carry only prophost, a per-host
+   scale attribute, so they have no surface treatment of their own and read as one flat fill. This
+   multiplies their albedo by a stepped world-space field, per fragment: no new mesh, material, draw
+   call, triangle or texture. Filter /^facade\d+@/ only, so mesh@ keeps the wallgrime it already owns.
+   WHERE IT MOUNTS IS THE FIX: measured with a property setter on the four materials, the last write to
+   their customProgramCacheKey is mountProps at props.mjs:96 (walls.mjs:381 lands just before it), so the
+   mount goes immediately after that call. Mounted before it, all four come back overwritten (patched 0,
+   skipped 4, overwritten 4); mounted on a booted timer, the walls change 3 to 9 seconds into play, which
+   is a visible pop. Here it lands before the first frame is shown and after the last hook is installed. */
+let facadePatch = null;
+try {
+  const { mountFacadePatchShader } = await import('./facade-patch-shader.mjs');
+  facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.35, namePattern: /^facade\d+@/ } });
+  window.__facadePatch = facadePatch;
+  console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
+} catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }
   window.__props = props;
   console.log('[props] ' + JSON.stringify((props && props.stats) || {}));
 } catch (e) { console.warn('[props] not mounted:', e && e.message); }
