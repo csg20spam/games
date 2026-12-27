@@ -143,3 +143,10 @@ not a give-up button - I first read it as one because patience had already expir
 
 The next change here is the accessible name: neither slider has an aria-label, an id, or a label element, so a screen
 reader reads two unnamed sliders. The printed DIRECTION and HEIGHT values cover sighted players only.
+
+## A label read wrong until the state was checked - twice in one day (27 Dec)
+
+Twice today I named a control's job from its label and was wrong. "Aaya kya?" reads like a give-up button and is a
+shout that costs patience; the round had ended because patience expired, not because I pressed it. Round 4's "Sign
+anyway" stayed in the DOM after it fired, so a loop that keyed on its presence pressed it sixteen times. In both
+cases the label was a hypothesis and the state was the evidence. Read the state, then say what the control does.

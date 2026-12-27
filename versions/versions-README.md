@@ -278,3 +278,21 @@ all in view.
 `<label>` - so a screen reader announces two unnamed sliders and cannot say which is direction and which is height.
 The values are printed as text for sighted players, which is why it reads fine on screen. Same class as the
 aria-pressed fix on broker-survival; deliberately left as the next single change so this one stayed one change.
+
+### Second change to aaya-kya.html, same day: both sliders now have an accessible name (27 Dec 16:49)
+
+`aaya-kya.html` is now sha256 `be602ebcf6b73c4b6a25ee5c5188f47bb78167490f988ca1023c01eb3e514c33`, 54,504 bytes.
+Commit `528b1f793ae68b78b9ba6180c64963e1cf48909b`.
+
+The gap: the two antenna controls are plain `input type=range` elements with no `aria-label`, no `id` and no `<label>`,
+so a screen reader announces two unnamed sliders and cannot say which is direction and which is height. The
+DIRECTION and HEIGHT numbers are printed as text, so sighted players are unaffected - which is exactly why it
+survived.
+
+The fix, appended before `</body>`: name them "Antenna direction" and "Antenna height" in DOM order, and re-apply on
+mutation so the names are there whenever the play screen renders. Verified on the served bytes: both inputs report
+their new aria-labels, a tap on the direction track still moves it 13.5 -> 100 and a drag on the height track still
+moves it 41 -> 70, zero console errors.
+
+**Both appended fixes on this file need carrying on any rebuild from source**: the share-card reveal and these
+labels. Neither exists in the source.
