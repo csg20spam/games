@@ -6,4 +6,30 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 button,a,[role=button],input,select,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea{min-height:48px;box-sizing:border-box}
 @media (pointer:coarse){button:not([aria-label^="row "]),a[role=button]{min-height:52px}}
-</style></head><body><div id="root"></div></body></html>
+</style></head><body><div id="root"></div><script>
+/* Appended fix (27 Dec): when a round ends, the share row renders at and under the fold, so the
+   player who has just finished a match sees "Rematch" and "Play another game" and then a sliver of
+   "Make a share card" cut by the bottom edge, with "Copy my result" invisible below it. Measured
+   before, 390x844 on the served page: "Make a share card" 830-886 (viewport 844, 42px cut),
+   "Copy my result" 896-948, scrollY 0, page 1150 tall. This scrolls the minimum that shows the
+   whole share row, once per round end, keyed on the score line so it never fights a player's own
+   scrolling afterwards. */
+(function(){
+  var lastKey=null, timer=null;
+  function key(){ var s=document.querySelector('.bd-score'); return s?(s.innerText||'').replace(/\s+/g,' ').trim():''; }
+  function find(re){ var all=document.querySelectorAll('button,a');
+    for(var i=0;i<all.length;i++){ var t=(all[i].innerText||'').replace(/\s+/g,' ').trim(); if(re.test(t)) return all[i]; }
+    return null; }
+  function reveal(){
+    var last=find(/^Copy my result$/i) || find(/^Make a share card$/i);
+    if(!last) return;
+    var k=key(); if(k===lastKey) return; lastKey=k;
+    var r=last.getBoundingClientRect();
+    var over=r.bottom-(window.innerHeight-16);
+    if(over>0) window.scrollTo(0, window.pageYOffset+over);
+  }
+  try{ new MutationObserver(function(){ if(timer) return; timer=setTimeout(function(){ timer=null; reveal(); },80); })
+    .observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
+</body></html>
