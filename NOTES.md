@@ -414,6 +414,28 @@ said at 03:52, not from a mesh that cannot sample anything. The fix is therefore
 cell for those faces - which is a bake-level decision, not a uv attribute added at mount. Any work that starts from
 "give the untextured plane a uv" is starting from a mesh that is not the plaza.
 
+## THE STUDIO'S RULE: a value that differs per mesh cannot live in a uniform on a shared material (28 Dec 05:17)
+
+A material is shared by many meshes, so anything stored on the material is global to all of them. Writing a per-mesh
+value into a shared material's uniform inside onBeforeRender looks per-draw and is not: three uploads a material's
+uniforms when the material changes between draws, not on every draw, so consecutive meshes that share a material all
+render with whichever mesh set the value first. The worked example is facade-patch-shader-v4.mjs: four materials serve
+108 wall meshes, lines 326-332 write that mesh's gate and top into rec.uniforms, and the shader reads them at lines
+174-176 - so one building's gate and another building's height are used for every wall on that material, while
+stats.gates records the correct per-mesh numbers and the console stays clean. The rule: a value that differs per mesh
+cannot live in a uniform on a shared material. Either make it uniform across all users (one global constant), or put it
+in a per-vertex attribute, or give the mesh its own material and accept the extra program. The same trap has a second
+face: if the mesh hook is replaced by anything that mounts later, the value silently falls back to its initial 1000, and
+reassert() does not put mesh hooks back.
+
+The grep list, in this order: onBeforeRender, and whether the value it writes differs per mesh; `.value =` inside an
+onBeforeRender or a per-mesh loop; shader.uniforms. written inside onBeforeCompile for anything mutated per draw;
+customProgramCacheKey, and whether every baked-in constant is in it and whether it composes with another system's key
+rather than replacing it; onBeforeCompile, and whether it chains the previous hook; .clone() on a material another
+system has patched; and optional handles like window.__THREE, where a missing handle turns a fallback into a silent
+unbounded default. Every one of those except the first is something that went wrong in this build tonight or in the
+last two days.
+
 ## What the ground actually is, so no lane inherits the wrong picture (28 Dec 05:04)
 
 Measured on the served build, in the scene, not from a report. Every large ground surface is a mesh@ chunk carrying a

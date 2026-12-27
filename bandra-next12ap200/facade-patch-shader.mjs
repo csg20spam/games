@@ -141,6 +141,8 @@ const FRAG_ANCHORS = [
 
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+const GATE = 6.25;   /* highest board top anywhere (streetDressing:boards 6.00 m) plus 0.25 m */
+
 export function mountFacadePatchShader({ scene, options = {} }){
   const o = Object.assign({}, DEFAULTS, options);
 
@@ -263,7 +265,7 @@ export function mountFacadePatchShader({ scene, options = {} }){
       shader.uniforms.uBandraWinAmp = { value: +o.winAmp };
       shader.uniforms.uBandraLineAmp = { value: +o.lineAmp };
       shader.uniforms.uBandraTone = { value: +o.toneAmp };
-      shader.uniforms.uBandraGate = { value: +o.gateY };
+      shader.uniforms.uBandraGate = { value: GATE };
       shader.uniforms.uBandraTop = { value: 1000 };
       shader.uniforms.uBandraCellP = { value: 14.0 };
       shader.uniforms.uBandraParFrac = { value: +o.parapetFrac };
@@ -306,32 +308,16 @@ export function mountFacadePatchShader({ scene, options = {} }){
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     mats.forEach(m => { if (m && m.isMaterial) patchOne(m); });
     stats.meshes++;
-    if (!o.storeyOn) return;
-    let box = null;
-    try {
-      const THREE = (typeof window !== 'undefined') ? window.__THREE : null;
-      if (THREE) box = new THREE.Box3().setFromObject(obj);
-    } catch (e) { box = null; }
-    if (!box) return;
-    let gate = +o.gateY;
-    for (let i = 0; i < boardBoxes.length; i++){
-      const b = boardBoxes[i];
-      if (b.min.x <= box.max.x && b.max.x >= box.min.x && b.min.z <= box.max.z && b.max.z >= box.min.z){
-        if (b.max.y + 0.25 > gate) gate = b.max.y + 0.25;
-      }
-    }
-    const top = box.max.y;
-    stats.gates.push(+gate.toFixed(2)); stats.tops.push(+top.toFixed(2));
-    const prevOBR = obj.onBeforeRender;
-    obj.onBeforeRender = function (renderer, sc, camera, geometry, material){
-      if (typeof prevOBR === 'function') prevOBR.call(this, renderer, sc, camera, geometry, material);
-      const rec = material && recByMat.get(material.uuid);
-      if (rec && rec.uniforms){
-        rec.uniforms.uBandraGate.value = gate;
-        rec.uniforms.uBandraTop.value = top;
-      }
-    };
-    meshHooks.push({ obj, prevOBR });
+    /* NO PER-MESH GATE UNIFORM. v4 wrote each mesh's gate and top into the SHARED material's uniform
+       object, and four materials serve 108 wall meshes: three.js uploads a material's uniforms when the
+       material changes between draws, so every draw sharing a material used whichever mesh was drawn
+       first - one building's gate and another's top. stats.gates and stats.tops recorded the correct
+       per-mesh numbers, so the console read right while the frame was wrong, which is the exact shape of
+       every other fault tonight. The gate is now one constant for the whole map: the highest board top
+       measured anywhere (6.00 m) plus 0.25. It cannot cross a board anywhere, and it costs a 1.65 m later
+       start on walls with no board, which is not visible. The parapet is off for the same class of reason:
+       a merged chunk's top is the tallest building in that chunk, so a parapet computed from it lands at
+       the roofline of the tallest and gives the shorter ones none. Bands only, tonight. */
   });
 
   /* THE HONEST READER. Call after one render: patched only rises when a frame compiled the material,
