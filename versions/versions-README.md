@@ -360,3 +360,26 @@ read clean: zero errors, with the world exposing its full system list on boot.
 
 ap191 is still on disk and still served at its own address; only the stub's pointer changed, so rolling back is the
 same one-file edit in reverse.
+
+### broker-survival, round 5 and the end card: two more changes (27 Dec 22:30)
+
+`broker-survival.html` is now sha256 `04cf7ec774f134f91bfc`-family build, 57,288 bytes, commits `cbb8b5a352a2`
+(the card reveal) and `f496fd61f312` (the picked-count cleanup), both through the web UI.
+
+ROUND 5 AND THE END CARD, measured on the served page at 390x844: round 5 is "THE HANDOVER" - the cash-or-UPI
+question - and it completes to the certificate: rank, red flags 6/6, deposit saved, brokerage paid, dignity left,
+with "Copy my certificate" 529, "Make a share card" 593, "Play again" 659 and "Play another game" 727 all in view
+against an 844 fold. No defect in the end card's own controls.
+
+THE SHARE CARD WAS THE SIXTH INSTANCE of the same fault: tapping "Make a share card" put the card at top 766 /
+bottom 1203 (78px of 437 visible) with "Save the image" at 1213-1274, scrollY 0 and the page grown to 1530. Fixed
+with the same click-keyed snippet, class `bs-card-img`. Verified on the served bytes after: scrollY 660, card at
+106-543, "Save the image" at 553-614, in view.
+
+AND A DEFECT OF MY OWN MAKING: the clause fix from earlier today inserted a "2 of 2 picked" line before "Check my
+two" and never removed it when the round ended, so it was still sitting at the bottom of the end card. Fixed by
+removing the element when the "Check my two" button is gone; verified on the served page that the end card no longer
+contains the string at all.
+
+**All five appended fixes on this file live outside the source; a rebuild drops them and every one of these defects
+returns silently.**
