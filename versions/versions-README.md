@@ -336,3 +336,11 @@ bytes after the fix: scrollY 337 and "Next: the money" at 702-756, in view; the 
 count still read 2 of 2 on the same run.
 
 **Rebuild caveat as before: all three appended fixes on this file live outside the source and a rebuild drops them.**
+
+## How these files get published now (27 Dec 22:05)
+
+Publishes go through a commit in the signed-in browser session on github.com, not a git push: no credential sits in
+a shell, and the git token is being retired on 2026-12-28 22:33. After every publish the committed bytes are compared
+byte-for-byte against the local file (the GitHub editor is a whole-document fill, so a silent truncation is the one
+failure that would corrupt a file), then the Pages build for that commit is read back and the served file hashed
+against the copy that was driven. If the browser is blocked, the publish waits; it never falls back to the token.
