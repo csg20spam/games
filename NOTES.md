@@ -276,3 +276,16 @@ A file cannot contain its own commit hash - the hash is computed over content th
 names the commit whose tree it describes, and the commit carrying build.json is always the next one. Report both
 hashes together so the gap is never silent. The old file used single quotes and was not strict JSON; the regenerated
 one is.
+
+## The palette lift was the wrong prescription, and the walls say so (28 Dec 02:10)
+
+The prescription was a +11.7 per cent lift on wall albedo. Applied and measured, it does nothing. The four wall
+materials - facade0 through facade3 - are pure white, color ffffff, so multiplying the material colour is a no-op; the
+albedo lives in the map and in the vertex colours. Scaling the vertex colours of all 108 wall meshes, 240,948 vertices,
+each component times 1.117 and clamped at 1, gives mean luminance 131.30 -> 132.51 on a fixed-pose wall crop: a ratio of
+1.0092, and a median that does not move at all. Whole frame below the HUD: 1.0042 mean, 1.0009 median.
+
+It clips. The wall is already at or near white where the eye lands, which is the same failure the facade lane was warned
+about when it was told to darken below 1.0 rather than brighten. The patch's own darkening is the only real change here.
+If the walls need lifting later it is a map change or a darkening pass somewhere else, not a multiplier on a white
+material. Dropped by the parent after looking at both 3x crops.

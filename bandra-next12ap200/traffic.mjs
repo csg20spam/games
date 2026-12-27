@@ -1313,5 +1313,28 @@ export function mountTraffic(ctx){
   // vehicles that have to accelerate into place in front of the player
   const warm = (opts.warmup == null ? 5 : opts.warmup);
   for (let i = 0, n = Math.round(warm * 30); i < n; i++) update(1 / 30);
+  /* WARM THE THREE PROGRAMS AND THEIR TEXTURES HERE, NOT IN THE FIRST FRAME THE PLAYER SEES.
+     plateMat, plateMatI (which carries an onBeforeCompile that rewrites vMapUv per atlas cell) and
+     shadowMat have never been compiled when they are added to the scene, and their two canvas
+     textures have never been uploaded, so the whole cost is paid by the first render that uses
+     them - measured as a single 6,698 ms task on the served build while mountTraffic's own body
+     was 429 ms. Rendering them once into a 1x1 target at mount time pays the same cost inside the
+     boot instead of leaving it to land wherever the next frame happens to be. */
+  try {
+    const R = (typeof window !== 'undefined') && window.__renderer;
+    if (R && R.render){
+      const warmScene = new THREE.Scene();
+      const warmCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const warmGeo = new THREE.PlaneGeometry(1, 1);
+      for (const m of [plateMat, plateMatI, shadowMat]) warmScene.add(new THREE.Mesh(warmGeo, m));
+      const rt = new THREE.WebGLRenderTarget(1, 1);
+      const prev = R.getRenderTarget ? R.getRenderTarget() : null;
+      R.setRenderTarget(rt);
+      R.render(warmScene, warmCam);
+      R.setRenderTarget(prev);
+      rt.dispose(); warmGeo.dispose(); warmScene.clear();
+      if (typeof console !== 'undefined') console.log('[traffic] programs warmed at mount');
+    }
+  } catch (e) { if (typeof console !== 'undefined') console.warn('[traffic] warm skipped:', e.message); }
   return out;
 }
