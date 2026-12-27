@@ -547,3 +547,26 @@ from 192 onward a delivered fare drew its receipt and recorded nothing: no row, 
 count. Fixed by handing it out on window the way the ledger already is, and calling it through window at
 both call sites. Proved on 200: a hand-over drove phase carrying -> done and the ledger went 0 -> 1,
 where on 198 the same path left it empty.
+
+## Two things the driven fare left unexplained (27 Dec 06:07)
+
+Neither is explained, and neither is blocking - both hand-overs tonight fired anyway - but both are on the
+page of a build that is being offered, so they are written down rather than carried in someone's head.
+
+**spillAt is not the quantity the harness measured.** The driven fare on 200 (Bombay Coffee House, filter
+coffee) wrote `{kind:"spilled", lost:true, paid:0, spillAt:81}` while the harness's own closest approach to
+the drop was carryMin 63.1 m, starting from 131.1 m. So spillAt 81 and 63.1 cannot both be distance to the
+drop: either spillAt counts something else - distance carried, frames, an index into a path - or one of the
+two is stale at the moment it is written. Nobody has read the spill code to say which. Anyone comparing a
+ledger row against a driven run needs that answer first.
+
+**A drop line that reads zero while the car is inside the ring.** The console printed, once, with
+phase=carrying:
+
+  [pay] at the drop: phase=carrying noDrop=false cardMayServe=true stopReady=true holding=false carried=0/20 dist=7 ring=7
+
+The car was 7 m from the drop, inside the 7 m ring, stopReady true - and `carried` read 0 of 20, after the
+car had already driven 68 m of the carry. If carried is distance carried, the counter is not incrementing
+and that is a real bug. If it is something else, the field is misnamed in a line whose whole job is to say
+why the drop did not fire. A diagnostic that reports zero while its condition looks satisfied costs the next
+person an hour.
