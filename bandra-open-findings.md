@@ -570,3 +570,28 @@ car had already driven 68 m of the carry. If carried is distance carried, the co
 and that is a real bug. If it is something else, the field is misnamed in a line whose whole job is to say
 why the drop did not fire. A diagnostic that reports zero while its condition looks satisfied costs the next
 person an hour.
+
+## Held for the next build, not worth one of its own (27 Dec 09:39)
+
+Three one-line corrections ride along with whatever the next build is for. None of them is worth a folder
+on its own, and two of them are already right in 200's own copies - so the work is to carry them forward
+rather than to redo them.
+
+1. **"sixteen armed doors" against 22 live.** 200's `collect/doors-linking.js` header already states 23
+   declared doors, 22 playable, and that sixteen is the shopfront-bearing set and not the armed count.
+   The stale sentence that remains is in the generator's own header, `tools-gen-carve.mjs` line 3, which
+   still reads "Reads the build's own payload and collect/doors-linking.js". Fix it there.
+2. **The reader list omitting index.html.** 200's `doors-linking.js` header now ends the reader list with
+   "and index.html (line 710 plus its import-map entry and its modulepreload)". There is no copy of
+   `doors-linking.js` outside a build folder, so the next build must carry 200's copy forward - copying
+   198's regresses the header silently.
+3. **bandra-carve.mjs naming doors-linking.js as its face source.** The header `tools-gen-carve.mjs`
+   emits (its lines 70-72) is already correct: bandra-faces.mjs is the input, and "doors-linking is NOT
+   this file's input". Only the generator's own top comment (line 3, above) is what still reads wrong.
+
+Not held, done instead: `make-build-json.mjs` now stamps `boot-check.json`'s `commit` from the same
+`git rev-parse HEAD` it uses for build.json, before it walks the folder so the manifest hashes the stamped
+bytes. Until now the boot record said "pending at record time; set by make-build-json.mjs from git" and
+that script never touched the file, so the claim was false and the record could not name its own build.
+Tested on a throwaway folder: both files carried the same sha and the manifest's hash for boot-check.json
+matched the stamped file.
