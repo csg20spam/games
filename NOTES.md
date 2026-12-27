@@ -20,8 +20,10 @@ Bearing to a target is `atan2(dx, -dz)`; the game's forward is `(sin h, -cos h)`
 the car stopped inside the ring - full throttle all the way in spills the dish (measured: 12.17 m/s, spill
 50 m into the carry, `kind:"spilled", lost:true, paid:0`).
 
-## Trusted clicks (from the playthrough lane)
+## Trusted clicks (the playthrough lane's own words)
 
-The playthrough lane found that synthetic clicks do not always count as user input on this page and that the
-trusted-click route is what gets a control to fire. Its exact note is not in this lane's record - main has the
-wording and should paste it here rather than have it reconstructed.
+> a JS element.click() on NEXT JOB does nothing - the button needs a trusted pointer click. If their harness drives the DOM directly it will report the slip as stuck.
+
+Beside the autopilot line above, because between them they are the two instrument faults that cost the most
+time tonight: drive the real input (`world.input`, not `__controls`), and click with a real pointer
+(`element.click()` is not a click on this page).
