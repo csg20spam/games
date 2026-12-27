@@ -153,3 +153,34 @@ screen reader could not announce it, and a harness could not read the screen. Ve
 **Same rebuild caveat as the script above, and it applies to both: neither lives in the game's source.** A
 rebuild from source drops both and the defects return silently - the fold that looks stuck, and the selection
 that cannot be read - while this record says they were fixed.
+
+## gully-umpire.html carries an appended fix: the share card is brought into view (27 Dec 13:18)
+
+`gully-umpire.html` at the repo root is now sha256 `ada32529c76ed695bdaf39ec2978480999c06cfcb874aca2c12499dc437b4984`, 61,057 bytes.
+Commit `ae83df078e2aed654e89333ad9a7fc7b59ee8d3c`.
+
+The defect, measured on the served bytes at 390x844 before the fix: the rank screen ends and "Make a share card"
+sits at y 619. Tapping it inserts the generated card into the flow below the rank card the player has already read.
+The card is 350x438 at top 521, so its bottom is 958 against a 844 viewport - cut by 114px - and "Save the image"
+lands at top 968, 124px below the fold. The page does not move: scrollY stays 0, and the game contains no scroll
+call at all. A player taps the game's own share button and the screen looks unchanged except a card edge at the
+bottom; the only control that saves the card is off screen.
+
+The fix, appended before `</body>`: listen for the click on "Make a share card" / "Make the card again", wait for
+`img.gu-card-img` to exist, and scroll so its top sits 56px below the top of the viewport if its bottom is not
+already visible. It keys on the click rather than on the image element, because a remake reuses the same element
+and an observer keyed on the element reveals only the first card.
+
+Verified on the served bytes after the fix: rank screen scrollY 0 with no image; after the tap scrollY 465, card at
+top 56 / bottom 493, "Save the image" at 503 in view, "Make the card again" at 671 in view, zero console errors;
+"Play again" from there restarts at dispute 1 of 10 with agreement 0.
+
+**Any rebuild from source drops this and the defect returns silently.** The game's source has no scroll behaviour
+of its own, so a rebuild will look correct in the editor and put the save control under the fold again. Carry the
+script forward or add the same behaviour at the source.
+
+Rest of the game, played twice to the end card: ten disputes a run, four verdicts each, every control in view at
+390x844 with no scrolling needed, the situation text identical between the question and the ruling, and the
+GULLY AGREEMENT counter incrementing only on a match (7 of 10 read back as 7, and a 4 of 10 run read back as 4).
+"Copy my verdict" swaps itself for "Copied. Paste it in the group." in view. Untested: what "Save the image" does
+on a real iOS or Android browser, and the rank thresholds above ten disputes.

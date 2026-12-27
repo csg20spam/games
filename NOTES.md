@@ -45,3 +45,12 @@ a menu that had already been replaced (so the same coordinates hit the game's ow
 games" link that no longer existed when the tap landed, and round 4's "Sign anyway", which stays in the DOM after
 it fires - so a loop that keys on "is the control there" presses it sixteen times and calls the game stuck.
 Read the page's state, or read a state field the page exposes, and act on the change.
+
+## The driver lesson, one more time, with a number (27 Dec 13:15)
+
+After the gully-umpire fix was in, my own driver reported that the remake path was broken. It was not: after
+scrolling back to the top, "Make the card again" sits at y 1164, and my driver tapped at y 1164 - outside an 844
+viewport, so the touch hit nothing and the card never regenerated. A tap outside the viewport is not a tap. Scroll
+the control into view first, or assert `inView` before tapping, and print the scroll position next to the result.
+
+This is the same family as the state-transition rule below: the driver's belief about the page is not the page.
