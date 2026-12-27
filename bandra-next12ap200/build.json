@@ -1,6 +1,6 @@
 {
  "build": "bandra-next12ap200",
- "commit": "e55b6b78144ef2c4bb36fde78eb8a9c443d2db93",
+ "commit": "7379aa44a3df3339c326d9695c8be317afc5276c",
  "files": 62,
  "manifest": {
   "bandra-audio.mjs": {
@@ -156,8 +156,8 @@
    "sha256": "e443ab8d0ce599f1033938a3471a3cc77e23a983860e8af900e88e927ff6a8e8"
   },
   "game/plate.js": {
-   "bytes": 28814,
-   "sha256": "703b293bbf6b72cd2549a3328bb6e9c7bf42648ee581c369c4d34d81cf62ff6d"
+   "bytes": 31972,
+   "sha256": "ae645c955a6b2c4e13c8a23dbeff4d75dac73aab609249c16271854f4b28f2ee"
   },
   "game/run.js": {
    "bytes": 6468,
@@ -192,8 +192,8 @@
    "sha256": "2a88a6eba7b701563d6bfd64d6d3cc83aea99b28eb67ba7c60994a26779bbe27"
   },
   "lighting.mjs": {
-   "bytes": 19546,
-   "sha256": "76512df213e74773077878e6935b18796c853c0b65fc1dd8610e48fe83881346"
+   "bytes": 20118,
+   "sha256": "cae3641a5f97cb99e796ec906697d774a8cca5c0d3a94984fe4925c72f15a849"
   },
   "mount-world-touch.js": {
    "bytes": 9633,
@@ -224,8 +224,8 @@
    "sha256": "9bb6b141d9f6abf98869848aa886709609d81f807ea709236d721611072c378b"
   },
   "road-mumbai.mjs": {
-   "bytes": 29508,
-   "sha256": "9995df0b553392262e9c8cf92132e7da1b563565b7263a2cdf20f4833709250a"
+   "bytes": 31899,
+   "sha256": "a914b846e7389dda93ae93e73485004a357f9febe462dd4ba77564497d437477"
   },
   "shop-uv.mjs": {
    "bytes": 27923,
