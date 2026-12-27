@@ -12,7 +12,7 @@ a 844 px viewport - and nothing at the fold says the page continues, so a player
 stops. This brings a primary advance control into view when it renders below the fold. It does not move any
 element, does not touch the layout or the copy, and does nothing when the control is already visible. */
 (function(){
-  var LABELS=/^(enough looking, next|lock this layout|check my two|next dispute|sign anyway.*|ask for changes.*|start the round|blow the whistle|fix the picture|start the call|next|continue|see the result|get the certificate)$/i;
+  var LABELS=/^(enough looking, next|lock this layout|check my two|next dispute|sign anyway.*|ask for changes.*|start the round|blow the whistle|fix the picture|start the call|next(:.*)?|continue|see the result|get the certificate)$/i;
   function fix(){
     var els=document.querySelectorAll('button,[role=button],a,div,span');
     for(var i=0;i<els.length;i++){
