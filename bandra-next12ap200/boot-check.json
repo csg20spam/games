@@ -1,18 +1,31 @@
 {
  "folder": "bandra-next12ap200",
- "commit": "339c252b450e645943766b15699f9e45a403d898",
  "served": "https://csg20spam.github.io/games/bandra-next12ap200/",
- "at": "2026-12-27T05:25:23+05:30",
  "recorded_against": "the served bytes, not a local server",
- "drivable_ms": 11783,
- "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -139.3",
- "char": "DRIVING",
  "path": "/games/bandra-next12ap200/",
- "errors": 0,
- "warns": 0,
  "what_it_is": "198's carve and doors, the fareIdentity accounting fix, the two dish strings and the five audit fixes. No shop-uv.",
  "accounting_fix": "192's reload dedupe called fareIdentity from the frame loop, which cannot see a const declared in the ledger's own block - the same scope trap the file documents two lines above for the ledger itself. The call threw \"fareIdentity is not defined\" between the accepted hand-over and the write, so from 192 onward a delivered fare drew its receipt and recorded nothing. fareIdentity is now handed out on window beside the ledger and both call sites go through window.",
  "accounting_proof": "on the SERVED page: a hand-over drove phase carrying -> done, handOver ACCEPTED (#1), and the ledger went 0 -> 1 with one row - shop Bora Bora, dish African Grilled Chicken, paid 21, cold false, fareKey 'fare:Bora Bora:African Grilled Chicken', netLeft 43, bonus 11, spilled false, carriedDist 30 - score 21, handovers 1, and no fareIdentity throw in the console. LIMIT: the carry was forced (carriedDist and carriedFor set to satisfy the hand-over's own gate) because a 138 m driven carry does not fit this harness at about a second a sim tick. It proves the accounting path, not a fully driven fare.",
  "shop_uv": "PULLED. Attempted in 199 and measured on the page: 8 of 33 readable shop names reversed on 198 against 21 of 33 on 199, three names unreadable and one board sheared at the dessert cluster (BDR-258). The road-side decision and the UV scale are two separate faults. Recorded in bandra-open-findings.md.",
- "known_limits": "The driven-fare proof is the playthrough lane's. The two dish strings are in CARD_DOORS; rupee prices are not in the build and live in the dish-set document until a wallet exists."
+ "known_limits": "The driven-fare proof is the playthrough lane's. The two dish strings are in CARD_DOORS; rupee prices are not in the build and live in the dish-set document until a wallet exists.",
+ "plate_readout": {
+  "at": "2026-12-27T05:25:23+05:30",
+  "method": "read off the plate canvas by eye on the served page",
+  "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -139.3",
+  "char": "DRIVING"
+ },
+ "measured": {
+  "at": "2026-12-28T01:30:44.104+05:30",
+  "commit": "17c5578046a32ee7a6b59aeba691b7edd27735ef",
+  "served_index_sha256": "817a8631ea3ef387474793c26fcddccbf2576721b92bb7d0afc2a59368cd6933",
+  "drivable_ms": 13313,
+  "runs_ms": [
+   13062,
+   13313,
+   13719
+  ],
+  "errors": 0,
+  "warns": 0,
+  "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 3 runs; every run is listed in runs_ms."
+ }
 }

@@ -22,23 +22,14 @@ function walk(dir, rel) {
    commit, so the two never contradict each other. */
 let SHA = 'unknown';
 try { SHA = execSync('git rev-parse HEAD', { cwd: folder }).toString().trim(); } catch (e) {}
-/* THE BOOT RECORD NAMES THE SAME COMMIT. boot-check.json is written by hand when the boot is recorded,
-   before the folder is committed, so its commit field was a placeholder that named THIS script as the
-   thing that fills it in - and until now this script never touched the file, so the claim was false and
-   the record could not name its own build. Stamped here from the same git read build.json uses, and
-   before the walk, so the manifest hashes the stamped bytes instead of the placeholder. */
-const bootPath = path.join(folder, 'boot-check.json');
-let bootStamped = false;
-if (fs.existsSync(bootPath)) {
-  try {
-    const boot = JSON.parse(fs.readFileSync(bootPath, 'utf8'));
-    boot.commit = SHA;
-    fs.writeFileSync(bootPath, JSON.stringify(boot, null, 1) + '\n');
-    bootStamped = true;
-  } catch (e) { console.error('   boot-check.json NOT stamped: ' + e.message); }
-}
+/* THE BOOT RECORD IS NOT STAMPED HERE. It used to be: this script wrote its own HEAD into
+   boot-check.json's commit field. But boot-check.json is a hand-written measurement with its own
+   `at` and its own numbers, and stamping only the commit made a record from a previous morning read
+   as though it covered the bytes being published - the file said commit 339c252b45 while its
+   timestamp and drivable_ms were a day old. A record that reads as evidence and is not is worse
+   than no record. boot-check.json is now written by boot-check.mjs, which measures the served bytes
+   and carries its own timestamp, the commit and the sha256 of the index.html it loaded. */
 walk(folder, '');
 const doc = { build: path.basename(folder), commit: SHA, files: Object.keys(out).length, manifest: out };
 fs.writeFileSync(path.join(folder, 'build.json'), JSON.stringify(doc, null, 1) + '\n');
 console.log('   build.json: ' + doc.files + ' files, ' + fs.statSync(path.join(folder, 'build.json')).size + ' bytes');
-if (bootStamped) console.log('   boot-check.json: commit ' + SHA);
