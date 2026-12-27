@@ -357,6 +357,17 @@ export function mountWallGrime({ THREE, scene, world, seed = 0 }){
     const isShop = shopIsLow && lowest !== null && g === lowest;
     m.userData = m.userData || {};
     m.userData.__wallGrime = true;
+    /* THE TOP OF THE ATLAS WAS BEING SMEARED UP EVERY BUILDING. All four wall materials shipped
+       wrapT = ClampToEdge and the authored v runs to 3.4, so every fragment above v = 1 sampled the
+       last texel row of the atlas - one colour, which is the flat band that covered the upper
+       storey of every building in the game. The authored range only makes sense if the texture was
+       meant to repeat. wrapS, repeat and offset are left exactly as they were: facade2's repeat of
+       (-1, 1) and offset of (1, 0) are load-bearing for the shop band and are a separate matter. */
+    if (m.map && THREE && THREE.RepeatWrapping !== undefined && m.map.wrapT !== THREE.RepeatWrapping){
+      m.map.wrapT = THREE.RepeatWrapping;
+      m.map.needsUpdate = true;
+      stats.wrapTFixed = (stats.wrapTFixed || 0) + 1;
+    }
     const uUndo = { value: stats.undo };
     const uShop = { value: isShop ? 1 : 0 };
     const uOn = { value: 1 };
