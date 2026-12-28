@@ -42,6 +42,9 @@ const DEFAULTS = {
   amp: null, cell: null, cell2: null, tone: null, grain: null,
   groundY: 0.35,
   namePattern: /^(?:mesh@|road-)/,
+  shadow: null,        // {texture, matrix, size} from ground-shadow.mjs, or null for no sun shadow
+  shadowK: 0.30,       // how far a fully shaded ground pixel goes down, 0 = off
+  shadowSoft: 1.0,     // PCF radius in shadow-map texels; the map is ~2.15 m per texel, so 1 is ~2 m
 };
 
 const PRESETS = {
@@ -59,18 +62,29 @@ export function mountGroundPatch({ scene, options = {} } = {}) {
     tone: num(o.tone, preset.tone), grain: num(o.grain, preset.grain),
     mode: preset.mode, groundY: num(o.groundY, DEFAULTS.groundY),
   };
+  const sh = o.shadow && o.shadow.texture ? o.shadow : null;
+  const shK = sh ? Math.max(0, Math.min(1, +o.shadowK)) : 0;
+  const shSoft = sh ? Math.max(0.25, +o.shadowSoft) : 0;
   const U = {
     amp: { value: parts.amp }, cell: { value: parts.cell }, cell2: { value: parts.cell2 },
     mode: { value: parts.mode }, tone: { value: parts.tone }, grain: { value: parts.grain },
     gy: { value: parts.groundY },
+    shMap: { value: sh ? sh.texture : null },
+    shMat: { value: sh ? sh.matrix : null },
+    shK: { value: shK },
+    shSoft: { value: shSoft },
+    shTexel: { value: sh ? 1 / (sh.size || 1024) : 0 },
   };
   const cacheKey = 'bandraGround|' + parts.mode + '|' + parts.amp.toFixed(3) + '|' +
     parts.cell.toFixed(2) + '|' + parts.cell2.toFixed(2) + '|' + parts.tone.toFixed(3) + '|' +
-    parts.grain.toFixed(3) + '|' + parts.groundY.toFixed(2);
+    parts.grain.toFixed(3) + '|' + parts.groundY.toFixed(2) +
+    (sh ? '|sh' + shK.toFixed(2) + '|' + shSoft.toFixed(2) : '|sh0');
 
   const stats = { meshes: 0, matched: 0, patched: 0, skipped: 0, mode: 'ground-patch-darken-only',
     variant: o.variant, amp: parts.amp, cell: parts.cell, cell2: parts.cell2, tone: parts.tone,
-    grain: parts.grain, groundY: parts.groundY, cacheKey };
+    grain: parts.grain, groundY: parts.groundY,
+    shadow: !!sh, shadowK: shK, shadowSoft: shSoft, shadowSize: sh ? sh.size : 0,
+    shadowMPerTexel: sh && sh.stats ? sh.stats.mPerTexel : 0, cacheKey };
 
   const records = [];
   scene.traverse((obj) => {
@@ -102,12 +116,19 @@ export function mountGroundPatch({ scene, options = {} } = {}) {
       shader.uniforms.bwAmp = U.amp; shader.uniforms.bwCell = U.cell; shader.uniforms.bwCell2 = U.cell2;
       shader.uniforms.bwMode = U.mode; shader.uniforms.bwTone = U.tone; shader.uniforms.bwGrain = U.grain;
       shader.uniforms.bwGY = U.gy;
+      shader.uniforms.bwShadow = U.shMap; shader.uniforms.bwShadowMat = U.shMat;
+      shader.uniforms.bwShadowK = U.shK; shader.uniforms.bwShadowSoft = U.shSoft;
+      shader.uniforms.bwShadowTexel = U.shTexel;
       shader.vertexShader = 'varying vec3 vGPos;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>',
         '#include <begin_vertex>\n  vGPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
       shader.fragmentShader = `varying vec3 vGPos;
 uniform float bwAmp, bwCell, bwCell2, bwMode, bwTone, bwGrain, bwGY;
+uniform sampler2D bwShadow;
+uniform mat4 bwShadowMat;
+uniform float bwShadowK, bwShadowSoft, bwShadowTexel;
 float gh(vec3 p){ p=floor(p); float n=dot(p,vec3(127.1,311.7,74.7)); return fract(sin(n)*43758.5453123); }
+float bwUnpack(vec4 v){ return dot(v, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
 ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   float gw = 1.0 - smoothstep(bwGY - 0.15, bwGY + 0.10, vGPos.y);   // soft edge at the gate
   if (gw > 0.001) {
@@ -122,6 +143,25 @@ float gh(vec3 p){ p=floor(p); float n=dot(p,vec3(127.1,311.7,74.7)); return frac
     if (bwMode > 1.5) {
       float mid = gh(vGPos / (bwCell * 0.35));
       f *= 1.0 - bwAmp * 0.6 * mid;
+    }
+    /* THE BAKED SUN SHADOW. One fetch per ground fragment from the map baked once at mount; the sun never
+       moves, so nothing here re-renders. Nine taps over a 1-2 texel radius give the edge its metre or two
+       of softness - a hard edge at 2.15 m per texel would read as a jagged grey shape. */
+    if (bwShadowK > 0.001) {
+      vec4 lp = bwShadowMat * vec4(vGPos, 1.0);
+      vec3 sc = lp.xyz / lp.w * 0.5 + 0.5;
+      if (sc.x > 0.002 && sc.x < 0.998 && sc.y > 0.002 && sc.y < 0.998 && sc.z < 0.9995) {
+        float lit = 0.0;
+        for (int iy = -1; iy <= 1; iy++) {
+          for (int ix = -1; ix <= 1; ix++) {
+            vec2 uv = sc.xy + vec2(float(ix), float(iy)) * bwShadowTexel * bwShadowSoft;
+            float d = bwUnpack(texture2D(bwShadow, uv));
+            lit += (sc.z - 0.0022 <= d) ? 1.0 : 0.0;
+          }
+        }
+        lit /= 9.0;
+        f *= mix(1.0, 1.0 - bwShadowK, 1.0 - lit);
+      }
     }
     diffuseColor.rgb *= mix(1.0, f, gw);
   }`);

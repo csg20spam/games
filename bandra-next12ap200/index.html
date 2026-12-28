@@ -886,7 +886,22 @@ try {
    variation. Do not describe it as paving. */
 try {
   const { mountGroundPatch } = await import('./ground-patch.mjs');
-  window.__groundPatch = mountGroundPatch({ scene, options: { variant: 'tarmac' } });
+  /* THE SUN'S SHADOW, BAKED ONCE. The paper preset's sun never moves (elevation 52, azimuth 128) and
+     lighting.preset() has no call site, so one render of the city from the sun's direction at mount is
+     enough for the whole session; the ground patch samples it and nothing re-renders per frame. Toggle it
+     live with __groundPatch.uniforms.shK.value = 0 for a same-frame before/after, or load with ?shadow=0. */
+  let gShadow = null;
+  const shadowOff = (() => { try { return new URLSearchParams(location.search).get('shadow') === '0'; } catch (e) { return false; } })();
+  if (!shadowOff) {
+    try {
+      const { bakeGroundShadow } = await import('./ground-shadow.mjs');
+      gShadow = bakeGroundShadow({ THREE, scene, renderer, world,
+        sun: (window.__light && window.__light.lights && window.__light.lights.sun) || null });
+      window.__groundShadow = gShadow;
+      console.log('[ground-shadow] ' + JSON.stringify(gShadow ? gShadow.stats : null));
+    } catch (e) { console.warn('[ground-shadow] not baked: ' + (e && e.message)); }
+  }
+  window.__groundPatch = mountGroundPatch({ scene, options: { variant: 'tarmac', shadow: gShadow } });
   console.log('[ground-patch] ' + JSON.stringify(window.__groundPatch.stats));
 } catch (e) { console.warn('[ground-patch] not mounted: ' + (e && e.message)); }
 /* KERBS. The pavement is a 0.10 m slab and at the driver's eye that step reads as a colour change on a
