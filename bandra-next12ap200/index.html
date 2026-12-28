@@ -854,9 +854,11 @@ try {
      at 0.85, against 4 per cent mean luminance at 0.60 and 9 per cent at 0.85; draw calls and
      triangles identical at every amplitude (71, 461,813). At 0.60 the green breaks into tonal patches
      that read as staining on a wall; at 0.85 it reads blotchy. 0.60 is the pick.
-     DO NOT ACCEPT ON THE MODULE'S OWN verify() FLAG: across a dispose-and-remount on this build it
-     reports patched 0 and skipped 4 even when the amplitude has visibly taken effect. Accept on the
-     frame and the flatness number. */
+     ON THE verify() FLAG: the false zero runs ONE WAY. Across a dispose-and-remount this build reports
+     patched 0 and skipped 4 even when the term has visibly taken effect, so a NEGATIVE reading is not
+     evidence that the module is inert. A POSITIVE reading - patched 4, verified true, stillOurs true,
+     overwritten 0 - is admissible: it only reports a material as patched after a frame compiled it. Read it
+     after a frame, never at mount, and pair it with the frame. */
   /* v4 (md5 16d81f2b61b89a3c255e70521cdf2800), the storey-band term inside the same shader rather than a
      clone of the materials - the clone was what lightened the whole frame by 2.7 levels. Measured by the
      lane that built it at the driver pose: storeyOn false is bit-identical to v3 (0.00 per cent of pixels,
