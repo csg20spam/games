@@ -1,8 +1,8 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "5c873ad36e01",
- "builtFrom": "d618066efc2c22c5353450282ad70bbb8aab0592",
- "files": 61,
+ "buildId": "06421854131c",
+ "builtFrom": "9aa25a42b270ae857ec324493649e813451d4ace",
+ "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "c30d42198885c37cece57f22cacc9ad979861578f682ab22830f9e76d630325a"
+   "sha256": "6c6f2c478482b2f21b5033b1a1f4a64087ba08ae9987ff6a8d32e622bc8965c5"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -79,6 +79,10 @@
   "collect/share.js": {
    "bytes": 9070,
    "sha256": "d7b372ffff8c3931fb8940a073fc435ca43fcf076af750b6ddfbcb2c62a06496"
+  },
+  "crowd-jitter.mjs": {
+   "bytes": 3227,
+   "sha256": "5989912b4a8ca4139871f904a63c1f346ee93db397ac4b0bb016928cced2de74"
   },
   "facade-patch-shader.mjs": {
    "bytes": 21383,
@@ -181,8 +185,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 272674,
-   "sha256": "5c873ad36e018ec4ae8dd7f891cd2147d4fc0dceb335d394b5297cd0b258a6a2"
+   "bytes": 274452,
+   "sha256": "06421854131c251a7f51e40f6b632cffa009a51e5150bc0c27d8b07b0ae7cb80"
   },
   "kerbs.mjs": {
    "bytes": 8260,
@@ -231,6 +235,10 @@
   "shopfront.mjs": {
    "bytes": 13345,
    "sha256": "4c1ef0173fbbf7b98d580881f9b2c631656e1428fc1310f0be80439bf5f261b3"
+  },
+  "skydome4.mjs": {
+   "bytes": 1654,
+   "sha256": "4131b7719b3e3fd0938bb8acba2fed6aadca786d67600a7614ab3c406fbcd37b"
   },
   "street-dressing.mjs": {
    "bytes": 79831,
