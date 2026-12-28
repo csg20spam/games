@@ -503,7 +503,7 @@ the daily clock or anything else calls preset(), a shadow baked for 52/128 point
 runtime; if it is, the bake has to be regenerated on the switch (one 1024 texture, milliseconds) or the shadow has to be
 computed per fragment from the box list instead of baked.
 
-## The spawn heading was checked and is benign (28 Dec 09:50)
+## The spawn heading was checked (28 Dec 09:50) - SUPERSEDED by the kerb entry below; the heading was never the problem
 
 The declared spawn pose is -5.69,-17.43 heading -89.2 deg, with pavement under it, and it is real. But the
 placement routine wins before the first frame the player sees: by frame 1 the car is at -2.16,-16.66 heading
@@ -550,3 +550,30 @@ placeholder vehicle's x/z is defined; if the matrices move, the invisible fleet 
 For the user, when he is asked: driving through traffic is an immersion break, and making visible traffic solid is
 a difficulty change. That is his call, not a bug fix. The half that is a bug either way is that the collision set
 and the drawn set are two different fleets.
+
+## THE SPAWN DEFECT IS THE KERB, NOT THE HEADING (28 Dec 09:53)
+
+Paired drive, errand lane, both urls, same script, nothing placed. The heading is 158 deg on BOTH builds (the
+build's own log says "facing 158 deg (road -173 deg, clear 0 m; down the road, job is 116 deg off)", settling at
+frame 40 on the control and 44 on the treatment). The -176.5 deg the playthrough lane reported does not appear in
+either cold load and was that harness's artefact.
+
+CONTROL (next12ap200, 3e284e14): held throttle, 80 frames, peak 8.60 m/s, 14.8 m travelled, ends at 3.13,-0.07.
+The car is on the carriageway for 13.24 m and on the pavement at 13.25 m, at (2.80,-4.39), and the speed collapses
+in that frame from 8.60 to 2.40 m/s - it hits the kerb and climbs it, then crawls along the footpath at 1.0 to 2.4.
+
+TREATMENT (the spawn-heading change, now deleted): plate arms "GET BACK IN THE AUTO" instead of "BORA BORA" and a
+held throttle gives 0.0 m/s across 80 frames. The player is not seated. Worse than the kerb, and the change is
+reverted and the throwaway path removed.
+
+WHY THE KERB IS THE CAUSE AND WHY NO LOG SAID SO: the kerb is a 0.16 m lip in the `kerbs` mesh at y 0.16, with the
+pavement at y 0.10 behind it and road-wear at y 0.012 in front. world.solid does not include it - the first blocked
+cell along that heading is a building wall at 15.00 m. So kerb at 13.25, wall at 15.00, and the 1.75 m between them
+is where the car parks itself. The nudge's "clear 0 m" was not lying: it asks world.solid, and the thing the car
+actually hits is not in world.solid.
+
+FIX, costed by the errand lane and agreed: put the kerb line into world.solid at the car's radius, not a step-height
+rule on the car. A step-height rule changes every kerb everywhere at once; a collision-set entry is one line and
+uses the same source as the rest of the collision. Then re-drive the four routed legs against 17.3 / 33.3 / 64.0 /
+96.3 s with patience 37 / 48 / 99 / 117 - they are all on roads so they should be unaffected, but that is a
+prediction, not a measurement.
