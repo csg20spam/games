@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "bef65388e26c",
- "builtFrom": "530accdc21fd680959449e351094ccd91cd29c93",
+ "buildId": "6685d3767e3a",
+ "builtFrom": "0d68f6d91b6bbf70d755512f3869f28eb291d06b",
  "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "8cd5df8407c589aa71260b3c0f67228dd005ed5fcb5812ea4cbda3f0bbf59a01"
+   "sha256": "fcf7aa58b002bd10d60ed88098f28aa5b3799f04918e29f04828ab1b92682053"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -145,8 +145,8 @@
    "sha256": "52707b6827452bacc3172e81db739f3c61be5259eff5ca816e4fd0f791de2003"
   },
   "game/phase2.js": {
-   "bytes": 97244,
-   "sha256": "eb64bbbcdaa302dce5857feef158d62a75abfcfb70650740d5ceb0b0d8d95a33"
+   "bytes": 97875,
+   "sha256": "0944997a1dcaefa45e4a1cf13fecf5c3f805e75b559cba8805c814b3fe317553"
   },
   "game/plate.js": {
    "bytes": 31972,
@@ -185,8 +185,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 274998,
-   "sha256": "bef65388e26cb01d4f03975e3fec8fb9bae30e0ce88c29604c04db43b0654841"
+   "bytes": 275249,
+   "sha256": "6685d3767e3ad4d67b00f87f2160850f1545c91b4eeb58b20670f9e6bb4b12da"
   },
   "kerbs.mjs": {
    "bytes": 8260,
@@ -225,8 +225,8 @@
    "sha256": "9bb6b141d9f6abf98869848aa886709609d81f807ea709236d721611072c378b"
   },
   "road-mumbai.mjs": {
-   "bytes": 33164,
-   "sha256": "f68ecf7c29ccf12bf301d762fe1047f9d466befa06b199a36457ba45eae30e27"
+   "bytes": 34401,
+   "sha256": "886ba07207cb0ed7d789e1d21bed8eed60ace97ef53e1f83023e0450cb9ef33a"
   },
   "shop-uv.mjs": {
    "bytes": 35764,

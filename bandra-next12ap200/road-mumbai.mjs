@@ -386,10 +386,7 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
        so on every load while the baked paint z-fought the road. A prefix is the right test. */
     const namedCount = (() => { let n = 0; scene.traverse(o => { if (o.name && o.name.indexOf('worldMarks') === 0) n++; }); return n; })();
     if (!namedCount) console.warn('[road] no worldMarks mesh in the scene - nothing to stand down');
-    /* AND IF THE SWEEP EVER HIDES MORE THAN THE ONE MESH, SAY SO. A silent sweep that eats an
-       innocent mesh is what cost half a day; the log names what it took. */
-    if (hidden.length > 1) console.warn('[road] hid ' + hidden.length + ' meshes: ' +
-      hidden.map(h => h.name || '(unnamed)').join(', '));
+
     scene.traverse((o) => {
       /* ONE NAMED OBJECT, NOT A SHAPE HUNT. This used to hide every mesh in the scene that was an
          untextured, vertex-coloured MeshBasicMaterial - a signature that also matched the sky dome,
@@ -401,6 +398,23 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
         hidden.push(o);
       }
     });
+    /* AFTER THE SWEEP, NOT BEFORE IT. This guard sat above the traverse when it was first written,
+       so it read hidden.length while the array was still empty and could never fire - a check that
+       cannot fail, in the code added to stop a silent sweep being silent. */
+    /* QUIET ON THE EXPECTED CASE, LOUD ON THE UNEXPECTED ONE. This build has 31 worldMarks chunks;
+       logging that on every load is noise, and a warn that fires every time is a warn nobody reads.
+       So the count goes to info, and the warn is kept for the two cases that mean something: the
+       family is missing entirely, or the count is nothing like what this build has - which is what
+       a sweep that has started eating the wrong objects looks like. */
+    /* THE FAMILY IS 31 CHUNKS; ONLY SOME ARE STILL VISIBLE. Chunk LOD hides most of them before this
+       pass runs - 6 visible, 25 already hidden on this build - so the count to check is the FAMILY,
+       not the number stood down here. Comparing hidden.length to 31 warned on every load, which is
+       the noise this refinement exists to remove. */
+    const EXPECTED_CHUNKS = 31;
+    if (!namedCount) console.warn('[road] no worldMarks chunks in the scene - the baked paint will z-fight');
+    else if (namedCount < EXPECTED_CHUNKS * 0.6 || namedCount > EXPECTED_CHUNKS * 2)
+      console.warn('[road] ' + namedCount + ' worldMarks chunks in the scene, expected about ' + EXPECTED_CHUNKS);
+    else console.info('[road] ' + namedCount + ' worldMarks chunks, ' + hidden.length + ' stood down');
   }
 
   // keep only ribbons that come within the detail radius

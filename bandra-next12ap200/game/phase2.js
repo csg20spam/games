@@ -1019,6 +1019,15 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
       return null;
     }
     if (fare) fare.clock_s = armed;
+    /* ONE LINE, FOUR NUMBERS, SO THE WRITE-BACK CAN BE AUDITED FROM THE CONSOLE. The field is
+       re-derived elsewhere in the job (the pickup prices the delivery clock), so the value at arm
+       and the value read later are not the same number by design; without both printed there is no
+       way to tell a correct write from a stale read. */
+    try {
+      const ph = (win.__job && win.__job.state && win.__job.state.phase) || '?';
+      console.info('[clock] armed ' + (shopId || '?') + ' patience ' + armed + ' phase ' + ph +
+        ' inPlan ' + !!fare + ' wrote ' + (fare ? armed : 'daily-only'));
+    } catch (e) {}
     /* THE FARE MAY NOT BE IN THE PLAN, AND THAT IS THE KEEP-THE-BOX PATH. shift.onKeep reopens the
        chain before it arms, so state.lastPlan is still the previous shift's plan and a lookup by
        shop id either misses or - worse - matches a different fare that happens to carry the same
