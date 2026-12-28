@@ -394,12 +394,18 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
           const hl = Math.hypot(nx3, nz3);
           if (hl > 1e-6){
             let hx = nx3 / hl, hz = nz3 / hl;
-            /* THE CENTROID TEST IS OPT-IN AND OFF BY DEFAULT. 'Away from the centroid' is only
+            /* MEASURED: THE CENTROID TEST IS THE BETTER RULE ON THIS BAND, AND THE WINDING IS NOT CONSISTENT.
+               Facades measured 213 labels: untouched 45.5 per cent forward, centroid 63.8, winding-only
+               48.4. So the winding varies across the band (49,996 triangles with no shared vertices),
+               and orienting by the centroid does real work rather than adding noise. It is therefore
+               ON by default again, and O.orientCentroid === false is the winding-only experiment for
+               when the band is emitted as indexed geometry with consistent winding. The residue is a
+               geometry defect: fix it there, not by choosing between two heuristics. OLD NOTE: 'Away from the centroid' is only
                correct for a convex footprint: on a concave or L-shaped building the centroid is not
                behind the face, so the test flips a correct winding normal into a wrong one. Measured
                on the candidate: 63.8 per cent forward with the centroid test, and the residue was
                exactly the shape a partial mis-orientation makes. Use the winding normal directly. */
-            if (O.orientCentroid === true && ((fx - mcx) * hx + (fz - mcz) * hz < 0)){ hx = -hx; hz = -hz; }
+            if (O.orientCentroid !== false && ((fx - mcx) * hx + (fz - mcz) * hz < 0)){ hx = -hx; hz = -hz; }
             onx = hx; onz = hz; useWinding = true;
           }
         }
@@ -509,7 +515,7 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
           const vl = Math.hypot(vnx, vnz);
           if (vl > 1e-6){
             let hx = vnx / vl, hz = vnz / vl;
-            if (O.orientCentroid === true && ((fx - vcx) * hx + (fz - vcz) * hz < 0)){ hx = -hx; hz = -hz; }
+            if (O.orientCentroid !== false && ((fx - vcx) * hx + (fz - vcz) * hz < 0)){ hx = -hx; hz = -hz; }
             vrx = hz; vrz = -hx; haveW = true;
           }
         }
