@@ -37,12 +37,6 @@ export function mountKerbs({ scene, THREE, world, options = {} } = {}){
   const STEP = 1.0, TOL = 1.0, TURN = Math.cos(15 * Math.PI / 180), MAXRUN = 200, MINRUN = 1.0, JUNCTION = 8;
 
   const runs = [], sideRunCounts = [];
-  /* THE BOUNDARY COMES FROM THE ROAD, NOT FROM THE DRAWN KERB. Registering the merged kerb runs
-     inherited every gap in the decoration (235 gaps over 8 m, longest 504 m), and the car drove
-     onto the pavement through one. The pavement mask is the road's own geometry and has no gaps,
-     so the boundary is registered from the edge samples the mask produces: one 1 m box per sample,
-     contiguous at 1 m spacing, at the same smoothed offset the kerb is drawn on. */
-  let kerbBoxes = 0;
   function flush(run){
     if (!run || run.len < MINRUN) return;
     runs.push(run);
@@ -83,15 +77,6 @@ export function mountKerbs({ scene, THREE, world, options = {} } = {}){
         const win = raw.slice(lo, hi).filter(function(v){ return v > 0; }).sort(function(a, b){ return a - b; });
         return win.length ? win[win.length >> 1] : 0;
       });
-      if (options.solidKerbs !== false && typeof world.addSolidBox === 'function'){
-        for (let i = 0; i < samp.length; i++){
-          const q = samp[i], o = sm[i] || q.off;
-          if (!(o > 0)) continue;
-          const ex = q.bx + q.nx * o * side, ez = q.bz + q.nz * o * side;
-          world.addSolidBox(ex - 0.5, ez - 0.5, ex + 0.5, ez + 0.5, 'kerb');
-          kerbBoxes++;
-        }
-      }
       let run = null, arc = 0, prev = null, sideRuns = 0, lastEnd = null;
       for (let i = 0; i < samp.length; i++){
         const q = samp[i], off = sm[i];
@@ -153,8 +138,6 @@ export function mountKerbs({ scene, THREE, world, options = {} } = {}){
   im.count = runs.length;
   im.instanceMatrix.needsUpdate = true;
   scene.add(im);
-
-  stats.kerbBoxes = kerbBoxes;
   if (sideRunCounts.length){
     const sc = sideRunCounts.slice().sort(function(a, b){ return a - b; });
     stats.runsPerSideP50 = sc[sc.length >> 1];

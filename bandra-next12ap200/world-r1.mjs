@@ -855,13 +855,6 @@ if (CARVE_FACES && CARVE_FACES.length){
 }
 const CELL = 16;
 const grid = new Map();
-/* THE KERB IS A BOUNDARY, NOT A WALL. Boxes tagged 'kerb' only block above KERB_GATE m/s, in
-   both directions, so a car that ends up off the road can always crawl back - a blocking kerb is a
-   soft-lock with a different name (measured: on the pavement, 160 ticks of full throttle moved the
-   car 1.73 m and it never reached the carriageway). The threshold sits between the two measured
-   numbers: it climbed the kerb at 8.6 m/s and the footpath governor is 2.4 m/s. */
-const KERB_GATE = 3.0;
-const kerbIdx = new Set();
 const boxCount = boxes.length / 4;
 for (let i = 0; i < boxCount; i++){
   const x0 = boxes[i*4], z0 = boxes[i*4+1], x1 = boxes[i*4+2], z1 = boxes[i*4+3];
@@ -1558,8 +1551,6 @@ function collide(){
       const list = grid.get(ix + ',' + iz);
       if (!list) continue;
       for (const i of list){
-        /* the one condition on the query: a kerb only blocks a car that is moving faster than a crawl */
-        if (kerbIdx.has(i) && Math.abs(CAR.speed) <= KERB_GATE) continue;
         const x0 = boxes[i*4], z0 = boxes[i*4+1], x1 = boxes[i*4+2], z1 = boxes[i*4+3];
         const qx = clamp(CAR.x, x0, x1), qz = clamp(CAR.z, z0, z1);
         let dx = CAR.x - qx, dz = CAR.z - qz;
@@ -2117,29 +2108,6 @@ function step(dt){
     return null;
   }
 
-  /* A BOX THE WORLD CAN ADD AT RUNTIME, for geometry that is generated after the collision set was
-     baked - the kerbs are one. Same array and same spatial index as every other obstacle, so a kerb
-     is an obstacle by the same rule as a wall and not by a second rule of its own. boxes is a
-     Float32Array that the carve can grow, so this grows it the same way. */
-  function addSolidBox(x0, z0, x1, z1, tag){
-    const i = boxes.length / 4;
-    const grown = new Float32Array(boxes.length + 4);
-    grown.set(boxes);
-    grown[boxes.length] = x0; grown[boxes.length + 1] = z0;
-    grown[boxes.length + 2] = x1; grown[boxes.length + 3] = z1;
-    boxes = grown;
-    if (tag === 'kerb') kerbIdx.add(i);
-    const cx0 = Math.floor(Math.min(x0, x1) / CELL), cx1 = Math.floor(Math.max(x0, x1) / CELL);
-    const cz0 = Math.floor(Math.min(z0, z1) / CELL), cz1 = Math.floor(Math.max(z0, z1) / CELL);
-    for (let cx = cx0; cx <= cx1; cx++)
-      for (let cz = cz0; cz <= cz1; cz++){
-        const k = cx + ',' + cz;
-        let a = grid.get(k); if (!a){ a = []; grid.set(k, a); }
-        a.push(i);
-      }
-    return i;
-  }
-
   // a 14 step sweep against the same boxes: enough for a camera boom
   function raycast2D(x0, z0, x1, z1, r){
     const steps = 14;
@@ -2200,8 +2168,7 @@ function step(dt){
     wallMeshes,
     /* the collision array this build actually collides with, so an audit can measure the build
        instead of replaying the generator: x0, z0, x1, z1 per box */
-    boxes: () => boxes,
-    addSolidBox
+    boxes: () => boxes
   };
   worldSelf = world;   /* resetCar is module-level and needs solid() to know what is drivable */
 
