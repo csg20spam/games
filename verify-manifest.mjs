@@ -73,7 +73,11 @@ for (const [path, got] of Object.entries(snap)) {
   } else ok++;
 }
 
-const commit = String(doc.commit || '').slice(0, 7);
+/* builtFrom, NOT commit: build.json is generated before the commit that carries it exists, so
+   that field was always the parent. It is named builtFrom now, and a reader that still asks for
+   `commit` gets null - which would print an empty label and read as 'no commit' rather than as
+   'renamed'. */
+const commit = String(doc.builtFrom || doc.commit || '').slice(0, 7);
 if (bad.length) {
   console.error('   manifest: FAIL - ' + bad.length + ' of ' + entries.length + ' files do not match build.json (' + commit + ')');
   for (const b of bad.slice(0, 12)) console.error('     ' + b);

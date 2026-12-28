@@ -70,6 +70,18 @@ PREV=$(ls -dt bandra-next* 2>/dev/null | grep -v "^$FOLDER$" | head -1)
 [ -n "$PREV" ] && [ -d "$PREV" ] || PREV=""
 PREV_V=$(grep -o "?v=[0-9]*" "$PREV/index.html" 2>/dev/null | sort -u | tr '\n' ' ')
 NEW_V=$(grep -o "?v=[0-9]*" "$FOLDER/index.html" 2>/dev/null | sort -u | tr '\n' ' ')
+# EVERY MODULE SPECIFIER MUST CARRY THE BUILD'S VERSION, not just the import map. A hand-added
+# module with its own ?v=1 loads today because a relative specifier skips the map, and the first
+# revision to that file ships the old copy to every player while looking like "the change did not
+# work". So scan every ?v= in the page and fail unless they all agree.
+V_VALUES=$(grep -o "?v=[0-9]*" "$FOLDER/index.html" | sort -u | tr '\n' ' ')
+V_COUNT=$(echo "$V_VALUES" | wc -w)
+if [ "$V_COUNT" -ne 1 ]; then
+  echo "   REFUSED: index.html carries more than one module version:$V_VALUES" >&2
+  echo "   Every specifier must carry the build's own version or the next revision ships stale." >&2
+  exit 1
+fi
+echo "   one module version across every specifier: $(echo $V_VALUES | tr -d ' ')"
 CHANGED_M=""
 for m in $(cd "$FOLDER" && ls game/*.js game/*.mjs *.mjs *.js 2>/dev/null); do
   if [ -f "$PREV/$m" ]; then cmp -s "$FOLDER/$m" "$PREV/$m" || CHANGED_M="$CHANGED_M $m"; else CHANGED_M="$CHANGED_M $m(new)"; fi

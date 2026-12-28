@@ -36,6 +36,11 @@ walk(folder, '');
    from index.html's own sha256, so it always names the bytes it sits beside, and the page prints
    it from this file rather than from the world's stamp. */
 const buildId = (out['index.html'] ? out['index.html'].sha256 : '').slice(0, 12) || 'no-index';
-const doc = { build: path.basename(folder), buildId, commit: SHA, files: Object.keys(out).length, manifest: out };
+/* builtFrom, NOT commit. This file is generated before the commit that carries it exists, so the
+   only commit it can name is the PARENT - a reviewer read "commit 2ba25f386d69" off a live build
+   whose tip was d618066 and was right on both counts. buildId names the bytes; builtFrom names the
+   commit the build was produced FROM, which is a provenance fact and not an identity. Nothing may
+   read builtFrom as the commit that carries the folder. */
+const doc = { build: path.basename(folder), buildId, builtFrom: SHA, files: Object.keys(out).length, manifest: out };
 fs.writeFileSync(path.join(folder, 'build.json'), JSON.stringify(doc, null, 1) + '\n');
 console.log('   build.json: ' + doc.files + ' files, ' + fs.statSync(path.join(folder, 'build.json')).size + ' bytes');
