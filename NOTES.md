@@ -577,3 +577,11 @@ rule on the car. A step-height rule changes every kerb everywhere at once; a col
 uses the same source as the rest of the collision. Then re-drive the four routed legs against 17.3 / 33.3 / 64.0 /
 96.3 s with patience 37 / 48 / 99 / 117 - they are all on roads so they should be unaffected, but that is a
 prediction, not a measurement.
+
+## A card's seconds and its last clock can sum to 181, and nothing can see it (28 Dec 13:16)
+
+run.js:105 rounds the elapsed time while runhud.js:66 ceils the time remaining, so a run ended
+early would print a card whose seconds and last clock add to one more than the run's length - 181
+on a three-minute run. Nothing calls run.end() outside window.__run, so it is not reachable in a
+played shift, and it is recorded here rather than fixed: the two lines are the same rounding of
+two different quantities and changing one would move a number a player does read.
