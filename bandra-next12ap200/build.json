@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "06421854131c",
- "builtFrom": "9aa25a42b270ae857ec324493649e813451d4ace",
+ "buildId": "5e0f7e85627b",
+ "builtFrom": "6c127b05fa74e16fa1bf6d851261d6ab5bdfcb59",
  "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "6c6f2c478482b2f21b5033b1a1f4a64087ba08ae9987ff6a8d32e622bc8965c5"
+   "sha256": "14bcc49e11f6c96df7629c86b4d28a1d912fb25adb4385924f58c1f5ad778ae5"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -41,8 +41,8 @@
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
-   "bytes": 31906,
-   "sha256": "4c87b17d638ddbe61d6d8c4e3ef316cc0fd09b0627877f284f87aa34ec2fe5a4"
+   "bytes": 31791,
+   "sha256": "725f53a0c13d4d5506c9ad6002664fe8a6e9a9c768dcf7f8fd1e48a82e940256"
   },
   "collect/atlasview.js": {
    "bytes": 29511,
@@ -145,8 +145,8 @@
    "sha256": "52707b6827452bacc3172e81db739f3c61be5259eff5ca816e4fd0f791de2003"
   },
   "game/phase2.js": {
-   "bytes": 96475,
-   "sha256": "77b36e9ddd5ac2dcd3dc7c04940a971836bd2f3fab5c9a47d242e45fb58033d9"
+   "bytes": 97244,
+   "sha256": "eb64bbbcdaa302dce5857feef158d62a75abfcfb70650740d5ceb0b0d8d95a33"
   },
   "game/plate.js": {
    "bytes": 31972,
@@ -185,8 +185,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 274452,
-   "sha256": "06421854131c251a7f51e40f6b632cffa009a51e5150bc0c27d8b07b0ae7cb80"
+   "bytes": 274998,
+   "sha256": "5e0f7e85627bd0367c6bbcda7effb0fcf985e7cec73a19481effbb5fef1d6792"
   },
   "kerbs.mjs": {
    "bytes": 8260,
@@ -225,8 +225,8 @@
    "sha256": "9bb6b141d9f6abf98869848aa886709609d81f807ea709236d721611072c378b"
   },
   "road-mumbai.mjs": {
-   "bytes": 31899,
-   "sha256": "a914b846e7389dda93ae93e73485004a357f9febe462dd4ba77564497d437477"
+   "bytes": 32766,
+   "sha256": "1b14b5eaae3e6569e134da2db241298adfb655b1f6d0636879307088eb160a43"
   },
   "shop-uv.mjs": {
    "bytes": 35764,
@@ -253,8 +253,8 @@
    "sha256": "6b8d327a444a6a9d901d3dfc1fca7c528b3968d2b8b5a555a2855aefa9642d44"
   },
   "world-r1.mjs": {
-   "bytes": 133504,
-   "sha256": "1dfe379de519a32b180dc47a2eddc63f5f40fa95f87ece0010a2430a732a5da0"
+   "bytes": 133927,
+   "sha256": "b873e68e8909c0566fd38021a8f844ac8034f3caccd2c258758f54cbddf98c79"
   }
  }
 }

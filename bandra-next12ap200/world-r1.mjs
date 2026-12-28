@@ -822,6 +822,11 @@ const markMat = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.Doubl
    decal needs, and it is what the reference build has; at this scale it is invisible as a step.
    Keep the offset in metres and keep it small: bigger lifts the paint off the road on a slope. */
 const marksMesh = meshFrom(W.marks, markMat);
+/* THE MARKS MESH IS NAMED SO NOBODY HAS TO GUESS AT IT. road-mumbai stands the baked paint down
+   while its own surface is mounted, and it used to find it by shape - an untextured, vertex-coloured
+   MeshBasicMaterial anywhere in the scene - which also matched the sky dome and hid the sky, live,
+   for an afternoon. A named object can be found and nothing else can be mistaken for it. */
+marksMesh.name = 'worldMarks';
 marksMesh.position.y = 0.015;
 marksMesh.updateMatrix();          /* matrixAutoUpdate is false, so the lift must be baked here */
 scene.add(marksMesh);

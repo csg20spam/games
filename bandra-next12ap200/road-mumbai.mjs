@@ -381,9 +381,19 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
   // mounted; dispose() puts it back.
   const hidden = [];
   if (opts.hideBakedMarks && scene && W.marks){
+    const named = scene.getObjectByName('worldMarks');
+    if (!named) console.warn('[road] worldMarks not found - the baked paint will z-fight the road');
+    /* AND IF THE SWEEP EVER HIDES MORE THAN THE ONE MESH, SAY SO. A silent sweep that eats an
+       innocent mesh is what cost half a day; the log names what it took. */
+    if (hidden.length > 1) console.warn('[road] hid ' + hidden.length + ' meshes: ' +
+      hidden.map(h => h.name || '(unnamed)').join(', '));
     scene.traverse((o) => {
-      if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.vertexColors
-          && o.material.map === null && o.visible){
+      /* ONE NAMED OBJECT, NOT A SHAPE HUNT. This used to hide every mesh in the scene that was an
+         untextured, vertex-coloured MeshBasicMaterial - a signature that also matched the sky dome,
+         so mounting the sky hid it and live went from a cream gradient to a black void with nothing
+         behind the buildings. The marks mesh is named worldMarks by the world builder; find that and
+         nothing else. If it is missing, say so rather than sweeping for a lookalike. */
+      if (o.name === 'worldMarks' && o.visible){
         o.visible = false;
         hidden.push(o);
       }

@@ -1019,6 +1019,15 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
       return null;
     }
     if (fare) fare.clock_s = armed;
+    /* THE FARE MAY NOT BE IN THE PLAN, AND THAT IS THE KEEP-THE-BOX PATH. shift.onKeep reopens the
+       chain before it arms, so state.lastPlan is still the previous shift's plan and a lookup by
+       shop id either misses or - worse - matches a different fare that happens to carry the same
+       door. A wrong number where a null is honest is the defect this field exists to end, so a
+       miss writes the daily row only and says so once, naming the shop. Re-dealing before arming
+       would have fixed the lookup by changing the shift the player is in, which is a bigger change
+       than the defect. */
+    if (!fare) console.warn('[clock] ' + (shopId || 'the armed fare') + ' is not in the current plan - ' +
+      'daily row only, no plan write-back');
     try {
       const rec = readDaily();
       if (rec && Array.isArray(rec.fares)) {
