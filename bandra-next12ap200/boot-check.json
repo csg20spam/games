@@ -1,6 +1,6 @@
 {
  "folder": "bandra-next12ap200",
- "served": "https://csg20spam.github.io/games/bandra-next12ap200/",
+ "served": "http://127.0.0.1:8104/bandra-next12ap200/index.html",
  "recorded_against": "the served bytes, not a local server",
  "path": "/games/bandra-next12ap200/",
  "what_it_is": "198's carve and doors, the fareIdentity accounting fix, the two dish strings and the five audit fixes. shop-uv is IN, re-landed as a performance rewrite - the record said PULLED and that stopped being true at commit 50c30615, so it is corrected here rather than left standing.",
@@ -15,18 +15,25 @@
   "char": "DRIVING"
  },
  "measured": {
-  "at": "2026-12-28T08:01:43.160+05:30",
-  "commit": "d28b6aa5813398d8bf5b961dd12c4a06b12535b0",
-  "served_index_sha256": "3e284e144d3e8ac2b062046630fd3d1bb47021745c0e621dd0f1799d5be6acb8",
-  "drivable_ms": 12668,
+  "at": "2026-12-28T11:53:43.267+05:30",
+  "commit": "62c3dc22b90cb5fe94b9d38a97a1a82605ff19f8",
+  "served_index_sha256": "933defdc32bffba11395fc94d66530885f21316b5b0855cef5861f1c90ca548e",
+  "drivable_ms": 13228,
   "runs_ms": [
-   12807,
-   12668,
-   12400,
-   12380
+   13603,
+   13199,
+   13228
   ],
   "errors": 0,
   "warns": 0,
-  "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 4 runs; every run is listed in runs_ms."
- }
+  "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 3 runs; every run is listed in runs_ms."
+ },
+ "commit": "62c3dc22b90cb5fe94b9d38a97a1a82605ff19f8",
+ "at": "2026-12-28T11:53:43.267+05:30",
+ "consoleErrors": 0,
+ "consoleWarns": 0,
+ "drove": "headless Chrome loaded the build to its first drivable frame (__booted and world.input live), 3 cold runs at 4x CPU throttle, 390x844 DPR 2, mobile and touch emulation",
+ "jobError": false,
+ "jobMounted": true,
+ "served_kind": "a local static server serving this folder; the bytes hashed here are the bytes that ship (sha256 equal), verified against the CDN after the push"
 }

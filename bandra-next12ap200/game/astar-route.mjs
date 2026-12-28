@@ -40,7 +40,8 @@
  * cannot handle null, that is a change to the caller, not a fallback here.
  */
 export function routeMetres(solid, a, b, opts = {}) {
-  const C = opts.cell || 2.5, R = opts.radius == null ? 1.75 : opts.radius;
+  let C = opts.cell || 2.5;
+  const R = opts.radius == null ? 1.75 : opts.radius;
   const M = opts.margin == null ? 50 : opts.margin, CAP = opts.nodeCap || 200000;
   /* THE LATTICE IS PINNED TO THE GOAL, NOT TO THE MOVING END. The goal is a fixed drop point
      for the whole approach, so a grid aligned to it does not slide while the car moves and the
@@ -55,11 +56,29 @@ export function routeMetres(solid, a, b, opts = {}) {
      differently what an array of NaN length is. Either way the answer is the same as an unroutable
      leg: null, which the caller already prints as no number rather than a wrong one. */
   if (!isFinite(a[0]) || !isFinite(a[1]) || !isFinite(b[0]) || !isFinite(b[1])) return null;
-  const x0 = b[0] - Math.ceil((b[0] - (Math.min(a[0], b[0]) - M)) / C) * C;
-  const z0 = b[1] - Math.ceil((b[1] - (Math.min(a[1], b[1]) - M)) / C) * C;
-  const x1 = b[0] + Math.ceil(((Math.max(a[0], b[0]) + M) - b[0]) / C) * C;
-  const z1 = b[1] + Math.ceil(((Math.max(a[1], b[1]) + M) - b[1]) / C) * C;
-  const nx = Math.round((x1 - x0) / C) + 1, nz = Math.round((z1 - z0) / C) + 1;
+  /* THE CELL GIVES WAY BEFORE THE LEG DOES. The grid is the box plus the margin, and the cap
+     below is on nx*nz, so a long pair used to return null BEFORE the search started: measured on
+     12ap200, BDR-267 -> BDR-042 (1,086.6 m apart, box 759.2 by 777.5) is 120,744 cells at 2.5 m
+     against a 40,000 cap and came back null in 0 ms, while the same call at 4.4 m planned
+     1,244.5 m. The cell is therefore derived from the box so the grid lands under the cap by
+     construction, and it is never FINER than the caller asked for. A long leg does not need
+     2.5 m resolution; a short one keeps it, because the loop exits on the first pass whenever
+     the box already fits. */
+  const GRID_CAP = 40000, MAX_CELL = 12;
+  let x0, z0, x1, z1, nx, nz;
+  for (let pass = 0; ; pass++) {
+    x0 = b[0] - Math.ceil((b[0] - (Math.min(a[0], b[0]) - M)) / C) * C;
+    z0 = b[1] - Math.ceil((b[1] - (Math.min(a[1], b[1]) - M)) / C) * C;
+    x1 = b[0] + Math.ceil(((Math.max(a[0], b[0]) + M) - b[0]) / C) * C;
+    z1 = b[1] + Math.ceil(((Math.max(a[1], b[1]) + M) - b[1]) / C) * C;
+    nx = Math.round((x1 - x0) / C) + 1; nz = Math.round((z1 - z0) / C) + 1;
+    if (!isFinite(nx) || !isFinite(nz)) return null;
+    if (nx * nz <= GRID_CAP) break;
+    /* 2 per cent of slack for the +1 cell on each axis, so one pass is enough in practice */
+    const grow = Math.sqrt((nx * nz) / GRID_CAP) * 1.02;
+    if (C * grow > MAX_CELL) return null;   /* no useful resolution left: an honest null */
+    C = C * grow;
+  }
   /* THE SEARCH IS CAPPED AND THE MAP THAT FEEDS IT WAS NOT. nodeCap bounds the pops at :116, but
      every cell of the box is rasterised by one solid() call before the search takes its first step,
      and nothing bounded nx*nz: 50 m apart is 3,600 cells, 300 m is 25,921, 1,000 m is 193,600.
@@ -69,7 +88,7 @@ export function routeMetres(solid, a, b, opts = {}) {
      endpoint (a non-finite one, or two points a kilometre apart after a retarget) returns null,
      which the plate already prints as no number rather than a wrong one, instead of rasterising
      a map the size of the tile. */
-  if (!isFinite(nx) || !isFinite(nz) || nx * nz > 40000) return null;
+  if (nx * nz > GRID_CAP) return null;   /* unreachable: the loop above lands under it */
   const free = new Uint8Array(nx * nz);
   /* PAVEMENT IS DRIVABLE AND WRONG. It is not a collision box, so solid() calls it free and the
      router walked the line along the footpath - measured on served 151, a 149 m carry had 11 per

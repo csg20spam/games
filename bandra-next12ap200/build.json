@@ -1,7 +1,8 @@
 {
  "build": "bandra-next12ap200",
- "commit": "cbe4e8d6bfcd63cb0fabe7e186d560e2e5e16f21",
- "files": 67,
+ "buildId": "933defdc32bf",
+ "commit": "62c3dc22b90cb5fe94b9d38a97a1a82605ff19f8",
+ "files": 65,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
@@ -19,10 +20,6 @@
    "bytes": 7502,
    "sha256": "4648aaeb418c6a124030cad6ea9cd1897c6bc133d2e83d3bdd7a45c2da64b1ac"
   },
-  "bandra-faces.mjs": {
-   "bytes": 4192,
-   "sha256": "26760cb63fd9c11a68c4f1a63ac42d0b2a04d7d775ce85368b3842d6580ac1c3"
-  },
   "bandra-world-2km.087b2993b724.gz": {
    "bytes": 3177815,
    "sha256": "087b2993b724cbfbc5d3c8facb4e44a46aaf8d00c512b01f370d9704167b4bf3"
@@ -32,8 +29,8 @@
    "sha256": "b5404693ae290a7e4dc7205c7186908f23fc7206770daf8ef02c2572ec7ae4c7"
   },
   "boot-check.json": {
-   "bytes": 3688,
-   "sha256": "8f16d6696349116344d53d821d21f43e7fc930fa04027c9b8bc370df1e7870bc"
+   "bytes": 4198,
+   "sha256": "441883fa339516aecf57792bddd9b27b7b247d188315c5c84ae4aa46a7708256"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -87,10 +84,6 @@
    "bytes": 54256,
    "sha256": "b0432d8a3817fc1736fac57c58d04de8ae35151f0ba83c78535e4d3eb3afebd7"
   },
-  "facade-patch-shader-v3.mjs": {
-   "bytes": 11716,
-   "sha256": "fc5439f1c65fd03577b16f8fc5a44efc9c359ad0822af5df50559b243a51b18a"
-  },
   "facade-patch-shader.mjs": {
    "bytes": 21383,
    "sha256": "e7de84c5ba1851f17545367604a2d66b85363afb7b5f7e357f30c6ff9bc131f6"
@@ -104,8 +97,8 @@
    "sha256": "67aae81f67a952fbeb2c985ec8ffe8fafc26334e320741117e1e829c50212a8a"
   },
   "game/astar-route.mjs": {
-   "bytes": 12154,
-   "sha256": "b715b906d522e2030b0621c5af67a6fe9fc2d22c776157bf6b549bf873f8a588"
+   "bytes": 13310,
+   "sha256": "86c081d7cb3ed88cef9667414eaa6024d4e99cf2f1cb1eea1ff45a4c9cec2c05"
   },
   "game/atlas.js": {
    "bytes": 26622,
@@ -204,8 +197,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 268381,
-   "sha256": "3e284e144d3e8ac2b062046630fd3d1bb47021745c0e621dd0f1799d5be6acb8"
+   "bytes": 270208,
+   "sha256": "933defdc32bffba11395fc94d66530885f21316b5b0855cef5861f1c90ca548e"
   },
   "kerbs.mjs": {
    "bytes": 8260,
