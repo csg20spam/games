@@ -342,6 +342,7 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
 
   const saved = [];
   let faces = 0, visible = 0, fwdBefore = 0, revBefore = 0, fixed = 0, fwdAfter = 0, revAfter = 0, skippedNoNormal = 0, seamMixed = 0;
+  let windingUsed = 0, fallbackUsed = 0;
   const perMeshFixed = {};
 
   for (const o of targets) {
@@ -351,6 +352,18 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
     const wx = (x, y, z) => mw[0]*x + mw[4]*y + mw[8]*z + mw[12];
     const wy = (x, y, z) => mw[1]*x + mw[5]*y + mw[9]*z + mw[13];
     const wz = (x, y, z) => mw[2]*x + mw[6]*y + mw[10]*z + mw[14];
+    /* THE QUAD'S OWN OUTWARD NORMAL, ONCE PER MESH. The u sign used to come from the nearest
+       road vertex (streetNormal), which inverts wherever the nearest road sits BEHIND the wall -
+       that is the 51.09 per cent. Outward is taken from the triangle winding against the mesh
+       centroid: outward points away from the centroid. Deterministic, per quad, no side bit and
+       no flip list. streetNormal stays as the fallback for a degenerate normal (a horizontal
+       face has no xz component) and the counts of each are in stats. */
+    let mcx = 0, mcz = 0;
+    {
+      let sx = 0, sz = 0, n = 0;
+      for (let vi = 0; vi < P.count; vi++){ sx += wx(P.getX(vi), P.getY(vi), P.getZ(vi)); sz += wz(P.getX(vi), P.getY(vi), P.getZ(vi)); n++; }
+      if (n){ mcx = sx / n; mcz = sz / n; }
+    }
     const quads = new Map();      // quad key -> { uMin, uMax, rev, visible }
     for (let i = 0; i + 3 <= P.count; i += 3) {
       const ys = [wy(P.getX(i), P.getY(i), P.getZ(i)), wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2))];
@@ -368,8 +381,28 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
       const us = [U.getX(i), U.getX(i + 1), U.getX(i + 2)];
       let q = k3get(quads, kx, ky, kz);
       if (!q) {
-        const sn = streetNormal(fx, fz);
-        if (!sn) { skippedNoNormal++; continue; }
+        /* outward from the winding, away from the mesh centroid */
+        let onx = 0, onz = 0, useWinding = false;
+        if (O.quadNormal !== false){
+          const p0x = wx(P.getX(i), P.getY(i), P.getZ(i)), p0y = wy(P.getX(i), P.getY(i), P.getZ(i)), p0z = wz(P.getX(i), P.getY(i), P.getZ(i));
+          const p1x = wx(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), p1y = wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), p1z = wz(P.getX(i+1), P.getY(i+1), P.getZ(i+1));
+          const p2x = wx(P.getX(i+2), P.getY(i+2), P.getZ(i+2)), p2y = wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2)), p2z = wz(P.getX(i+2), P.getY(i+2), P.getZ(i+2));
+          const a1x = p1x - p0x, a1y = p1y - p0y, a1z = p1z - p0z;
+          const a2x = p2x - p0x, a2y = p2y - p0y, a2z = p2z - p0z;
+          const nx3 = a1y * a2z - a1z * a2y;
+          const nz3 = a1x * a2y - a1y * a2x;
+          const hl = Math.hypot(nx3, nz3);
+          if (hl > 1e-6){
+            let hx = nx3 / hl, hz = nz3 / hl;
+            if ((fx - mcx) * hx + (fz - mcz) * hz < 0){ hx = -hx; hz = -hz; }
+            onx = hx; onz = hz; useWinding = true;
+          }
+        }
+        let sn = null;
+        if (!useWinding){
+          sn = streetNormal(fx, fz);
+          if (!sn) { skippedNoNormal++; continue; }
+        }
         // the world direction of increasing u, after the material's repeat
         let a = 0, b = 1, bd = Math.abs(us[1] - us[0]);
         for (const pr of [[0, 2], [1, 2]]) {
@@ -380,8 +413,9 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
         let dux = (wx(P.getX(i+b), P.getY(i+b), P.getZ(i+b)) - wx(P.getX(i+a), P.getY(i+a), P.getZ(i+a))) * sgn;
         let duz = (wz(P.getX(i+b), P.getY(i+b), P.getZ(i+b)) - wz(P.getX(i+a), P.getY(i+a), P.getZ(i+a))) * sgn;
         if (rx < 0) { dux = -dux; duz = -duz; }
-        const rightX = sn[1], rightZ = -sn[0];       // cross(up, streetNormal)
+        const rightX = useWinding ? onz : sn[1], rightZ = useWinding ? -onx : -sn[0];  // cross(up, outward)
         const rev = (dux * rightX + duz * rightZ) < 0;
+        if (useWinding) windingUsed++; else fallbackUsed++;
         const vis = frustum ? frustum.containsPoint(V(fx, (ys[0] + ys[1] + ys[2]) / 3, fz)) : true;
         q = { uMin: Math.min(...us), uMax: Math.max(...us), rev, vis };
         k3set(quads, kx, ky, kz, q);
@@ -440,6 +474,16 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
       const wy = (x, y, z) => mw2[1]*x + mw2[5]*y + mw2[9]*z + mw2[13];
       const wz = (x, y, z) => mw2[2]*x + mw2[6]*y + mw2[10]*z + mw2[14];
       const seen = new Map();   // numeric triple key, see k3get/k3set
+      /* THE VERIFY PASS MUST USE THE SAME RULE AS THE FLIP. It re-derived the sign from the street
+         normal, so with the sign now taken from the quad's own outward normal it counted every
+         winding-corrected quad as reversed and the module's own gate threw it out - revAfter
+         12,762 of 24,614 on a run where the flip had been applied. Same rule on both sides. */
+      let vcx = 0, vcz = 0;
+      {
+        let sx = 0, sz = 0, n = 0;
+        for (let vi = 0; vi < P.count; vi++){ sx += wx(P.getX(vi), P.getY(vi), P.getZ(vi)); sz += wz(P.getX(vi), P.getY(vi), P.getZ(vi)); n++; }
+        if (n){ vcx = sx / n; vcz = sz / n; }
+      }
       for (let i = 0; i + 3 <= P.count; i += 3) {
         const ysA = [wy(P.getX(i), P.getY(i), P.getZ(i)), wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2))];
         if (!O.allY && (Math.min(...ysA) > O.yLow || Math.max(...ysA) > O.yHigh)) continue;
@@ -449,8 +493,23 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
         if (k3get(seen, K[0], K[1], K[2]) !== undefined) continue;
         k3set(seen, K[0], K[1], K[2], 1);
         if (frustum && !frustum.containsPoint(V(fx, (ysA[0] + ysA[1] + ysA[2]) / 3, fz))) continue;
-        const sn = streetNormal(fx, fz);
-        if (!sn) continue;
+        let vrx = 0, vrz = 0, haveW = false;
+        if (O.quadNormal !== false){
+          const q0x = wx(P.getX(i), P.getY(i), P.getZ(i)), q0y = wy(P.getX(i), P.getY(i), P.getZ(i)), q0z = wz(P.getX(i), P.getY(i), P.getZ(i));
+          const q1x = wx(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), q1y = wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)), q1z = wz(P.getX(i+1), P.getY(i+1), P.getZ(i+1));
+          const q2x = wx(P.getX(i+2), P.getY(i+2), P.getZ(i+2)), q2y = wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2)), q2z = wz(P.getX(i+2), P.getY(i+2), P.getZ(i+2));
+          const b1x = q1x - q0x, b1y = q1y - q0y, b1z = q1z - q0z;
+          const b2x = q2x - q0x, b2y = q2y - q0y, b2z = q2z - q0z;
+          const vnx = b1y * b2z - b1z * b2y, vnz = b1x * b2y - b1y * b2x;
+          const vl = Math.hypot(vnx, vnz);
+          if (vl > 1e-6){
+            let hx = vnx / vl, hz = vnz / vl;
+            if ((fx - vcx) * hx + (fz - vcz) * hz < 0){ hx = -hx; hz = -hz; }
+            vrx = hz; vrz = -hx; haveW = true;
+          }
+        }
+        let sn = null;
+        if (!haveW){ sn = streetNormal(fx, fz); if (!sn) continue; }
         const us = [U.getX(i), U.getX(i + 1), U.getX(i + 2)];
         let a = 0, b = 1, bd = Math.abs(us[1] - us[0]);
         for (const pr of [[0, 2], [1, 2]]) {
@@ -462,7 +521,8 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
         let dux = (wx(P.getX(i+b), P.getY(i+b), P.getZ(i+b)) - wx(P.getX(i+a), P.getY(i+a), P.getZ(i+a))) * sgn;
         let duz = (wz(P.getX(i+b), P.getY(i+b), P.getZ(i+b)) - wz(P.getX(i+a), P.getY(i+a), P.getZ(i+a))) * sgn;
         if (rx < 0) { dux = -dux; duz = -duz; }
-        if ((dux * sn[1] + duz * (-sn[0])) < 0) revAfter++; else fwdAfter++;
+        const rrX = haveW ? vrx : sn[1], rrZ = haveW ? vrz : -sn[0];
+        if ((dux * rrX + duz * rrZ) < 0) revAfter++; else fwdAfter++;
       }
     }
   }
@@ -576,7 +636,7 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
     atlasW: atlasImg.width, atlasH: atlasImg.height, cols: O.cols, rows: O.rows, cellWidthPx, cellHeightPx,
     groups: groups.map(g => ({ w: g.w, h: g.h, sat: g.sat, meshes: g.meshes.length })),
     fwdBefore, revBefore, fixed, written: saved.length, fwdAfter, revAfter,
-    skippedNoNormal, roadPts: roadPts.length, seamMixed,
+    skippedNoNormal, roadPts: roadPts.length, seamMixed, windingUsed, fallbackUsed,
     interior: interiorStats,
     ms: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0),
   };
