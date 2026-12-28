@@ -616,7 +616,7 @@ function cardArt(run){
     c.fillStyle="#23283d";c.font="800 44px Georgia, serif";c.fillText(st.v,x+22,sy+66);});
   // stamp
   const stamp=run.reason==="crash"?"CRASHED":"METER EMPTY";
-  c.save();c.translate(pad+w-268,top+176);c.rotate(-0.12);
+  c.save();c.translate(pad+w-268,top+340);c.rotate(-0.12);
   c.strokeStyle="#c0392b";c.lineWidth=6;c.font="800 34px Georgia, serif";
   const swid=Math.max(300,c.measureText(stamp).width+56);
   c.strokeRect(-swid/2,-44,swid,88);
