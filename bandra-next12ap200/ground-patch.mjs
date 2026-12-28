@@ -41,6 +41,7 @@ const DEFAULTS = {
   variant: 'tarmac',   // 'subtle' | 'tarmac' | 'bold'
   amp: null, cell: null, cell2: null, tone: null, grain: null,
   groundY: 0.35,
+  detailAmp: 0.06, detailCell: 0.18, detailFade: [3.0, 22.0],
   namePattern: /^(?:mesh@|road-)/,
 };
 
@@ -63,6 +64,8 @@ export function mountGroundPatch({ scene, options = {} } = {}) {
     amp: { value: parts.amp }, cell: { value: parts.cell }, cell2: { value: parts.cell2 },
     mode: { value: parts.mode }, tone: { value: parts.tone }, grain: { value: parts.grain },
     gy: { value: parts.groundY },
+    dAmp: { value: Math.max(0, +o.detailAmp) }, dCell: { value: Math.max(0.02, +o.detailCell) },
+    dNear: { value: +o.detailFade[0] }, dFar: { value: +o.detailFade[1] },
   };
   const cacheKey = 'bandraGround|' + parts.mode + '|' + parts.amp.toFixed(3) + '|' +
     parts.cell.toFixed(2) + '|' + parts.cell2.toFixed(2) + '|' + parts.tone.toFixed(3) + '|' +
@@ -102,11 +105,14 @@ export function mountGroundPatch({ scene, options = {} } = {}) {
       shader.uniforms.bwAmp = U.amp; shader.uniforms.bwCell = U.cell; shader.uniforms.bwCell2 = U.cell2;
       shader.uniforms.bwMode = U.mode; shader.uniforms.bwTone = U.tone; shader.uniforms.bwGrain = U.grain;
       shader.uniforms.bwGY = U.gy;
+      shader.uniforms.bwDetailAmp = U.dAmp; shader.uniforms.bwDetailCell = U.dCell;
+      shader.uniforms.bwDetailNear = U.dNear; shader.uniforms.bwDetailFar = U.dFar;
       shader.vertexShader = 'varying vec3 vGPos;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>',
         '#include <begin_vertex>\n  vGPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
       shader.fragmentShader = `varying vec3 vGPos;
 uniform float bwAmp, bwCell, bwCell2, bwMode, bwTone, bwGrain, bwGY;
+uniform float bwDetailAmp, bwDetailCell, bwDetailNear, bwDetailFar;
 float gh(vec3 p){ p=floor(p); float n=dot(p,vec3(127.1,311.7,74.7)); return fract(sin(n)*43758.5453123); }
 ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   float gw = 1.0 - smoothstep(bwGY - 0.15, bwGY + 0.10, vGPos.y);   // soft edge at the gate
@@ -118,6 +124,20 @@ float gh(vec3 p){ p=floor(p); float n=dot(p,vec3(127.1,311.7,74.7)); return frac
       vec3 cool = vec3(0.94, 0.96, 1.00), warmc = vec3(1.00, 0.97, 0.92);
       f *= mix(1.0, dot(mix(cool, warmc, big), vec3(0.33333)), bwTone * 2.0);
       f *= 1.0 - bwGrain * fine;
+    }
+    /* THE DETAIL LAYER. These tiles sample a 512 atlas over a 9 m tile - about 57 texels per metre - so
+       within a metre of the camera one slab fills a large part of the screen with nothing in it and reads as
+       a soft wash. This multiplies a high-frequency term on world position into the albedo: two hashes at
+       0.18 m and 0.07 m, no texture and no extra fetch, faded out between 3 and 22 m so it cannot alias at
+       distance. The 9.00 m tile rate is untouched - that rate is what makes these tiles match the paving. */
+    if (bwDetailAmp > 0.0001) {
+      float dFade = 1.0 - smoothstep(bwDetailNear, bwDetailFar, distance(vGPos, cameraPosition));
+      if (dFade > 0.001) {
+        float g1 = gh(vGPos / bwDetailCell);
+        float g2 = gh(vGPos / (bwDetailCell * 0.38) + vec3(13.0, 7.0, 3.0));
+        float dg = (g1 - 0.5) * 0.65 + (g2 - 0.5) * 0.35;
+        f *= 1.0 + bwDetailAmp * dFade * dg;
+      }
     }
     if (bwMode > 1.5) {
       float mid = gh(vGPos / (bwCell * 0.35));
