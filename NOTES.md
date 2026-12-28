@@ -436,6 +436,23 @@ system has patched; and optional handles like window.__THREE, where a missing ha
 unbounded default. Every one of those except the first is something that went wrong in this build tonight or in the
 last two days.
 
+## Parked autos overlap because a finished route clamps every vehicle to the same point (28 Dec 08:31)
+
+NOT a spacing defect, and NOT a graphics job. traffic.mjs line 923 computes the car-following gap bumper to
+bumper - `gap = (lead.s - v.s) - lead.len * 0.5 - v.len * 0.5` - so the per-class s0 in TYPES (auto 2.1 m
+against a 2.62 m body) is a real gap of air and the arithmetic that looks wrong is a coincidence.
+
+Line 997 is the defect: `if (v.s >= r.winB) { v.s = r.winB; v.state = 'wait'; ... }`. Every vehicle that
+finishes a route is clamped to exactly r.winB, so vehicles finishing on the same route in the same window
+stack on one coordinate instead of queueing behind each other. That is the nose-to-tail pile with the middle
+auto clipping its neighbour, and it is why the overlaps run one way along the kerb - they are all at the same
+end of the same route.
+
+The fix belongs to the traffic owner, not the graphics lane: a finished vehicle needs a reserved slot behind
+the previous finisher, or to be despawned and respawned at a window start. Either way it changes how traffic
+occupies the street, which feeds route time, fares and winnability - so it goes with the day-seed and fare
+checks attached, not as a graphics change.
+
 ## A number is about the artefact it was measured on (28 Dec 05:49)
 
 If the artefact is not the served build, the number is a hypothesis.
