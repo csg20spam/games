@@ -1,8 +1,8 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "f6acb56d27e6",
- "commit": "19069eda603f47fb66fd0c8357f0727ad72e060a",
- "files": 65,
+ "buildId": "d7d5fc732ba7",
+ "commit": "539b51200126f0c733f495174b418d365a53aef3",
+ "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "1f88801cb3be20e5e4c90f94a31adb9ed7c4ee98c0ba5db32cc0fd4be947edd0"
+   "sha256": "83e8bdc4e52fb0bf04e6232db928d2dbd98b0a02a1bf71d9e2dee8127f27d570"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -41,12 +41,12 @@
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
-   "bytes": 28645,
-   "sha256": "7ed508b05e29acd2448484b170ded1e54b1ee90c94e2b7eac06feca8befbc09e"
+   "bytes": 30028,
+   "sha256": "403c75c55d64736bedab499e0d97ee455b4456272f405ca19f369da9865ed8e3"
   },
   "collect/atlasview.js": {
-   "bytes": 28854,
-   "sha256": "808f3ef408c1d3c405c6ce0b42026553604643e8d626b5ab6f476efeee8186ff"
+   "bytes": 29511,
+   "sha256": "aed51075642f663f433b322b3f8fdd426f29476d97bc363fcc828fb071cd439e"
   },
   "collect/cardface.js": {
    "bytes": 19935,
@@ -57,8 +57,8 @@
    "sha256": "9c7110d9494842a7e660b0e5a5e297724383d47f10f2f9b4bc776f9e23a070b5"
   },
   "collect/doors-linking.js": {
-   "bytes": 18026,
-   "sha256": "3e78c4e38bc2731cd306a295378178db04c204275f8da9d737dd35d761252a81"
+   "bytes": 18570,
+   "sha256": "1a5f66f0100e9624a547ccf10ce756fd39d14e1901fd22c378e5b7e6c390ed74"
   },
   "collect/handover.js": {
    "bytes": 3173,
@@ -80,10 +80,6 @@
    "bytes": 9070,
    "sha256": "d7b372ffff8c3931fb8940a073fc435ca43fcf076af750b6ddfbcb2c62a06496"
   },
-  "crowd.mjs": {
-   "bytes": 54256,
-   "sha256": "b0432d8a3817fc1736fac57c58d04de8ae35151f0ba83c78535e4d3eb3afebd7"
-  },
   "facade-patch-shader.mjs": {
    "bytes": 21383,
    "sha256": "e7de84c5ba1851f17545367604a2d66b85363afb7b5f7e357f30c6ff9bc131f6"
@@ -100,17 +96,9 @@
    "bytes": 13310,
    "sha256": "86c081d7cb3ed88cef9667414eaa6024d4e99cf2f1cb1eea1ff45a4c9cec2c05"
   },
-  "game/atlas.js": {
-   "bytes": 26622,
-   "sha256": "2222d6735947d1c3b83f1b1c4f8b92a86f386bacf582a484b78312d2b87bca63"
-  },
-  "game/atlasview.js": {
-   "bytes": 9341,
-   "sha256": "a0f1f2edf29093b3aba24773ea3281012a53f5b94be5809decd030962ef35591"
-  },
   "game/bill.js": {
-   "bytes": 17665,
-   "sha256": "c39c8c4b4b436e4d9063832f03cec6d68f0ae18d45114d9754d0dc10c9618393"
+   "bytes": 18118,
+   "sha256": "6d5de6604270539cfa12956d52f1f2e30c29b2f3add3ebd508a68fa1640870f2"
   },
   "game/chain.js": {
    "bytes": 28880,
@@ -153,8 +141,8 @@
    "sha256": "52707b6827452bacc3172e81db739f3c61be5259eff5ca816e4fd0f791de2003"
   },
   "game/phase2.js": {
-   "bytes": 89698,
-   "sha256": "e443ab8d0ce599f1033938a3471a3cc77e23a983860e8af900e88e927ff6a8e8"
+   "bytes": 90411,
+   "sha256": "a72b4cde737579e5baa6a4596f968d75e1f8b9dc389ba3c7ce7b02da62e6ea09"
   },
   "game/plate.js": {
    "bytes": 31972,
@@ -163,10 +151,6 @@
   "game/run.js": {
    "bytes": 6468,
    "sha256": "7df087855a32c4c663a7a7341969c6b1ceca269e08799d9b1098629ab75e8415"
-  },
-  "game/runend.js": {
-   "bytes": 6235,
-   "sha256": "16d3f2e34bbe2e6cae0e241d201e30c7a2594689cfcafb1dc9d4d7702815f988"
   },
   "game/runendview.js": {
    "bytes": 4105,
@@ -197,8 +181,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 270208,
-   "sha256": "f6acb56d27e69e34b03888e32d16c0b4849647c7ad220fb73cd487efdff86bad"
+   "bytes": 270022,
+   "sha256": "d7d5fc732ba778d030a01bbdb1e0753ce736bd9412b3ff938cbc59372865a5a9"
   },
   "kerbs.mjs": {
    "bytes": 8260,

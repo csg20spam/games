@@ -5,15 +5,14 @@
  * (NOT the game's armed count, which is 22: this file carries 23 doors of which 22 are playable,
  * and sixteen is the set with a shopfront behind them that can be dealt. A reader who sees the
  * word "armed" takes it for the game's number, which is the mistake this header exists to stop.) The page
- * lists twelve streets: three arm nothing - Vaidya Marg, whose only door is BDR-075 and this
- * build cannot place it; and Swami Vivekanand Road and Waterfield Road, which have places in
- * the dataset and no doors at all.
+ * lists ELEVEN streets, of which ONE arms nothing: Vaidya Marg, whose only door is BDR-075 and
+ * this build cannot place it. Swami Vivekanand Road and Waterfield Road do arm doors - two
+ * each - which this header denied for half a day.
  *
- * This header said seventeen and ten for most of a day. Seventeen is how many doors the dataset
- * carries; sixteen is how many have a shopfront behind them and can be dealt. Ten is how many
- * streets have CARDS; nine have doors, and the tenth card street is the one BDR-075 sits on,
- * which is why the album page can list a street with a total of zero. A count in a comment is
- * still a count, and this one was read as authoritative twice before anyone checked it.
+ * Every count in this header was wrong at least once, and each time it was read as
+ * authoritative. Measured on the live build at 13:05 on 28 Dec: 11 streets, 22 armed doors,
+ * one street arming nothing. The numbers below are computed from CARD_DOORS rather than
+ * remembered, and STREETS.doors is now the armed count for that reason.
  *
  * SOURCES, and none of them memory:
  *   dishes, second dish, cuisine, English line, walk, order
@@ -129,22 +128,29 @@ export const DOORS = [
    from the seventeen doors, one entry per street they actually stand on, with the count each
    one carries. The unbuilt streets keep their verified dataset counts so the cover can still
    say how much is coming without pretending it is here. */
+const WITH_DISH = DOORS.map(d => ({ ...d, ...(DISHES[d.id] || { dish: '', also: '', fare: 10 }) }));
+
+/* the doors this build arms: a door is armed only if it has a shopfront behind it */
+export const CARD_DOORS = WITH_DISH.filter(d => d.playable);
+
+/* THE NAME LIST IS DECLARED, THE COUNT IS ARMED, AND THEY ARE NOT THE SAME SET. This counted
+   DOORS - all 23 declared - so Vaidya Marg read one door while the album, handed CARD_DOORS,
+   had none on it: its row then failed every condition downstream (total 0, hasDoors false,
+   locked false) and the street vanished from the cover instead of reading NOT YET, which is
+   exactly what the locked flag exists for. RK Patkar Marg read doors: 2 from here against the
+   collection's card_count: 1, which is the root of the cover-versus-page gap. One set supplies
+   the count the album draws, and it is the armed set. Nothing downstream counts DOORS. */
 const BUILT = [...new Set(DOORS.map(d => d.street))].sort();
 export const STREETS = BUILT.map(name => ({
   id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
   name,
-  doors: DOORS.filter(d => d.street === name).length
+  doors: CARD_DOORS.filter(d => d.street === name).length
 })).concat([
 ]);
 
 /* every armed door is on a street this build already draws, so there is no next street to
    send him to yet. Kept as an export because the album and the completion screen read it. */
 export const NEXT_ARMED = null;
-
-const WITH_DISH = DOORS.map(d => ({ ...d, ...(DISHES[d.id] || { dish: '', also: '', fare: 10 }) }));
-
-/* the doors this build arms: a door is armed only if it has a shopfront behind it */
-export const CARD_DOORS = WITH_DISH.filter(d => d.playable);
 
 /* kept, not armed, and named here so a later build can see what it would have to place
    in the world before these two can come back */

@@ -103,7 +103,10 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
   /* the streets as the page needs them: name, places, and the day the ink dried */
   function rows() {
     return streets.map(s => {
-      const mine = doors.filter(d => d.streetId === s.id || d.street === s.name);
+      /* THE ID ARM WAS DEAD. Zero of the 22 doors carry a streetId, so `d.streetId === s.id`
+         never matched and every attribution rested on the name string. A comparison that looks
+         safer than it is, is worse than none: it hides that the join is by name. */
+      const mine = doors.filter(d => d.street === s.name);
       /* A STREET COUNTS ITS STAMP CARDS, NOT EVERY CARD ON IT. RK Patkar Marg carries Bora Bora (a
          stamp card) and GOH JIA TING (a lane find), so counting both let the street be stamped by
          collecting GOH alone. THE GUARD MATTERS: four of the five non-stamp cards are the ONLY card
@@ -155,9 +158,14 @@ export function createAtlas(root, { streets = [], doors = [], save = null, notes
          this is a rule and not a table. */
       const nm = /^(.+?)\s*\((.+)\)\s*$/.exec(s.name || '');
       const rowName = nm ? (nm[2].trim().length < nm[1].trim().length ? nm[2].trim() : nm[1].trim()) : s.name;
+      /* LOCKED COMES FROM THE ARMED COUNT, NOT FROM A FIELD. A street with no armed door but
+         places in the dataset is a promise, and it reads NOT YET; deriving it here means the
+         cover cannot lose a street whose declared and armed counts disagree, which is how
+         Vaidya Marg disappeared. */
+      const locked = !mine.length;   /* no armed door on this street: a promise, not an empty row */
       return { id: s.id, name: rowName, fullName: s.name, total, done: all.length,
                need, stamp: !!stampCards.length, hasDoors: mine.length > 0,
-               locked: !!s.locked, walkIn: !!s.walkIn,
+               locked, walkIn: !!s.walkIn,
                finishedOn: finished ? longDay(finished) : null, finishedMs: finished };
     /* A STREET WITH NOTHING ON IT IS NOT A ROW. General Arun Kumar Vaidya Marg carries
        BDR-075, which this build cannot place, so the row read "no cards yet" on a street the

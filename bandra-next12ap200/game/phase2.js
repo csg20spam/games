@@ -603,10 +603,17 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
        been written yet (a card shown before the bill hook has seen a fare), the ledger's own
        paid column is the fallback, so the row is either right or absent. */
     const paidSum = (((s && s.fares) || []).reduce((a, f) => a + ((f && f.paid) || 0), 0));
-    if (anyPaid && !state.score && paidSum) state.score = paidSum;
+    /* THE CARD DERIVES WHAT IT SHOWS; IT DOES NOT WRITE THE SCORE. This used to seed state.score
+       with the RAW paidSum when it was still 0, and hookBill separately adds paid x rateFor(shift)
+       on every hand-over - so when the card painted before the bill hook had written, the raw
+       seed landed and then the multiplied add landed on top: the first shift counted twice, at
+       two different rates, under one label. Now the score has exactly one writer (the hook) and
+       the card falls back to the ledger's own paid column multiplied by this shift's rate, which
+       is the same law the hook applies. Nothing is added to state, so nothing can be added twice. */
+    const scoreForCard = state.score || (anyPaid ? Math.round(paidSum * rateFor(done)) : 0);
     const plan = state.lastPlan;
     const rows = plan
-      ? shiftLoop.cardRows({ fares: plan.fares, shiftIndex: done, score: anyPaid ? state.score : null, nextRate: rateFor(done + 1) })
+      ? shiftLoop.cardRows({ fares: plan.fares, shiftIndex: done, score: anyPaid ? scoreForCard : null, nextRate: rateFor(done + 1) })
       : { headline: shiftLoop.headlineFromStreets(shiftLoop.streetsFromLedger(s && s.fares)),
           streetsLine: shiftLoop.streetsFromLedger(s && s.fares).join(' \u00b7 '),
           /* NOT "SCORE" ANY MORE. The card now prints a score out of 1000 as its own block, and

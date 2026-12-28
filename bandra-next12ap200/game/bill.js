@@ -212,7 +212,12 @@ export function createBill(root, { onNext = null, onFree = null, freeRoam = fals
         : row('gate', 'STILL OPEN - ' + (Math.round(b.gate.left * 10) / 10) + ' s left, ' + (Math.round(b.gate.need * 10) / 10) + ' needed', { cold: true })) : '') +
       (b.spilled ? row('spilled at', (b.spillAt || 0) + ' m  -' + (b.fare - b.paid), { cold: true })
                  : (b.cold ? row(b.coldWord || 'cold', '-' + b.coldCost, { cold: true }) : '')) +
-      (b.paid !== b.fare ? row('FARE', '+' + b.paid, { strong: true }) : '');
+      /* ONE NOTION OF A FARE, HERE AND IN COMPLETE. COMPLETE admits a fare through
+         Number.isFinite(Number(b.fare)), which coerces, so the string "12" passes; this line then
+         compared b.paid !== b.fare strictly, so paid 12 against fare "12" was unequal, and the
+         slip printed the dish at +12 AND a FARE row at +12 - the one thing that row exists to
+         prevent. Both sides now read the fare as a number. */
+      (Number(b.paid) !== Number(b.fare) ? row('FARE', '+' + b.paid, { strong: true }) : '');
     /* NO BOTTOM LINE, AND NOTHING ABOUT THE ROUTER ON A RECEIPT. This row printed
        "linking road 0 of 17": 17 was the number of armed doors and 0 the album's collected
        count, so a bill showed chain-progress debug copy where a receipt says where he is.

@@ -485,7 +485,11 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
        away at this line. It prints only when it is fewer than the street's doors, because on a
        one-card street "1 for the stamp" is noise. */
     const needTxt = (!done && open && s.need && s.need < s.total) ? ' \u00b7 ' + s.need + ' for the stamp' : '';
-    const line = done ? cards(s.done || 0)
+    /* A STAMPED ROW PRINTS THE DENOMINATOR TOO. It used to print only what he held - "1 card" -
+       so a street whose stamp is earned with one of its two doors read as if that was all there
+       was, and the cover gave him no reason to walk back down it. The count was true and the
+       denominator was missing, and its absence is what leaves a player with no pointer. */
+    const line = done ? (s.done || 0) + ' of ' + cards(s.total || 0)
       : open ? (s.done || 0) + ' of ' + cards(s.total) + needTxt
       : s.total ? s.total + ' places' : 'no cards yet';
     ctx.fillText(line, M, y + smallSize + 8);
@@ -550,6 +554,21 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
     }
   });
 
+  /* WHAT IS STILL OUT, NAMED. full() needs every armed door, so a cover with all seven stamps
+     inked can still be four doors short and say nothing about it. This line is the album doing
+     its job - telling him where to go next - and it is drawn from the same rows the stamps are,
+     so the count and the pointer cannot disagree. */
+  const owing = streets.filter(s => s.finishedOn && (s.done || 0) < (s.total || 0));
+  if (owing.length) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(150,44,34,0.78)';
+    ctx.font = '700 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'left';
+    const txt = 'Still out: ' + owing.map(s => s.name + ' ' + (s.done || 0) + '/' + (s.total || 0)).join(' \u00b7 ');
+    const fittedOut = fitText(ctx, txt, PAGE_W - M * 2, 15, 11, '700', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
+    ctx.fillText(typeof fittedOut === 'number' ? txt : fittedOut, M, PAGE_H - 84);
+    ctx.restore();
+  }
   ctx.fillStyle = INK;
   ctx.font = '700 20px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'left';
