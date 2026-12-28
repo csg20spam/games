@@ -42,6 +42,19 @@ if (!doc || typeof doc.manifest !== 'object' || !doc.manifest) {
 }
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+
+/* buildId IS CHECKED HERE BECAUSE IT IS THE ONLY FIELD THAT NAMES THE BYTES. It is the first 12
+   hex of index.html's own sha256, so a manifest cannot carry a wrong one and pass: a fixture
+   whose build.json says "buildId":"NOT-THE-HASH-AT-ALL" used to exit 0, which meant the one
+   identifier the page prints and the record carries was unverified by the verifier. */
+let buildIdWant = null, buildIdBad = null;
+const idxPath = path.join(folder, 'index.html');
+if (!fs.existsSync(idxPath)) buildIdBad = 'no index.html to derive buildId from';
+else {
+  buildIdWant = sha(fs.readFileSync(idxPath)).slice(0, 12);
+  if (!doc.buildId) buildIdBad = 'build.json has no buildId (expected ' + buildIdWant + ')';
+  else if (doc.buildId !== buildIdWant) buildIdBad = 'build.json says buildId ' + doc.buildId + ' but index.html hashes to ' + buildIdWant;
+}
 const entries = Object.entries(doc.manifest);
 const mismatch = [], missing = [], sized = [];
 let ok = 0;
@@ -83,7 +96,8 @@ for (const s of sized) console.log(`   SIZE     ${s.rel}: manifest ${s.expected}
 for (const m of missing) console.log(`   MISSING  ${m} is in the manifest, not on disk`);
 for (const u of unlisted) console.log(`   UNLISTED ${u} is on disk, not in the manifest`);
 
-const bad = mismatch.length + missing.length + sized.length + unlisted.length;
+const bad = mismatch.length + missing.length + sized.length + unlisted.length + (buildIdBad ? 1 : 0);
+if (buildIdBad) console.log(`   BUILDID  ${buildIdBad}`);
 if (bad) {
   console.log(`FAIL: ${bad} problem${bad === 1 ? '' : 's'} - ${mismatch.length} mismatch, ${sized.length} size, ${missing.length} missing, ${unlisted.length} unlisted`);
   process.exit(1);

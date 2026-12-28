@@ -174,28 +174,7 @@ if [ ! -f "$BOOTF" ]; then
   echo "FAIL: $FOLDER carries no boot-check.json - a build nobody drove is not published" >&2
   exit 1
 fi
-node - "$BOOTF" "$FOLDER" <<'JSBOOT' || exit 1
-const fs = require('fs');
-const [file, folder] = process.argv.slice(2);
-let b;
-try { b = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { console.error('FAIL: boot-check.json is not JSON: ' + e.message); process.exit(1); }
-const want = folder.split('/').pop();
-const bad = [];
-if (b.folder !== want) bad.push('folder is ' + JSON.stringify(b.folder) + ', expected ' + JSON.stringify(want));
-if (!b.commit || typeof b.commit !== 'string') bad.push('no commit');
-if (!b.at || isNaN(Date.parse(b.at))) bad.push('no timestamp');
-if (typeof b.consoleErrors !== 'number') bad.push('no consoleErrors count');
-if (typeof b.consoleWarns !== 'number') bad.push('no consoleWarns count');
-if (!b.drove || typeof b.drove !== 'string' || b.drove.trim().length < 8) bad.push('no line saying what was driven');
-/* THE ONE SIGNAL THAT SAYS A BUILD HAS NO FARES IN IT. index sets window.__jobError when the job
-   layer fails on first load, and until now nothing read it - a build with a dead job layer
-   published green. The record must carry the field, and the gate refuses it when it is set. */
-if (!('jobError' in b)) bad.push('no jobError field (true, false or the message)');
-else if (b.jobError) bad.push('the job layer failed on load: ' + String(b.jobError).slice(0, 120));
-if (b.consoleErrors > 0) bad.push('the driven run logged ' + b.consoleErrors + ' console error(s)');
-if (bad.length) { bad.forEach(x => console.error('FAIL: boot-check.json: ' + x)); process.exit(1); }
-console.log('   driven: ' + b.drove + ' (errors ' + b.consoleErrors + ', warns ' + b.consoleWarns + ')');
-JSBOOT
+node gate-boot-check.mjs "$BOOTF" "$FOLDER" || exit 1
 
 echo "== 3c/4 build.json manifest"
 node make-build-json.mjs "$FOLDER"

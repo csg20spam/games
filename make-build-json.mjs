@@ -30,6 +30,12 @@ try { SHA = execSync('git rev-parse HEAD', { cwd: folder }).toString().trim(); }
    than no record. boot-check.json is now written by boot-check.mjs, which measures the served bytes
    and carries its own timestamp, the commit and the sha256 of the index.html it loaded. */
 walk(folder, '');
-const doc = { build: path.basename(folder), commit: SHA, files: Object.keys(out).length, manifest: out };
+/* A BUILD ID THAT CANNOT DRIFT FROM THE BYTES. The commit field is the commit that carried the
+   folder WHEN THIS MANIFEST WAS GENERATED, which is the parent of the commit that publishes it -
+   that is why live once read commit cbe4e8d6 while the folder was 165290cd. buildId is derived
+   from index.html's own sha256, so it always names the bytes it sits beside, and the page prints
+   it from this file rather than from the world's stamp. */
+const buildId = (out['index.html'] ? out['index.html'].sha256 : '').slice(0, 12) || 'no-index';
+const doc = { build: path.basename(folder), buildId, commit: SHA, files: Object.keys(out).length, manifest: out };
 fs.writeFileSync(path.join(folder, 'build.json'), JSON.stringify(doc, null, 1) + '\n');
 console.log('   build.json: ' + doc.files + ' files, ' + fs.statSync(path.join(folder, 'build.json')).size + ' bytes');

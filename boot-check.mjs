@@ -45,7 +45,7 @@ async function oneRun(i){
   await cmd('Network.setCacheDisabled',{cacheDisabled:true});
   await cmd('Emulation.setCPUThrottlingRate',{rate:4});
   await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`
-window.__BC={err:0,warn:0,drivable:null};
+window.__BC={err:0,warn:0,drivable:null,job:false,jobError:false};
 (function(){
   var e=console.error, w=console.warn;
   console.error=function(){window.__BC.err++;return e.apply(this,arguments);};
@@ -53,14 +53,17 @@ window.__BC={err:0,warn:0,drivable:null};
   window.addEventListener('error',function(){window.__BC.err++;});
   var iv=setInterval(function(){
     if(window.__booted && window.__world && window.__world.input){
-      window.__BC.drivable=Math.round(performance.now()); clearInterval(iv);
+      window.__BC.drivable=Math.round(performance.now());
+      window.__BC.job=!!(window.__job);
+      window.__BC.jobError=window.__jobError || false;
+      clearInterval(iv);
     }
   },10);
 })();`});
   await cmd('Page.navigate',{url:URL},30000);
   for(let k=0;k<45;k++){await sleep(400);const v=await ev('window.__BC && window.__BC.drivable!==null',6000);if(v===true)break;}
   await sleep(1500);
-  const out=await ev('JSON.stringify({drivable:window.__BC.drivable,err:window.__BC.err,warn:window.__BC.warn})');
+  const out=await ev('JSON.stringify({drivable:window.__BC.drivable,err:window.__BC.err,warn:window.__BC.warn,job:window.__BC.job,jobError:window.__BC.jobError})');
   bye();
   try{return JSON.parse(out);}catch(e){return null;}
 }
@@ -118,6 +121,20 @@ doc.measured = {
   warns: runs.reduce((a,b)=>a+b.warn,0),
   method: 'headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of ' + runs.length + ' runs; every run is listed in runs_ms.'
 };
+/* ONE RECORD, TWO READERS. publish.sh's gate has always read a flat record (commit, at,
+   consoleErrors, consoleWarns, drove, jobError) while this script wrote a measured block, so the
+   gate refused every current record - a stale gate, not a bad build. The flat fields are written
+   here, derived from the same runs, so the gate keeps its teeth: jobError is now sampled from the
+   page at the drivable frame and a build with a dead job layer still cannot pass. */
+doc.commit = SHA;
+doc.at = now;
+doc.consoleErrors = doc.measured.errors;
+doc.consoleWarns = doc.measured.warns;
+doc.drove = 'headless Chrome loaded the build to its first drivable frame (__booted and world.input live), ' + runs.length + ' cold runs at 4x CPU throttle, 390x844 DPR 2, mobile and touch emulation';
+doc.jobError = runs.some(r => r.jobError) ? String(runs.find(r => r.jobError).jobError).slice(0, 200) : false;
+doc.jobMounted = runs.every(r => r.job === true);
+if (!doc.jobMounted) doc.jobError = doc.jobError || 'the job layer never mounted (window.__job absent at the drivable frame)';
+doc.served_kind = /^https?:\/\/(127\.0\.0\.1|localhost)/.test(URL) ? 'a local static server serving this folder; the bytes hashed here are the bytes that ship (sha256 equal), verified against the CDN after the push' : 'the CDN';
 fs.writeFileSync(path, JSON.stringify(doc, null, 1) + '\n');
 console.log('drivable_ms median ' + drivable + ' of ' + JSON.stringify(runs.map(r=>r.drivable)) +
             ', errors ' + doc.measured.errors + ', warns ' + doc.measured.warns +
