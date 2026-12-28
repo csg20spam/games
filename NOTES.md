@@ -502,3 +502,24 @@ the daily clock or anything else calls preset(), a shadow baked for 52/128 point
 10/22 and that reads worse than no shadow. Before shipping any bake, find out whether preset() is ever called at
 runtime; if it is, the bake has to be regenerated on the switch (one 1024 texture, milliseconds) or the shadow has to be
 computed per fragment from the box list instead of baked.
+
+## The spawn heading was checked and is benign (28 Dec 09:50)
+
+The declared spawn pose is -5.69,-17.43 heading -89.2 deg, with pavement under it, and it is real. But the
+placement routine wins before the first frame the player sees: by frame 1 the car is at -2.16,-16.66 heading
+-176.5 deg with the console line "placed on the road: ... facing -176 deg (road -173 deg, clear 0 m; at the job)",
+the heading is unchanged at frames 1, 2, 5 and 60, and 60 frames of full throttle from there travel 18.14 m
+ending at 9.79 m/s, then 33.73 m more at 11.27 m/s, 51.9 m total with nothing in the way. No defect at spawn.
+
+A "fix" was written and REVERTED, and the reason is the instrument lesson. I read the car's pose a few frames
+after boot on the served build, saw -89.2 deg, and concluded the nudge's write was being overwritten by
+placeAutoNearPlayer. It was not: boot reports __booted before the frame the nudge runs in, so the pose I read
+was the pose before the placement, not the build's settled pose. Worse, my local run of the edited tree took a
+DIFFERENT branch of spawnHeading - "down the road, job is 116 deg off" rather than "at the job" - because the
+door list was not armed yet at that moment, so the local run was measuring a branch the served build does not
+take. 158 deg, the heading that branch produces, is the heading the errand lane's drive hit a building along
+15 m out.
+
+Two rules out of it. A pose read from a page is only the pose at that frame, so a spawn question is answered by
+a frame trace, not by one read. And a local tree is not the served build when a module arms asynchronously:
+compare the console lines, not just the geometry, before calling a local run a reproduction.
