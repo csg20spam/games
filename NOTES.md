@@ -446,6 +446,8 @@ Five numbers tonight were true where they were written and false where they were
 - below 20 fps on a phone: SwiftShader software-rasteriser runs, no device ever measured. The dt clamp is real; the frame rate was never measured.
 - 3.61, 8.16 and 1.87 per cent of facade pixels: measured in a harness page where the module was the only thing on those materials, never on the served build.
 - patched 0 on the served build: the mount-time stats print, before any frame had compiled a material. The post-render verify() read patched 4, verified true, stillOurs true.
+- a before/after pair whose pictures came from Page.captureScreenshot while the numbers came from readPixels: the screenshot composites the page and can return a later frame, so a pedestrian walked through one image and not the other. A capture must come from the same code that diffed it - write the PNG out of the buffer - or the picture and the number are about different frames.
+- a median of two runs, written twice into a boot record as if it were a median (19,431 then 19,532) while the other run on the same bytes was 13.3 s. The median of two is a choice. The routine now refuses to write one from fewer than three.
 
 The rule that catches all five: read the served build's own console after a frame, and quote the number the product produces, not the number the instrument produces. When a module can report a state before that state exists, make the module refuse to print it - a mount print that says "patched 0" reads as a failure and cost a lane an hour.
 
