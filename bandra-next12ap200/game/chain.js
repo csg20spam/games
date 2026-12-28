@@ -169,10 +169,16 @@ export function createChain({ doors, handover, card, save = null, onServe = null
          The street is the one most of the plan's doors are on, so the number and the name are
          about the same road. If the plan is empty or names no street, it falls back to the whole
          world rather than printing a count about nothing. */
-      const byStreet = {};
-      for (const d of doors) { const k = d.street || ''; byStreet[k] = (byStreet[k] || 0) + 1; }
-      let streetName = '', streetDoors = 0;
-      for (const k of Object.keys(byStreet)) if (byStreet[k] > streetDoors) { streetDoors = byStreet[k]; streetName = k; }
+      /* THE STREET IS THE ONE HE JUST FINISHED, NOT THE BIGGEST ONE IN THE WORLD. This counted
+         the chain's whole 22-door list and took the largest, so 16th Road - the only six-door
+         street - won every single time: finish Linking Road and the card read "6 of 6" and
+         "Every card on Padmashree Mohammed Rafi Marg (16th Road) is in the album". The previous
+         version passed the plan's length and the shift's served list, which drifted; this one
+         stopped the drift by fixing the answer. A Set keeps insertion order, so the last door
+         added to `served` is the door that finished the shift, and its street is the street. */
+      const lastId = [...served].pop();
+      const lastDoor = lastId ? world.find(x => x.id === lastId) : null;
+      const streetName = (lastDoor && lastDoor.street) || '';
       const onStreet = streetName ? world.filter(d => (d.street || '') === streetName) : world;
       const held = onStreet.filter(d => seenOf(d.id) > 0).map(d => d.id);
       if (onComplete) onComplete({ served: held, total: onStreet.length, street: streetName });
