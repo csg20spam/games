@@ -8,9 +8,34 @@ import crypto from 'crypto';
 const folder = process.argv[2];
 if (!folder) { console.error('usage: node verify-manifest.mjs <build-folder> [base-url]'); process.exit(2); }
 const doc = JSON.parse(fs.readFileSync(folder + '/build.json', 'utf8'));
-const base = (process.argv[3] || ('https://csg20spam.github.io/games/' + folder.replace(/\/$/, '') + '/')).replace(/\/?$/, '/');
 const entries = Object.entries(doc.manifest || {});
 if (!entries.length) { console.error('   manifest: EMPTY - nothing to verify'); process.exit(1); }
+const LOCAL = process.argv.includes('--local');
+const base = LOCAL ? null : (process.argv[3] || ('https://csg20spam.github.io/games/' + folder.replace(/\/$/, '') + '/')).replace(/\/?$/, '/');
+if (LOCAL) {
+  /* THE GUARD RUNS AT THE FRONT OF THE PUBLISH NOW. Before this, it only ran afterwards, which told you the
+     record was broken once the bytes were already live - three times in one night. --local checks the record
+     against the tree about to be pushed, so a deploy whose record does not describe it cannot happen. */
+  const bad = [];
+  let ok = 0;
+  for (const [path, want] of entries) {
+    try {
+      const buf = fs.readFileSync(folder + '/' + path);
+      const sha = crypto.createHash('sha256').update(buf).digest('hex');
+      if (buf.length !== want.bytes || sha !== want.sha256) {
+        bad.push(path + ' local ' + buf.length + 'B ' + sha.slice(0, 16) + ' vs record ' + want.bytes + 'B ' + String(want.sha256).slice(0, 16));
+      } else ok++;
+    } catch (e) { bad.push(path + ' unreadable: ' + e.message); }
+  }
+  if (bad.length) {
+    console.error('   manifest: REFUSED - ' + bad.length + ' of ' + entries.length + ' files do not match the record; regenerate build.json before deploying');
+    for (const b of bad.slice(0, 12)) console.error('     ' + b);
+    process.exit(1);
+  }
+  console.log('   manifest: OK to deploy - ' + ok + ' of ' + entries.length + ' local files match build.json');
+  process.exit(0);
+}
+
 
 /* A MANIFEST CHECK INSIDE A PUBLISH WINDOW IS A GUARANTEED FALSE POSITIVE: the served document changes
    before the served build.json does, so for two or three minutes the record legitimately describes bytes
