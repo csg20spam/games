@@ -1,67 +1,97 @@
 /* crowd-jitter.mjs — item 08, the cheap pass: per-figure yaw and tilt, nothing rebuilt.
+ * Writes a small deterministic rotation into each instance matrix: yaw up to +-yaw about the figure's up
+ * axis, tilt up to +-tilt about its forward axis. Position, scale and stance untouched, so nobody leaves
+ * the pavement. No geometry, material or draw-call change, and it does not touch crowd.mjs.
  *
- * WHY. The pedestrians are instanced copies of one 312-vertex figure with no per-person variation, so a
- * row of them reads as stamped. This writes a small deterministic rotation into each instance matrix:
- * a yaw of up to +-yaw radians about the figure's own up axis, and a tilt of up to +-tilt radians about
- * its own forward axis. Position, scale and stance are untouched, so no one leaves the pavement and the
- * silhouette does not change.
+ * NAME ONLY. An earlier version also took any unnamed instanced mesh with 280..400 vertices; on
+ * 06421854131c that caught 25 bayWindows, 2 bins, 13 traffic-bike and 7 traffic-pillion. stats.skipped
+ * counts what was passed over, so a rename shows up as a number instead of as silence.
  *
- * WHAT IT DOES NOT DO. No geometry edit, no new mesh, no material change, no draw call change, and it
- * does not touch crowd.mjs - it only rewrites instance matrices of the meshes already in the scene.
- * The eye band is a separate pass and is not in this file.
+ * CAPACITY, NOT obj.count. obj.count on these meshes is the distance-LOD draw count, not the crowd's
+ * size: standingFigures measured 23,902 slots with count 66 in one session and count 23,902 in another.
+ * A pass that walks count dresses whatever the LOD happened to be drawing - measured 1,186 of 25,022
+ * slots on the served build, which leaves 23,836 figures stamped until the LOD swaps them in. Walking
+ * instanceMatrix.count dresses every slot once; the undrawn ones cost a buffer write and nothing else.
  *
- * NAME ONLY, AND THAT IS DELIBERATE. Earlier versions also selected any unnamed instanced mesh whose
- * vertex count fell in 280..400, as a fallback for a figure mesh that lost its name. Measured on build
- * 06421854131c, that window caught four meshes that are not people: 25 bayWindows (288 verts), 2 bins
- * (360), 13 traffic-bike (336) and 7 traffic-pillion (360) - 47 instances, 3.8 per cent of the 1,233 the
- * pass touched, yawed up to 9 degrees off their walls and roads. A wrong rotation nobody notices until
- * they look closely is worse than a figure left unjittered, so the window is gone. If a future build
- * renames a figure mesh, it shows up in stats.skipped instead of being silently rotated.
+ * RE-APPLY. Per mesh it records how many instances it has rotated and rotates only the new ones, which is
+ * idempotent because the rotation is a function of the index alone. One delayed re-apply catches a mesh
+ * that arrives after the mount (figureBillboards landed 3 s late on one measured load). Every
+ * application is logged, so the last line in the console is what was actually applied.
  */
 export function mountCrowdJitter({ scene, THREE, options = {} } = {}) {
   THREE = THREE || window.__THREE;
-  const o = { yaw: 0.16, tilt: 0.035, seed: 7.0,
+  const o = { yaw: 0.16, tilt: 0.035, seed: 7.0, recheckMs: 3000, log: true,
     namePattern: /^(pedestrians-|standingFigures$|figureBillboards|billboard$)/, ...options };
-  // drawn and capacity are both reported because "instances" alone reads as capacity to anyone who did
-  // not write this: a lane quoted 29,388 for a pass that touched 1,233 drawn instances (29,794 slots).
-  const stats = { instancedMeshes: 0, matched: 0, drawn: 0, capacity: 0, touched: 0, skipped: 0,
-    yaw: o.yaw, tilt: o.tilt };
-  const done = [];
+  const stats = { instancedMeshes: 0, matched: 0, rotated: 0, capacity: 0, added: 0, applications: 0,
+    skipped: 0, yaw: o.yaw, tilt: o.tilt };
+  const seen = new Map();                     // mesh -> { saved, applied }
   const h1 = (n) => { const s = Math.sin(n) * 43758.5453123; return s - Math.floor(s); };
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  const qy = new THREE.Quaternion(), qt = new THREE.Quaternion(), dq = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(1, 0, 0);
 
-  scene.traverse((obj) => {
-    if (!obj.isInstancedMesh || !obj.geometry) return;
-    stats.instancedMeshes++;
-    if (!o.namePattern.test(obj.name || '')) { stats.skipped++; return; }   // an unnamed mesh is not ours
-    stats.matched++;
-    const n = obj.count;                       // instances actually drawn
-    stats.drawn += n;
-    stats.capacity += obj.instanceMatrix.count; // slots allocated, which is what gets uploaded
-    const saved = new Float32Array(obj.instanceMatrix.array);       // for dispose
-    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-    const qy = new THREE.Quaternion(), qt = new THREE.Quaternion(), dq = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(1, 0, 0);
-    for (let i = 0; i < n; i++) {
+  function rotateTail(obj, e, from, to) {     // delta depends on i only, so the tail equals a full pass
+    const arr = obj.instanceMatrix.array;
+    for (let i = from; i < to; i++) {
+      e.saved.set(arr.subarray(i * 16, i * 16 + 16), i * 16);
       obj.getMatrixAt(i, m);
       m.decompose(p, q, s);
-      const a = h1(i * 12.9898 + o.seed) * 2 - 1;                   // -1..1
+      const a = h1(i * 12.9898 + o.seed) * 2 - 1;
       const b = h1(i * 78.233 + o.seed * 3.7) * 2 - 1;
       qy.setFromAxisAngle(up, a * o.yaw);
       qt.setFromAxisAngle(fwd, b * o.tilt);
       dq.copy(qy).multiply(qt);
-      q.multiply(dq);                                               // local rotation, keeps the stance
+      q.multiply(dq);
       m.compose(p, q, s);
       obj.setMatrixAt(i, m);
-      stats.touched++;
     }
     obj.instanceMatrix.needsUpdate = true;
-    done.push({ obj, saved });
-  });
+  }
+
+  function apply() {
+    let added = 0, instanced = 0, matched = 0, skipped = 0;
+    scene.traverse((obj) => {
+      if (!obj.isInstancedMesh || !obj.geometry) return;
+      instanced++;
+      if (!o.namePattern.test(obj.name || '')) { skipped++; return; }
+      matched++;
+      let e = seen.get(obj);
+      if (!e || e.saved.length !== obj.instanceMatrix.array.length) {
+        e = { saved: new Float32Array(obj.instanceMatrix.array), applied: 0 };
+        seen.set(obj, e);
+      }
+      const n = obj.instanceMatrix.count;     // every slot, not the LOD's current draw count
+      if (n > e.applied) { rotateTail(obj, e, e.applied, n); added += n - e.applied; e.applied = n; }
+    });
+    let rotated = 0, capacity = 0;
+    for (const [obj, e] of seen) {
+      if (!obj.parent && obj !== scene) continue;
+      rotated += e.applied; capacity += obj.instanceMatrix.count;
+    }
+    stats.instancedMeshes = instanced; stats.matched = matched; stats.skipped = skipped;
+    stats.rotated = rotated; stats.capacity = capacity; stats.added = added;
+    if (added > 0) {
+      stats.applications++;
+      if (o.log) console.log('[crowd-jitter] applied ' + JSON.stringify({
+        meshes: matched, rotated, capacity, added, applications: stats.applications }));
+    }
+    return added;
+  }
+
+  apply();
+  let timer = (typeof setTimeout === 'function')
+    ? setTimeout(() => { timer = null; apply(); }, o.recheckMs) : null;
 
   const dispose = () => {
-    done.forEach((d) => { d.obj.instanceMatrix.array.set(d.saved); d.obj.instanceMatrix.needsUpdate = true; });
-    const n = done.length; done.length = 0; stats.touched = 0; return { restored: n };
+    if (timer) { clearTimeout(timer); timer = null; }
+    let restored = 0;
+    for (const [obj, e] of seen) {
+      obj.instanceMatrix.array.set(e.saved.subarray(0, Math.min(e.saved.length, obj.instanceMatrix.array.length)));
+      obj.instanceMatrix.needsUpdate = true; restored++;
+    }
+    seen.clear(); stats.rotated = 0; stats.capacity = 0;
+    return { restored };
   };
-  return { stats, dispose };
+  return { stats, apply, dispose };   // apply() is exposed so a host can drive it from its own hook
 }
 export default mountCrowdJitter;

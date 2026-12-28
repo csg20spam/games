@@ -46,7 +46,7 @@ export function createBill(root, { onNext = null, onFree = null, freeRoam = fals
       'padding:11px 12px 0;border-radius:2px;box-shadow:0 12px 30px rgba(0,0,0,.45);' +
       'font:600 10.5px/1.42 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer';
     card.innerHTML =
-      '<div class="h" style="font:800 9.5px/1 system-ui,sans-serif;letter-spacing:.16em;color:' + FADED + '">JOB 1</div>' +
+      '<div class="h" style="font:800 9.5px/1 system-ui,sans-serif;letter-spacing:.16em;color:' + FADED + '">JOB</div>' +
       '<div class="shop" style="font:800 10.5px/1.15 system-ui,sans-serif;letter-spacing:.1em;margin-top:7px"></div>' +
       '<div class="dish" style="font:800 15px/1.15 system-ui,sans-serif;margin:2px 0 9px"></div>' +
       '<div class="r1"></div>' +
@@ -66,6 +66,7 @@ export function createBill(root, { onNext = null, onFree = null, freeRoam = fals
     wrap.appendChild(card);
     root.appendChild(wrap);
     els = {
+      h: card.querySelector('.h'),
       shop: card.querySelector('.shop'), dish: card.querySelector('.dish'),
       r1: card.querySelector('.r1'), r2: card.querySelector('.r2')
     };
@@ -128,6 +129,13 @@ export function createBill(root, { onNext = null, onFree = null, freeRoam = fals
       return;
     }
     if (!wrap) build();
+    /* THE HEADER NAMED A FARE THAT WAS NOT THIS ONE. It was the literal "JOB 1" written into the
+       innerHTML when the card was built and never touched again, so every payoff in the build
+       printed JOB 1 - the second fare's receipt said JOB 1 on a card whose own body said the same
+       thing about a different shop. The number now comes from the fare the slip is for (index
+       passes it: the day's fare index while a daily is on, the ledger's count in free play) and
+       is absent when neither knows, because "JOB" alone is honest and "JOB 1" twice is not. */
+    els.h.textContent = (Number(b && b.n) > 0) ? 'JOB ' + Math.floor(Number(b.n)) : 'JOB';
     els.shop.textContent = String(b.shop || '').toUpperCase();
     els.dish.textContent = b.dish + ', to the table';
     /* THE COMPARISON SITS ON ONE LINE, NEXT TO THE NUMBER IT IS COMPARED AGAINST.

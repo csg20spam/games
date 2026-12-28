@@ -1,6 +1,6 @@
 {
  "folder": "bandra-next12ap200",
- "served": "http://127.0.0.1:8315/bandra-next12ap200/index.html",
+ "served": "http://127.0.0.1:8321/bandra-next12ap200/index.html",
  "recorded_against": "the served bytes, not a local server",
  "path": "/games/bandra-next12ap200/",
  "what_it_is": "198's carve and doors, the fareIdentity accounting fix, the two dish strings and the five audit fixes. shop-uv is IN, re-landed as a performance rewrite - the record said PULLED and that stopped being true at commit 50c30615, so it is corrected here rather than left standing.",
@@ -15,14 +15,14 @@
   "char": "DRIVING"
  },
  "measured": {
-  "at": "2026-12-28T15:35:03.577+05:30",
-  "commit": "4207e214f4f524b45b489aa7a8c6c7ac4bf6923d",
-  "served_index_sha256": "95874eeef8e84e0b5a7025df7c1cb6e6a161acf73b325a452092abaf375521df",
-  "drivable_ms": 14964,
+  "at": "2026-12-28T16:17:38.317+05:30",
+  "commit": "364c983455e2a5dcea841993ada5bee842b88702",
+  "served_index_sha256": "ba68b767bcf98ef8bfff8149c90e08878f6ec94572c9303f312fd1fceea3ec78",
+  "drivable_ms": 14704,
   "runs_ms": [
-   15122,
-   14964,
-   14454
+   14804,
+   14702,
+   14704
   ],
   "errors": 0,
   "warns": 0,
@@ -34,6 +34,6 @@
  "jobError": false,
  "jobMounted": true,
  "served_kind": "a local static server serving this folder; the bytes hashed here are the bytes that ship (sha256 equal), verified against the CDN after the push",
- "commit": "4207e214f4f524b45b489aa7a8c6c7ac4bf6923d",
- "at": "2026-12-28T15:35:03.577+05:30"
+ "commit": "364c983455e2a5dcea841993ada5bee842b88702",
+ "at": "2026-12-28T16:17:38.317+05:30"
 }
