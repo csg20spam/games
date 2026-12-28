@@ -511,7 +511,9 @@ placement routine wins before the first frame the player sees: by frame 1 the ca
 the heading is unchanged at frames 1, 2, 5 and 60, and 60 frames of full throttle from there travel 18.14 m
 ending at 9.79 m/s, then 33.73 m more at 11.27 m/s, 51.9 m total with nothing in the way. No defect at spawn.
 
-A "fix" was written and REVERTED, and the reason is the instrument lesson. I read the car's pose a few frames
+A "fix" was written and then pulled back from next12ap200 (it stays only as a controlled experiment on the
+throwaway path /bandra-spawnfix/, unlinked from the alias, to be driven head to head against the served build),
+and the reason is the instrument lesson. I read the car's pose a few frames
 after boot on the served build, saw -89.2 deg, and concluded the nudge's write was being overwritten by
 placeAutoNearPlayer. It was not: boot reports __booted before the frame the nudge runs in, so the pose I read
 was the pose before the placement, not the build's settled pose. Worse, my local run of the edited tree took a
