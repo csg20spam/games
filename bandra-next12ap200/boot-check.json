@@ -1,30 +1,30 @@
 {
-  "folder": "bandra-next12ap200",
-  "served": "https://csg20spam.github.io/games/bandra-next12ap200/",
-  "recorded_against": "the served bytes, not a local server",
-  "path": "/games/bandra-next12ap200/",
-  "what_it_is": "198's carve and doors, the fareIdentity accounting fix, the two dish strings and the five audit fixes. shop-uv is IN, re-landed as a performance rewrite - the record said PULLED and that stopped being true at commit 50c30615, so it is corrected here rather than left standing.",
-  "accounting_fix": "192's reload dedupe called fareIdentity from the frame loop, which cannot see a const declared in the ledger's own block - the same scope trap the file documents two lines above for the ledger itself. The call threw \"fareIdentity is not defined\" between the accepted hand-over and the write, so from 192 onward a delivered fare drew its receipt and recorded nothing. fareIdentity is now handed out on window beside the ledger and both call sites go through window.",
-  "accounting_proof": "on the SERVED page: a hand-over drove phase carrying -> done, handOver ACCEPTED (#1), and the ledger went 0 -> 1 with one row - shop Bora Bora, dish African Grilled Chicken, paid 21, cold false, fareKey 'fare:Bora Bora:African Grilled Chicken', netLeft 43, bonus 11, spilled false, carriedDist 30 - score 21, handovers 1, and no fareIdentity throw in the console. LIMIT: the carry was forced (carriedDist and carriedFor set to satisfy the hand-over's own gate) because a 138 m driven carry does not fit this harness at about a second a sim tick. It proves the accounting path, not a fully driven fare.",
-  "shop_uv": "RE-LANDED as a performance rewrite, not the 199 attempt. streetNormal now reads a uniform 20 m grid built once from the same 2,504 road points instead of scanning all of them per face - 123.3 million distance tests per mount became one grid read. The lane's gate, run inside the real code path with the original scan alongside the grid on every call: 49,228 faces, 0 differing nearest-point results; 501,296 uv values across 113 meshes bit-identical, 0 differing; revAfter 0. On the served build the mount runs and reports faces 49,028, fixed 49,028, written 129,075, revAfter 0, window.__shopUVError null, and the success line prints instead of the off line. THE EYE CHECK ON THE BOARDS IS STILL OUTSTANDING: revAfter 0 is a claim about uv values, not about whether a board reads the right way round, and the 199 failure was visual - 8 of 33 readable shop names reversed on 198 against 21 of 33 on 199, three unreadable and one sheared at the dessert cluster (BDR-258). That check is on the playthrough lane, which is the one that drives.",
-  "known_limits": "The driven-fare proof is the playthrough lane's. The two dish strings are in CARD_DOORS; rupee prices are not in the build and live in the dish-set document until a wallet exists.",
-  "plate_readout": {
-    "at": "2026-12-27T05:25:23+05:30",
-    "method": "read off the plate canvas by eye on the served page",
-    "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -139.3",
-    "char": "DRIVING"
-  },
-  "measured": {
-    "at": "2026-12-28T05:24:02.705+05:30",
-    "commit": "22684606133f1a1dfc09edce54e7da0c761e7b86",
-    "served_index_sha256": "096209bd078bea234329c472c0123a89e02edcf00b7835d21fbba70e19ec5acd",
-    "drivable_ms": 13715,
-    "runs_ms": [
-      12990,
-      13715
-    ],
-    "errors": 0,
-    "warns": 0,
-    "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 2 runs; every run is listed in runs_ms."
-  }
+ "folder": "bandra-next12ap200",
+ "served": "https://csg20spam.github.io/games/bandra-next12ap200/",
+ "recorded_against": "the served bytes, not a local server",
+ "path": "/games/bandra-next12ap200/",
+ "what_it_is": "198's carve and doors, the fareIdentity accounting fix, the two dish strings and the five audit fixes. shop-uv is IN, re-landed as a performance rewrite - the record said PULLED and that stopped being true at commit 50c30615, so it is corrected here rather than left standing.",
+ "accounting_fix": "192's reload dedupe called fareIdentity from the frame loop, which cannot see a const declared in the ledger's own block - the same scope trap the file documents two lines above for the ledger itself. The call threw \"fareIdentity is not defined\" between the accepted hand-over and the write, so from 192 onward a delivered fare drew its receipt and recorded nothing. fareIdentity is now handed out on window beside the ledger and both call sites go through window.",
+ "accounting_proof": "on the SERVED page: a hand-over drove phase carrying -> done, handOver ACCEPTED (#1), and the ledger went 0 -> 1 with one row - shop Bora Bora, dish African Grilled Chicken, paid 21, cold false, fareKey 'fare:Bora Bora:African Grilled Chicken', netLeft 43, bonus 11, spilled false, carriedDist 30 - score 21, handovers 1, and no fareIdentity throw in the console. LIMIT: the carry was forced (carriedDist and carriedFor set to satisfy the hand-over's own gate) because a 138 m driven carry does not fit this harness at about a second a sim tick. It proves the accounting path, not a fully driven fare.",
+ "shop_uv": "RE-LANDED as a performance rewrite, not the 199 attempt. streetNormal now reads a uniform 20 m grid built once from the same 2,504 road points instead of scanning all of them per face - 123.3 million distance tests per mount became one grid read. The lane's gate, run inside the real code path with the original scan alongside the grid on every call: 49,228 faces, 0 differing nearest-point results; 501,296 uv values across 113 meshes bit-identical, 0 differing; revAfter 0. On the served build the mount runs and reports faces 49,028, fixed 49,028, written 129,075, revAfter 0, window.__shopUVError null, and the success line prints instead of the off line. THE EYE CHECK ON THE BOARDS IS STILL OUTSTANDING: revAfter 0 is a claim about uv values, not about whether a board reads the right way round, and the 199 failure was visual - 8 of 33 readable shop names reversed on 198 against 21 of 33 on 199, three unreadable and one sheared at the dessert cluster (BDR-258). That check is on the playthrough lane, which is the one that drives.",
+ "known_limits": "The driven-fare proof is the playthrough lane's. The two dish strings are in CARD_DOORS; rupee prices are not in the build and live in the dish-set document until a wallet exists.",
+ "plate_readout": {
+  "at": "2026-12-27T05:25:23+05:30",
+  "method": "read off the plate canvas by eye on the served page",
+  "plate": "BORA BORA / 43 m / BEHIND LEFT / bear -139.3",
+  "char": "DRIVING"
+ },
+ "measured": {
+  "at": "2026-12-28T05:30:29.959+05:30",
+  "commit": "4535f0cae9a496beeb212f4795b021886fafcbb8",
+  "served_index_sha256": "6ba810c93888b2ff31d19071646bbe7a21a7e04ac9be6a8881623eb3c6b35965",
+  "drivable_ms": 19431,
+  "runs_ms": [
+   13267,
+   19431
+  ],
+  "errors": 0,
+  "warns": 0,
+  "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 2 runs; every run is listed in runs_ms."
+ }
 }
