@@ -87,7 +87,10 @@ export function postableParts(day, result) {
     { text: 'Bandra ' + day + ': ' + t + '/1000 ' },
     { bar: k(p.clean, WEIGHTS.clean) },
     { bar: k(p.onTime, WEIGHTS.onTime) },
-    { text: ' \u00b7 ' + (n(c.paid) || 0) + ' fares \u00b7 ' + (n(c.best) || 0) + ' best' }
+    /* COUNT THE NOUN, DO NOT PRINT THE PLURAL BLIND. A one-fare shift posted "1 fares - 1 best",
+       which is the first thing a stranger reads. `best` is an adjective on the number, so it
+       reads correctly at any count without a plural form. */
+    { text: ' \u00b7 ' + (n(c.paid) || 0) + ((n(c.paid) === 1) ? ' fare' : ' fares') + ' \u00b7 best ' + (n(c.best) || 0) }
   ];
 }
 

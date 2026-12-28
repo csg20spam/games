@@ -127,7 +127,11 @@ export function createShift(root, { onKeep = null, onFree = null } = {}) {
          fault as the stranded word, one character smaller. The trailing space is restored. */
       return pieces.map(piece => '<span style="white-space:nowrap">' + piece + '</span>').join(' \u00b7 ')
         + (/\s$/.test(seg.text) ? ' ' : '');
-    }).join('');
+    /* THE BAR AND THE FIRST PHRASE WERE TOUCHING. The separator before a phrase is a middot,
+       and splitting on it consumed the leading " \u00b7 " that used to space the bar from
+       "5 fares" - the posted line read "\u2b1b\u2b1b5 fares". A space goes back between a bar
+       and the phrase that follows it, and nowhere else, so the copied string is unchanged. */
+    }).reduce((acc, seg, i, arr) => acc + ((i > 0 && seg.charAt(0) === '<' && arr[i - 1] && arr[i - 1].indexOf('<i ') === 0) ? ' ' : '') + seg, '');
   }
 
   function show(s) {
@@ -202,7 +206,20 @@ export function createShift(root, { onKeep = null, onFree = null } = {}) {
            the line and the card cannot disagree about the shift they are both describing. */
         '<div class="paste" style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(23,21,18,.35);' +
         'font:600 10.5px/1.5 ui-monospace,Menlo,monospace;color:' + FADED +
-        ';word-break:normal">' + pasteHtml(dayNumber(), sc) + '</div>';
+        ';word-break:normal">' + pasteHtml(dayNumber(), sc) + '</div>' +
+        /* THE LINE IS WORTH NOTHING IF THE ONLY WAY TO USE IT IS TO SELECT IT WITH A THUMB. Two
+           buttons, on the card, beside the line: COPY puts the exact string on the clipboard and
+           says so for a second and a half; SHARE hands it to the phone's own sheet where the
+           browser has one and copies it where it does not, so the button never does nothing.
+           Both read the string from postableLine(), the same call the card draws, so what is
+           copied cannot drift from what is printed. */
+        '<div style="display:flex;gap:8px;margin-top:9px">' +
+        '<button type="button" class="copyl" style="flex:1;border:1px solid rgba(23,21,18,.35);border-radius:2px;' +
+        'padding:9px 10px;background:transparent;color:#171512;font:800 11px system-ui,sans-serif;letter-spacing:.06em">COPY LINE</button>' +
+        '<button type="button" class="sharel" style="flex:1;border:1px solid rgba(23,21,18,.35);border-radius:2px;' +
+        'padding:9px 10px;background:transparent;color:#171512;font:800 11px system-ui,sans-serif;letter-spacing:.06em">SHARE</button>' +
+        '</div>' +
+        '<div class="pasteok" style="min-height:14px;margin-top:5px;font:700 10.5px/1.4 system-ui,sans-serif;color:#2f6b3a"></div>';
       /* THE DAILY RECORD GETS ITS RESULT FROM THE SAME FUNCTION THAT PRINTED THE CARD. Without
          this the record stays parts:null, score:null, finishedAt:null forever - a start and no
          end - so the day cannot be read back tomorrow and the card would be showing a number the
@@ -256,6 +273,33 @@ export function createShift(root, { onKeep = null, onFree = null } = {}) {
        line and the "what is kept" block go in together in one assignment. phase2's own footer
        line lives in .p2note; a second writer on .note wiped this block twice before it was
        found, so the ownership is stated here where the write happens. */
+    /* THE BUTTONS ARE WIRED ON EVERY SHOW, because the line they copy is rebuilt on every show:
+       a handler bound once at build time would copy the previous shift's line. */
+    try {
+      const line = postableLine(dayNumber(), sc);
+      const okEl = wrap.querySelector('.pasteok');
+      const say = (msg, good) => { if (!okEl) return; okEl.style.color = good ? '#2f6b3a' : '#8a2f1f';
+        okEl.textContent = msg; clearTimeout(okEl._t); okEl._t = setTimeout(() => { okEl.textContent = ''; }, 1800); };
+      const put = async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(line); return true; }
+        } catch (e) {}
+        /* NO CLIPBOARD API, NO SILENT FAILURE: select the line so a long-press can copy it, and
+           say that instead of claiming it was copied. */
+        try {
+          const el = wrap.querySelector('.paste'); const r = document.createRange(); r.selectNodeContents(el);
+          const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+          if (document.execCommand && document.execCommand('copy')) return true;
+        } catch (e) {}
+        return false;
+      };
+      const cp = wrap.querySelector('.copyl'), shb = wrap.querySelector('.sharel');
+      if (cp) cp.onclick = async () => { const done = await put(); say(done ? 'copied' : 'select the line above and copy', done); };
+      if (shb) shb.onclick = async () => {
+        if (navigator.share) { try { await navigator.share({ text: line }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+        const done = await put(); say(done ? 'copied \u2014 no share sheet here' : 'select the line above and copy', done);
+      };
+    } catch (e) { console.warn('[share] buttons:', e && e.message); }
     els.note.innerHTML = (coldCount
       ? 'the money goes on a hot box. the dish stays hot twice as long.<br>' +
         '<span style="color:' + COLD + '">' + coldCount + ' of the five arrived ' +
