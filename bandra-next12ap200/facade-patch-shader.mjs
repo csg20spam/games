@@ -376,7 +376,9 @@ export function mountFacadePatchShader({ scene, options = {} }){
     return { restored };
   };
 
-  if (typeof console !== 'undefined') console.log('[facade-patch-shader] ' + JSON.stringify(stats));
+  /* NO MOUNT DUMP. This printed the stats object before anything had compiled, so it always said patched 0
+     and two lanes read that as "the module is inert" on builds where all four materials were patched. One
+     reading of the facade state, and it is the post-render verify() that index.html prints. */
   /* storey on/off at runtime, in the same page. uBandraStorey is the gate the shader reads, so setting it
      to 0 skips the whole term with no reload and no cross-load jitter - the control that has to come before
      any storey number counts. */
