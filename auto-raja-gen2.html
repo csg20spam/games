@@ -3568,5 +3568,144 @@
 
 </script>
 <div style="position:fixed;left:0;right:0;bottom:2px;text-align:center;font-family:monospace;font-size:10px;letter-spacing:.06em;color:#fbf5e6;opacity:.45;pointer-events:none;z-index:9">Auto Raja v0.2 &middot; Parody. Fictional. Not affiliated with anyone.</div>
+<!-- Share card. This game ended on a canvas results card that a player could only screenshot; every
+     other game in the set ends on a 1080x1350 card with a save link. This adds the same artefact, reading
+     everything from the game's own state handle (window.game.state) so it can never disagree with the run. -->
+<div id="arShareBar" hidden><button id="arShareBtn" type="button">Save the card</button></div>
+<div id="arCardWrap" hidden>
+  <div class="arCardInner">
+    <img id="arCardImg" alt="Your Auto Raja route card" />
+    <a id="arCardSave" download="auto-raja-card.png">Save the image</a>
+    <button id="arCardClose" type="button">Close</button>
+  </div>
+</div>
+<style>
+  #arShareBar{position:fixed;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:40;pointer-events:none}
+  #arShareBar[hidden]{display:none}
+  #arShareBtn{pointer-events:auto;font:700 15px/1 system-ui;color:#14213D;background:#FFC82C;border:0;border-radius:999px;padding:14px 22px;box-shadow:0 5px 0 #c99a1f}
+  #arCardWrap{position:fixed;inset:0;z-index:60;background:rgba(10,14,26,.88);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+  #arCardWrap[hidden]{display:none}
+  .arCardInner{display:flex;flex-direction:column;gap:10px;max-width:420px;width:100%}
+  #arCardImg{width:100%;border-radius:14px;display:block}
+  .arCardInner a,.arCardInner button{display:block;width:100%;text-align:center;font:700 15px/1 system-ui;padding:14px;border-radius:12px;border:0;text-decoration:none}
+  #arCardSave{background:#F6EFE2;color:#14213D}
+  #arCardClose{background:transparent;color:#F6EFE2;border:1px solid rgba(246,239,226,.4)}
+</style>
+<script>
+(function () {
+  "use strict";
+  /* A copy of the game's own ROUTES names, because the state handle does not carry the name. It can drift,
+     so it carries each route's distance too: if the game reports a different routeDistance for that id the
+     name is dropped and the card says "ROUTE n" alone. A wrong name on a card someone posts is worse than
+     no name. */
+  var NAMES = {
+    1: ["Bazaar Loop", 1050], 2: ["Clock Tower", 1170], 3: ["Spice Lane", 1290], 4: ["Old Station", 1410],
+    5: ["Canal Road", 1530], 6: ["Silk Market", 1650], 7: ["Fort Gate", 1770], 8: ["River Bridge", 1890],
+    9: ["Palm Avenue", 2010], 10: ["Harbour Way", 2130], 11: ["Ring Bypass", 2250], 12: ["Grand Plaza", 2380]
+  };
+  var URL = "https://csg20spam.github.io/games/auto-raja-gen2.html";
+  var bar = document.getElementById("arShareBar");
+  var wrap = document.getElementById("arCardWrap");
+  var img = document.getElementById("arCardImg");
+  var save = document.getElementById("arCardSave");
+  var btn = document.getElementById("arShareBtn");
+  var closeBtn = document.getElementById("arCardClose");
+  var base = null;          // the counters as they stood when the drive started
+  var wasResults = false;
+
+  function state() {
+    try { return window.game && window.game.state; } catch (e) { return null; }
+  }
+  function routeName(s) {
+    var n = NAMES[s.routeId];
+    if (!n) return "";
+    return n[1] === s.routeDistance ? n[0] : "";
+  }
+  function wrapText(c, text, maxW) {
+    var words = String(text).split(" "), out = [], line = "";
+    for (var i = 0; i < words.length; i++) {
+      var t = line ? line + " " + words[i] : words[i];
+      if (c.measureText(t).width > maxW && line) { out.push(line); line = words[i]; }
+      else line = t;
+    }
+    if (line) out.push(line);
+    return out;
+  }
+  function makeCard(s) {
+    var won = base && s.deliveries > base.deliveries;
+    var c = document.createElement("canvas");
+    c.width = 1080; c.height = 1350;
+    var x = c.getContext("2d");
+    if (!x) return "";
+    x.fillStyle = "#14213D"; x.fillRect(0, 0, 1080, 1350);
+    var pad = 72, top = 150, w = 1080 - pad * 2, h = 1350 - top - 210;
+    x.fillStyle = "#F6EFE2"; x.fillRect(pad, top, w, h);
+    x.fillStyle = "#FFC82C"; x.fillRect(pad, top + h, w, 12);
+    var inner = w - 96, y = top + 84;
+    x.textBaseline = "top"; x.textAlign = "left";
+    x.fillStyle = "#8A7F66"; x.font = "600 26px Georgia, serif";
+    x.fillText("AUTO RAJA \u00B7 TWELVE STOPS", pad + 48, y); y += 62;
+    var name = routeName(s);
+    x.fillStyle = "#14213D"; x.font = "700 72px Georgia, serif";
+    x.fillText("Route " + s.routeId, pad + 48, y); y += 82;
+    if (name) { x.fillStyle = "#8A7F66"; x.font = "400 34px Georgia, serif"; x.fillText(name, pad + 48, y); y += 54; }
+    x.fillStyle = won ? "#2EC4B6" : "#E84855"; x.font = "800 96px Georgia, serif";
+    x.fillText((won ? "Route complete" : "Fare lost"), pad + 48, y); y += 118;
+    x.fillStyle = "#23283D"; x.font = "400 34px Georgia, serif";
+    var lines = [
+      (won ? "Every stop on the board, and the rickshaw still in one piece."
+           : "The board beat me this time. The coins are still banked."),
+      "Coins this run: " + s.score + ". Banked: " + s.bankCoins + ".",
+      "Stars: " + s.totalStars + " of 36. Route " + s.routeProgress + "% done when it ended."
+    ];
+    lines.forEach(function (t) {
+      wrapText(x, t, inner).forEach(function (l) { x.fillText(l, pad + 48, y); y += 46; });
+      y += 12;
+    });
+    var stats = [
+      { l: "COINS", v: String(s.score) },
+      { l: "BANK", v: String(s.bankCoins) },
+      { l: "STARS", v: s.totalStars + "/36" }
+    ];
+    var sy = top + h - 260, sw = (inner - 24 * (stats.length - 1)) / stats.length;
+    stats.forEach(function (st, i) {
+      var bx = pad + 48 + i * (sw + 24);
+      x.fillStyle = "#F2E9D4"; x.fillRect(bx, sy, sw, 150);
+      x.strokeStyle = "#DDD0B2"; x.lineWidth = 3; x.strokeRect(bx, sy, sw, 150);
+      x.fillStyle = "#8A7F66"; x.font = "700 22px Georgia, serif"; x.fillText(st.l, bx + 22, sy + 26);
+      x.fillStyle = "#23283D"; x.font = "800 44px Georgia, serif"; x.fillText(st.v, bx + 22, sy + 66);
+    });
+    var stamp = won ? "COMPLETE" : "LOST";
+    x.save(); x.translate(pad + w - 240, top + 210); x.rotate(-0.12);
+    x.strokeStyle = won ? "#2EC4B6" : "#E84855"; x.lineWidth = 6; x.font = "800 34px Georgia, serif";
+    var swid = Math.max(300, x.measureText(stamp).width + 56);
+    x.strokeRect(-swid / 2, -44, swid, 88);
+    x.fillStyle = won ? "#2EC4B6" : "#E84855";
+    x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(stamp, 0, 2);
+    x.restore(); x.textAlign = "left"; x.textBaseline = "top";
+    x.fillStyle = "#9AA3C2"; x.font = "400 28px Georgia, serif";
+    x.fillText("Parody. Fictional. Not affiliated with anyone.", pad, 1218);
+    x.fillStyle = "#FFC82C"; x.font = "600 26px Georgia, serif";
+    x.fillText(URL.replace(/^https?:\/\//, ""), pad, 1262);
+    return c.toDataURL("image/png");
+  }
+  btn.addEventListener("click", function () {
+    var s = state();
+    if (!s) return;
+    var url = makeCard(s);
+    if (!url) return;
+    img.src = url; save.href = url;
+    wrap.hidden = false; bar.hidden = true;
+  });
+  closeBtn.addEventListener("click", function () { wrap.hidden = true; wasResults = false; });
+  setInterval(function () {
+    var s = state();
+    if (!s) { bar.hidden = true; return; }
+    var results = s.view === "results";
+    if (s.screen === "playing") base = { deliveries: s.deliveries, unlocked: s.unlockedRoute, bank: s.bankCoins };
+    if (results !== wasResults) { wasResults = results; bar.hidden = !results; if (!results) wrap.hidden = true; }
+  }, 400);
+})();
+</script>
 </body>
 </html>
