@@ -149,7 +149,10 @@ const BAND = { early: [60, 378], late: [60, 450], widensAtShift: 3 };
  * comment, which said 406.8 m for Masa and 178.6 m for the rest until 25 Dec 2026. */
 const VENUE_CHEAPEST_MAX = 350;
 const SHIFT_LEN = 5;
-const CLOCK = { pace: 3.85, overhead: 25, floor: 60 };
+/* NO FLOOR. The clock the job enforces has no minimum, and a floor here was a second limit
+   nothing enforced - on a short fare it could exceed the real clock, which is the same defect as
+   a ceiling below it. pace and overhead stay because they are what clockFor prices with. */
+const CLOCK = { pace: 3.85, overhead: 25 };
 
 const bandFor = (shiftIndex) => (shiftIndex >= BAND.widensAtShift ? BAND.late : BAND.early);
 
@@ -313,7 +316,11 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
       dish: first.d.dish, fare: first.d.fare,
       venue: v.venue.id, venueName: v.venue.name, venueStreet: v.venue.street,
       drop: v.venue.stand, carry_m: v.carry, transit_m: first.dd,
-      clock_s: clockFor(v.carry), line: lineFor(v.venue), fresh: !servedSet.has(first.d.id),
+      /* NULL UNTIL THE FARE ARMS. clockFor is a deal-time estimate from the straight-line carry
+         and it is not the clock the job enforces, so it does not go in the field: a null cannot be
+         rendered as a wrong number, and armClock writes the job's own patience here the moment the
+         fare arms (and again on every retarget). */
+      clock_s: null, line: lineFor(v.venue), fresh: !servedSet.has(first.d.id),
       venueAgain: recentSet.has(v.venue.id)
     };
     fares.push(fare);
@@ -361,7 +368,7 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
       drop: chosen.venue.stand,
       carry_m: chosen.carry,
       transit_m: chosen.transit,
-      clock_s: clockFor(chosen.carry),
+      clock_s: null,   /* set by armClock when this fare arms; never the deal-time estimate */
       line: lineFor(chosen.venue),
       fresh: !servedSet.has(chosen.door.id),
       venueAgain: recentSet.has(chosen.venue.id)
@@ -992,6 +999,37 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
 
   /* ARM ONE PLAN. nextShift and the daily differ only in how the plan was dealt, so they share
      every step after it: the chain's door list, the job's first fare, the store, the deal event. */
+  /* ONE LAW, ONE NUMBER, AND IT IS THE JOB'S. The job is the only thing that knows the driven
+     metres and the pavement on them, so when a fare arms its patience IS that fare's clock: it is
+     copied onto the fare object the shift record and the card hold, and onto the persisted daily
+     entry, here and at every retarget. The page retargets the live fare without going through the
+     deal (index's retry and next-door paths), which is why this is exposed on window and called
+     from there too - the one path that changes the live fare is not allowed to be the one path
+     that misses the write-back.
+     A fare that arms without a price is a warn, not a silent null: a live fare with no clock and
+     nobody told is how the next person loses a day. */
+  function armClock(shopId) {
+    let armed = 0;
+    try { armed = (win.__job && win.__job.state && win.__job.state.patience) || 0; } catch (e) {}
+    const plan = state.lastPlan;
+    const fare = (plan && Array.isArray(plan.fares)) ? plan.fares.find(f => f && f.id === shopId) : null;
+    if (!(armed > 0)) {
+      console.warn('[clock] no patience to write back for ' + (shopId || 'the armed fare') +
+        ' - the job has not priced it, so clock_s stays null');
+      return null;
+    }
+    if (fare) fare.clock_s = armed;
+    try {
+      const rec = readDaily();
+      if (rec && Array.isArray(rec.fares)) {
+        const row = rec.fares.find(f => f && f.id === shopId);
+        if (row) { row.clock_s = armed; writeDaily(rec); }
+      }
+    } catch (e) {}
+    return armed;
+  }
+  win.__clockArm = armClock;
+
   function armPlan(plan, prevPlan, prevDeal) {
     state.lastPlan = plan;
     state.lastDeal = { shift: plan.shift, fares: plan.fares.length, fresh: plan.fresh, repeats: plan.repeats,
@@ -1056,10 +1094,7 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
            back onto the fare the deal handed out, which is the same object the shift record and
            any card read. clockFor above stays as the shape of the field before arming and can
            never survive an armed fare. */
-        try {
-          const armed = job.state && job.state.patience;
-          if (armed > 0) f1.clock_s = armed;
-        } catch (e) {}
+        try { armClock(f1.id); } catch (e) {}
         state.jobArmed = { shop: shop.name, drop, carry: f1.carry_m };
       } catch (e) { state.error = 'retarget: ' + (e && e.message); }
     } else { state.jobArmed = null; }

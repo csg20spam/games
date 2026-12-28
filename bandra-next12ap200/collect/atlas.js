@@ -393,6 +393,11 @@ export function renderStreetPage(canvas, { street, doors, finishedOn = '', note 
 
 /* ---------- the cover ---------- */
 export function renderAtlasCover(canvas, { streets, url = (location.host + location.pathname).replace(/index\.html$/, ''), subtitle = 'the streets of Bandra, one card at a time' }) {
+  /* ROWS COME FROM THE DOORS, NOT FROM THE DECLARED STREET LIST. A street with no armed door can
+     never be collected, so its row is a permanent promise nothing can keep: the eleventh street
+     read "0 of 0", struck through, with a NOT YET beside it. The row set and every denominator on
+     this page are the streets that have at least one door the player can actually reach. */
+  const rows = (streets || []).filter(s => s && s.hasDoors);
   const ctx = page(canvas);
   const M = 84;
   ctx.fillStyle = INK;
@@ -405,7 +410,7 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
   ctx.beginPath(); ctx.moveTo(M, 262); ctx.lineTo(PAGE_W - M, 262); ctx.stroke();
 
   const top = 330, bodyBottom = PAGE_H - 176;
-  const rowH = Math.min(178, (bodyBottom - top) / Math.max(1, streets.length));
+  const rowH = Math.min(178, (bodyBottom - top) / Math.max(1, rows.length));
   /* EVERY ROW'S INSIDES ARE DERIVED FROM THE ROW'S OWN HEIGHT. They were written as fixed
      offsets - count at +30, date at +56, rule at +76, separator at +108 - which is a 108 px
      row, and the cover has eleven streets: rowH is 76.7 there, so every row printed its count
@@ -439,7 +444,7 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
   }
   const cards = n => n + (n === 1 ? ' card' : ' cards');
   canvas.__layout = { rows: [] };
-  streets.forEach((s, i) => {
+  rows.forEach((s, i) => {
     const y = top + i * rowH + Math.min(46, rowH * 0.34);
     canvas.__layout.rows.push({ id: s.id || s.name, name: s.name, x: M, y: y - 62, w: PAGE_W - M * 2, h: rowH,
       done: !!s.finishedOn, hasDoors: !!s.hasDoors });
@@ -532,23 +537,22 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
         ctx.restore();
       }
     } else {
-      if (!s.hasDoors) {
-        /* a street with no door armed in this build says so plainly: a name, what is on it,
-         * and NOT YET. It is a promise the build can keep later, not a count that pads
-         * today's denominator. */
-        ctx.fillStyle = 'rgba(23,21,18,0.38)';
-        ctx.font = '800 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText('NOT YET', PAGE_W - M, y + 4);
-        ctx.textAlign = 'left';
-      }
+      /* EVERY UNFINISHED ROW SAYS NOT YET. This badge used to be gated on !hasDoors, so a street
+         part-way through its cards - 24th Road at 1 of 2 - rendered no badge at all, while an
+         empty street and a finished one both carried one. Three states, three badges: a partial
+         street is not finished, and the badge says the same word the empty one does. */
+      ctx.fillStyle = 'rgba(23,21,18,0.38)';
+      ctx.font = '800 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('NOT YET', PAGE_W - M, y + 4);
+      ctx.textAlign = 'left';
       /* a dotted rule: paper waiting to be written on, not a hole */
       ctx.save();
       ctx.strokeStyle = 'rgba(23,21,18,0.25)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 6]);
       ctx.beginPath(); ctx.moveTo(M, y + rowH - 26); ctx.lineTo(PAGE_W - M, y + rowH - 26); ctx.stroke();
       ctx.restore();
     }
-    if (i < streets.length - 1) {
+    if (i < rows.length - 1) {
       ctx.strokeStyle = 'rgba(23,21,18,0.14)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(M, top + (i + 1) * rowH - 6); ctx.lineTo(PAGE_W - M, top + (i + 1) * rowH - 6); ctx.stroke();
     }
@@ -558,7 +562,12 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
      inked can still be four doors short and say nothing about it. This line is the album doing
      its job - telling him where to go next - and it is drawn from the same rows the stamps are,
      so the count and the pointer cannot disagree. */
-  const owing = streets.filter(s => s.finishedOn && (s.done || 0) < (s.total || 0));
+  /* ONE TRUTH FOR "FINISHED". This listed every street whose finishedOn was set AND whose cards
+     were not all in, so the same panel could read INKED at 3 of 4 in a row and "Still out: Linking
+     Road 3/4" in its own footer: two calculators for one word. The badge is the panel's definition
+     of finished - the stamp gate - so the footer reads that and nothing else, and a street that is
+     stamped is not named here. Its remaining cards are still on its row, where the count lives. */
+  const owing = rows.filter(s => !s.finishedOn);
   if (owing.length) {
     ctx.save();
     ctx.fillStyle = 'rgba(150,44,34,0.78)';

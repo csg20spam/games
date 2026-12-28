@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "64b7946597ce",
- "commit": "75a856d714f018a7fd4b38ad312739be5d86ddfe",
+ "buildId": "315e627ae63b",
+ "commit": "887026bccf5f57eb3bd1bb51271d3bcc2945c5a1",
  "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "15c54cff103a40e40c8247580346850f4a5884299ae22fd3fb1f570fed84e9e2"
+   "sha256": "b60fa12e32bbde201863f8c5d972d84153c86b4e7f912b36a0e48400737f00f6"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -41,8 +41,8 @@
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
-   "bytes": 30028,
-   "sha256": "403c75c55d64736bedab499e0d97ee455b4456272f405ca19f369da9865ed8e3"
+   "bytes": 31048,
+   "sha256": "dcf4a4b5d604fef06c5c445dc6bf6978947bc2d25aaa3c4a47726be77ba110c8"
   },
   "collect/atlasview.js": {
    "bytes": 29511,
@@ -113,8 +113,8 @@
    "sha256": "7d41ac383b5ab5ffb7c34eaaf905e14d9582b8b7efad0f0668694e5219943a7d"
   },
   "game/job.js": {
-   "bytes": 164501,
-   "sha256": "2a6b3fd46e9c56ecef84faba880a2283e9d4a1cfaf90bc12c997857b797207f2"
+   "bytes": 165069,
+   "sha256": "12e00d6bbf963ec238f9d36ad64c97774338d5441e3b3125de874729f959a417"
   },
   "game/lost.js": {
    "bytes": 4878,
@@ -141,8 +141,8 @@
    "sha256": "52707b6827452bacc3172e81db739f3c61be5259eff5ca816e4fd0f791de2003"
   },
   "game/phase2.js": {
-   "bytes": 94317,
-   "sha256": "ed5629b913c4a451d93b8441edcd79b078e41518f5f88f9452d802497a8639a2"
+   "bytes": 96475,
+   "sha256": "77b36e9ddd5ac2dcd3dc7c04940a971836bd2f3fab5c9a47d242e45fb58033d9"
   },
   "game/plate.js": {
    "bytes": 31972,
@@ -181,8 +181,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 270863,
-   "sha256": "64b7946597cecf38f575299eba1b2fb750e7dfb4e66802a2a19da3d5928c7f3f"
+   "bytes": 271385,
+   "sha256": "315e627ae63b62e7f7f87f67351e1bd04dcea93f30e684120c0633ffad5d5d52"
   },
   "kerbs.mjs": {
    "bytes": 8260,

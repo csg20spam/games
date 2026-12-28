@@ -1888,6 +1888,12 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
          0.22 m, which reads as fifteen metres to go when it means fifteen metres of TRAVEL OWED.
          The word CARRY separates them, and it is the verb the refusal is actually about. */
       const DRIVE_ON = 'CARRY ' + shortLeft + ' M MORE';
+      /* AT THE TABLE THE VERB IS NOT "DRIVE". In handing the game is asking for a hold, and the
+         short-carry row printed CARRY 1 M MORE - which reads as a metre to the table and sends a
+         player who is already at it forward. The number is a shortfall in metres CARRIED, not a
+         distance to the drop, so at the table it says so: the hold will be refused until the
+         carry floor is met, and the sentence names the floor rather than a distance. */
+      const SHORT_CARRY_ON = 'DRIVE ON \u00b7 ' + shortLeft + ' M SHORT OF THE CARRY';
       /* NOTHING IN THE LOOP MAY LEAVE HIM ON FOOT WITH A FARE. index owns the step-out, so
          the plate is what makes it recoverable: the words change to the only thing that gets
          the fare back, and no serve or hand-over fires from outside the seat. */
@@ -2095,7 +2101,7 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
                    used to say STOP AND HAND IT OVER to a player the hand-over was going to
                    refuse, and only then change to NOT CARRIED FAR ENOUGH. An instruction the
                    game has already decided to refuse costs him a decision. */
-                ? (refusalRow ? DRIVE_ON : 'STOP AND HAND IT OVER')
+                ? (refusalRow ? SHORT_CARRY_ON : 'STOP AND HAND IT OVER')
                 : 'TAKE IT TO THE TABLE')),
         /* INSIDE THE RING THE ROAD QUESTION IS OVER. The drop is a table inside a shop, so the
            road to it runs round the building to the nearest point an auto can reach: measured
