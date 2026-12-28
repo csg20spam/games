@@ -82,8 +82,14 @@ export function createComplete(root) {
     const total = o.total == null ? 0 : o.total;
     const inside = o.inside == null ? total : o.inside;
     const outside = o.outside == null ? 0 : o.outside;
-    bandEl.textContent = String(o.street || 'Linking Road').toUpperCase();
-    nEl.textContent = String(o.count || total);
+    /* NEITHER OF THESE INVENTED A VALUE. The heading fell back to 'Linking Road' - the default the
+       comment below says was removed - so a street completion with no street was credited to a
+       road he may not have touched; and the count used `o.count || total`, which turns a genuine 0
+       into the total and would print "22 of 22" above "22 cards still out". Both now say what they
+       were given: a neutral heading, and `== null` so zero stays zero, the same shape line 100
+       below already used. */
+    bandEl.textContent = String(o.street || 'Street done').toUpperCase();
+    nEl.textContent = String(o.count == null ? total : o.count);
     /* the denominator is the doors this build arms, never a number typed into the markup:
        it read "of 7" on a street with five */
     const ofEl = wrap.querySelector('.count em');

@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "d7d5fc732ba7",
- "commit": "539b51200126f0c733f495174b418d365a53aef3",
+ "buildId": "19a06d65af8d",
+ "commit": "516b5f64cac753126b5cfa92b4143b0efbcb41c5",
  "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "83e8bdc4e52fb0bf04e6232db928d2dbd98b0a02a1bf71d9e2dee8127f27d570"
+   "sha256": "293bcd8641d528883fced8c97f1f767b373410b6c15a6b81f2c26ebd0d4fe2dc"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -105,8 +105,8 @@
    "sha256": "3940273f8a24c5d180fff3a640b11130987d40062cb3e9a6c5a46ee9762e140b"
   },
   "game/complete.js": {
-   "bytes": 6574,
-   "sha256": "6e32cd8f5c5c4faa1e7a6473ef910bb4d3df89469e7faeca86d5f4d2c498f465"
+   "bytes": 7112,
+   "sha256": "0cfa472755aaf0090d412e4ad649fa7a13f15373225a85cf3f4ba39f69c25de8"
   },
   "game/confirm.js": {
    "bytes": 4796,
@@ -181,8 +181,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 270022,
-   "sha256": "d7d5fc732ba778d030a01bbdb1e0753ce736bd9412b3ff938cbc59372865a5a9"
+   "bytes": 270863,
+   "sha256": "19a06d65af8dbc9d6f1c401bbc4fbcea74f8066c08e2236f470af2aad466fed0"
   },
   "kerbs.mjs": {
    "bytes": 8260,
