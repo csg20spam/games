@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "commit": "bf934df5aea42a45547a5d38f48085203acc46c2",
- "files": 66,
+ "commit": "af5db716a9d52baa1f7b6b7c461a0e04be02012e",
+ "files": 67,
  "manifest": {
   "bandra-audio.mjs": {
    "bytes": 35844,
@@ -33,7 +33,7 @@
   },
   "boot-check.json": {
    "bytes": 3668,
-   "sha256": "74efd2b67814fdd4b59d70da8edb7c05c62d1a19ca142425cb7b0f815f955ce7"
+   "sha256": "5c0b6fdce743f9a8832ccbda874e44ae2baf5885a86783b8613abb436e8a4477"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -199,9 +199,13 @@
    "bytes": 8277,
    "sha256": "a9fbada86338570a3217f782bf23f1f368b3cf8ee192fa7438c45831dcdbb35e"
   },
+  "ground-uv.mjs": {
+   "bytes": 3379,
+   "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
+  },
   "index.html": {
-   "bytes": 267401,
-   "sha256": "069694ea82a2c5fc184740a744e214b165a1c6a7105d0fba0be45b1d1f92eecf"
+   "bytes": 268135,
+   "sha256": "87f98cc43321ee2fd53e2424219d305a38d382def657662e1f88425dfabf0c4f"
   },
   "kerbs.mjs": {
    "bytes": 8260,
