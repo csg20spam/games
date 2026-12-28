@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "a875f0338a74",
- "commit": "2ba25f386d6933ecc16ce8667a507db916f153fc",
+ "buildId": "5c873ad36e01",
+ "builtFrom": "d618066efc2c22c5353450282ad70bbb8aab0592",
  "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "7d51d1a2ef64dcfd6394d156c3c7fd8fe02e9f177e0602d9225c5cc604fcc332"
+   "sha256": "c30d42198885c37cece57f22cacc9ad979861578f682ab22830f9e76d630325a"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -181,8 +181,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 271385,
-   "sha256": "a875f0338a74289ad89360bc79f5dae676abc537d7d608cc43e52ec6cccdd76e"
+   "bytes": 272674,
+   "sha256": "5c873ad36e018ec4ae8dd7f891cd2147d4fc0dceb335d394b5297cd0b258a6a2"
   },
   "kerbs.mjs": {
    "bytes": 8260,
@@ -225,8 +225,8 @@
    "sha256": "a914b846e7389dda93ae93e73485004a357f9febe462dd4ba77564497d437477"
   },
   "shop-uv.mjs": {
-   "bytes": 33719,
-   "sha256": "c308c1512a7e06019196491c7fd967aa0c445e73e05d2ca50ab9665b2f6e3d0f"
+   "bytes": 35764,
+   "sha256": "f502da68b45562574e7224573db3c846c9a5a94ed04e51ff203560bcfebaa600"
   },
   "shopfront.mjs": {
    "bytes": 13345,

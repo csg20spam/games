@@ -112,6 +112,19 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
     shopCeil: 3.60,             // world height the top of an opening sits at
     cols: 4,                    // cells across the atlas; asserted against the atlas geometry below
     rows: 2,                    // cells down the atlas
+    // WHICH MESHES THIS PASS MAY TOUCH, BY NAME PREFIX. null = every mesh carrying the atlas, which
+    // is what the shop pass wants. The facade pass passes ['facade'] because a wall rewrite that
+    // reached the shopfronts or the ground by material would move art that is already correct:
+    // selection by name is the only form that cannot do that.
+    onlyNames: null,
+    // WHICH CELL A FACE GETS, BY WHERE THE FACE IS. With cellAlign alone every face of a wall
+    // starts on the same cell, so a street of walls repeats one shopfront. cellHash picks the
+    // column from a stable hash of the face's own bay and floor in world space - the same face
+    // always gets the same cell, and neighbouring bays differ. Off for the shop pass, where one
+    // cell per face is the correct rule.
+    cellHash: false,
+    bayM: 3.4,                  // metres per bay, for the hash grid
+    floorM: 3.2,                // metres per storey, for the hash grid
   }, options);
 
   const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -297,8 +310,10 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
   // mesh's own matrixWorld.
   scene.updateMatrixWorld(true);
   const targets = [];
+  const nameOk = (o) => !O.onlyNames || O.onlyNames.some(p => String(o.name || '').startsWith(p));
   for (const g of groups) for (const o of g.meshes) {
     if (!o.geometry || !o.geometry.attributes.uv) continue;
+    if (!nameOk(o)) continue;
     targets.push(o);
   }
 
@@ -412,7 +427,19 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
         if (O.cellAlign && span > 1e-6) {
           const cells = Math.max(1, Math.min(O.cols, Math.round(span * O.cols)));
           target = cells / O.cols;
-          tMin = Math.round(q.uMin * O.cols) / O.cols;
+          if (O.cellHash) {
+            /* THE CELL IS CHOSEN BY WHERE THE FACE IS. Two hash constants and a modulo: the same
+               bay and floor always land on the same column, so a wall does not shimmer between
+               frames, and neighbouring bays land on different columns, so a street does not repeat
+               one shopfront. Integer maths throughout - no allocation in the per-face loop. */
+            const cx = (wx(P.getX(i), P.getY(i), P.getZ(i)) + wx(P.getX(i+1), P.getY(i+1), P.getZ(i+1)) + wx(P.getX(i+2), P.getY(i+2), P.getZ(i+2))) / 3;
+            const cy = (wy(P.getX(i), P.getY(i), P.getZ(i)) + wy(P.getX(i+1), P.getY(i+1), P.getZ(i+1)) + wy(P.getX(i+2), P.getY(i+2), P.getZ(i+2))) / 3;
+            const bay = Math.floor(cx / O.bayM), fl = Math.floor(cy / O.floorM);
+            const hv = ((bay * 73856093) ^ (fl * 19349663)) >>> 0;
+            tMin = (hv % O.cols) / O.cols;
+          } else {
+            tMin = Math.round(q.uMin * O.cols) / O.cols;
+          }
         }
         for (let m2 = 0; m2 < 3; m2++) {
           const u0 = U.getX(i + m2);
