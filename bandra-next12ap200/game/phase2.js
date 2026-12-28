@@ -178,7 +178,14 @@ function permute(list, rnd) {
    serve, permuted among the THREE nearest so the opener changes with the day too; the rest of
    the list stays behind them in distance order as a fallback. */
 const DAY_POOL = 5;
-const clockFor = (carryM) => Math.max(CLOCK.floor, Math.round(carryM / CLOCK.pace + CLOCK.overhead));
+/* A DEAL-TIME ESTIMATE, AND IT IS NOT THE CLOCK. clockFor runs before any job exists, so it can
+   only use the straight-line carry, and it produced 60 / 68 / 123 / 142 on four legs the job then
+   priced at 41 / 49 / 105 / 126 - a number up to 19 s larger than the one enforced. It is kept so
+   the deal payload has a field of the right shape, and it is OVERWRITTEN the moment the fare is
+   armed (see the write-back at the arm below), so every reader of a live fare sees what the job
+   enforces. The 60 s floor is gone: it could exceed the real clock on a short fare (a 40 m carry
+   is 16 s) and a floor above the truth is the same defect as a ceiling below it. */
+const clockFor = (carryM) => Math.round(carryM / CLOCK.pace + CLOCK.overhead);
 const lineFor = (venue) => (venue && venue.named ? 'STOP AT ' + venue.name.toUpperCase() : 'STOP IN THE RING');
 
 const byId = (list) => { const m = {}; for (const x of list) m[x.id] = x; return m; };
@@ -1044,6 +1051,15 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
              needs a job that exports setPatienceM. */
           job.setPatienceM(f1.carry_m);
         }
+        /* ONE LAW, ONE NUMBER. The job is the only thing that knows the driven metres and the
+           pavement on them, so once it has armed, its patience IS the fare's clock: it is written
+           back onto the fare the deal handed out, which is the same object the shift record and
+           any card read. clockFor above stays as the shape of the field before arming and can
+           never survive an armed fare. */
+        try {
+          const armed = job.state && job.state.patience;
+          if (armed > 0) f1.clock_s = armed;
+        } catch (e) {}
         state.jobArmed = { shop: shop.name, drop, carry: f1.carry_m };
       } catch (e) { state.error = 'retarget: ' + (e && e.message); }
     } else { state.jobArmed = null; }

@@ -98,6 +98,18 @@ export const CLOCK_PACE_MPS = 4.07;
 export const PATIENCE_PER_METRE = 1 / CLOCK_PACE_MPS;
 export const PATIENCE_OVERHEAD_S = CLOCK_FLAT_S;
 
+/* PAVEMENT IS DRIVEN AT 2.4 m/s AND WAS PRICED AT 4.07, SO EVERY PAVEMENT METRE CAME OUT OF THE
+   CUSHION. Measured 28 Dec over four dealt legs: with the clock priced on the routed metres,
+   margin = 6.5 - pavementMetres * (1/2.4 - 1/4.07) = 6.5 - 0.171 * pavementMetres at every length
+   - 4.26 / 5.35 / 3.63 / 1.28 s of cushion on legs carrying 13.1 / 6.7 / 16.8 / 30.5 m of pavement.
+   So the flat cushion was never the defect and the length was never the defect; the pavement
+   portion was priced at a pace the car cannot hold on it. It is priced at the pace it is driven
+   instead, which makes the cushion a constant 6.5 s at every length and on every surface.
+   2.4 is world-r1.mjs's FOOTPATH_MAX, the cap the movement governor enforces; it is named here so
+   the two numbers are visibly one number, and the metres come from the router's own pavement probe
+   on the line the clock is priced on, not from a second measurement. */
+export const PAVEMENT_PACE_MPS = 2.4;
+
 /* THE CLOCK IS THE SCORE, AND THIS IS THE RATE. The reference pays reward + round(secondsLeft *
    bonusPerSec) with its rate at 1.3x the fare's own value per second of its clock (median over
    its eleven jobs: 6/(350/75)=1.29, 7/(400/80)=1.40, 6/(500/100)=1.20, 4/(250/70)=1.12,
@@ -143,7 +155,7 @@ export const PATIENCE_FIRST = { 'BDR-068': 110 };
 /* THE GATES: three cards that are only earned by driving the fare properly. The visit number is
    the ladder rung - a gate arms on the visit it names and on every one after it. */
 export const GATE_VISITS = { 'BDR-094': 4, 'BDR-260': 9, 'BDR-242': 14 };
-export function patienceFor(id, carryM = 0, box = false) {
+export function patienceFor(id, carryM = 0, box = false, pavM = 0) {
   /* THE REFERENCE'S LAW: flat 6.5 s (CLOCK_FLAT_S, job.js:79) plus the road at the car's measured
      cruise (4.07 m/s, CLOCK_PACE_MPS, job.js:97). CORRECTED 26 Dec 2026: this comment said "flat
      8 s" three lines above a constant of 6.5, and the 8 was never a value in the law. The dish is NOT
@@ -151,7 +163,9 @@ export function patienceFor(id, carryM = 0, box = false) {
      the bill name a dish's own life, but nothing here reads them, and that is deliberate: a
      dish floor that outranks the drive is how a 290 m leg was priced at 100 s. */
   const drive = carryM > 0 ? carryM * PATIENCE_PER_METRE : 0;
-  const base = PATIENCE_OVERHEAD_S + drive;
+  /* the pavement metres cost what they cost to drive, not what they would cost on road */
+  const pav = (carryM > 0 && pavM > 0) ? pavM * (1 / PAVEMENT_PACE_MPS - PATIENCE_PER_METRE) : 0;
+  const base = PATIENCE_OVERHEAD_S + drive + pav;
   /* THE BOX MULTIPLIES THE DOOR'S FLOOR TOO, AND THAT IS THE WHOLE DIFFERENCE BETWEEN THE TWO
      PATHS. It used to be max(base * 2, FLOOR), so the hand-checked floor never doubled: Kuuraku
      (DISH_PATIENCE 60, PATIENCE_FIRST 110) went 220 s on the seconds path - patienceFor(0,false)
@@ -429,6 +443,8 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
   /* the road for the CURRENT fare, measured once when the drop is set. 0 means "not measured",
      and every reader must treat that as a decision to make rather than a distance. */
   let roadDrive = 0;
+  /* the pavement metres on the line roadDrive was measured on, so the clock can price them */
+  let roadPavM = 0;
   /* THE HELD ROUTE (R3). The carry is measured ONCE at arm, from the shop to the drop, at the
      auto's radius - the same measurement the clock is priced on. The plate's number and its
      word are read off THIS line, not off a route recomputed from the car every frame, because
@@ -987,8 +1003,25 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
     if (!w || typeof w.solid !== 'function') return 0;
     try {
       const trace = {};
+      const probe = pavProbe(w);
       const m = routeMetres(w.solid.bind(w), [shop.x, shop.z], [customer.x, customer.z],
-                            { radius, trace, pavement: pavProbe(w) });
+                            { radius, trace, pavement: probe });
+      /* THE PAVEMENT METRES ON THIS LINE, measured the same way the margin was: 1 m samples along
+         the path, each midpoint against the same probe the router used. */
+      roadPavM = 0;
+      if (m != null && m > 0 && probe && trace.path && trace.path.length > 1) {
+        for (let i = 1; i < trace.path.length; i++) {
+          const ax = trace.path[i - 1][0], az = trace.path[i - 1][1];
+          const bx = trace.path[i][0], bz = trace.path[i][1];
+          const L = Math.hypot(bx - ax, bz - az);
+          if (L < 1e-6) continue;
+          const n = Math.max(1, Math.round(L));
+          for (let q = 0; q < n; q++) {
+            const f = (q + 0.5) / n;
+            if (probe(ax + (bx - ax) * f, az + (bz - az) * f)) roadPavM += L / n;
+          }
+        }
+      }
       /* THE LINE THE CLOCK WAS PRICED ON IS KEPT, because the plate has to speak about the same
          road rather than about one it invents from wherever the car happens to be pointing. */
       heldRoute = (m != null && m > 0 && trace.path && trace.path.length > 1)
@@ -1084,13 +1117,13 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
        it. */
     const need = pinned > 0
       ? Math.round(pinned * (st.box ? 2 : 1))
-      : patienceFor((shop && shop.id) || '', carryForClock, st.box);
+      : patienceFor((shop && shop.id) || '', carryForClock, st.box, roadDrive > 0 ? roadPavM : 0);
     patience = need; st.patience = need;
     /* THE UNBOXED CLOCK, KEPT BESIDE THE CLOCK. The gate is measured against the fare the box did
        not double, and carryForClock is a local of this function - a gateCheck that read it would
        throw the moment it was asked, which is exactly what the first test of this did. One
        writer, one field, read by the gate. */
-    st.patienceUnboxed = pinned > 0 ? Math.round(pinned) : patienceFor((shop && shop.id) || '', carryForClock, false);
+    st.patienceUnboxed = pinned > 0 ? Math.round(pinned) : patienceFor((shop && shop.id) || '', carryForClock, false, roadDrive > 0 ? roadPavM : 0);
     if (st.phase === 'toShop' || st.phase === 'ordering') {
       st.left = Math.max(0, need - st.fareT);
     }
@@ -1312,14 +1345,16 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
     }
     if (st.phase === 'toShop' || st.phase === 'ordering') {
       st.dist = d(px, pz, shop);
-      /* ONE RADIUS, TWO FILES, AND THEY MUST BE THE SAME NUMBER. The band and the chain's
-         serve radius are both measured from the FASCIA (index's doorPoint hands the job the
-         fascia; chain's faceDist is the fascia; the pin anchors on the fascia), so the only
-         way the plate can invite a hold that cannot fire is if the two numbers disagree.
-         They did twice: 7.0 against 6, then 6.0 against 6, which shrank the trigger under
-         the player's feet (a stand point is 4.27 m from its fascia on BDR-068, so 6.77 m
-         from the stand can be 2.5 to 11 m from the fascia). Both are 7 now, and the leave
-         radius is 0.6 m outside the band so a step does not flicker the verb. */
+      /* ONE RADIUS, TWO FILES, AND THEY MUST BE THE SAME NUMBER - MEASURED FROM THE STAND.
+         This comment used to say the fascia was the anchor and that was wrong; it read like a
+         spec, and it cost a fleet-day while two lanes checked a ring that was never where it
+         said. The stand is the anchor: chain.js faceDist uses d.stand, an armed job's target()
+         returns the stand coordinate, and the ring is 7 m from it. The measured evidence, from
+         the playthrough lane driving all five contested doors: 1.03 to 1.13 m from every fascia,
+         0.01 to 0.06 m from every stand, so every one of them is inside the ring with 6 to 7 m
+         to spare and the album was never blocked. The two numbers still have to agree - they
+         disagreed twice, 7.0 against 6 and 6.0 against 6 - and both are 7 now, with the leave
+         radius 0.6 m outside the band so a step does not flicker the verb. */
       /* ARRIVING IS NOT THE SAME AS STOPPING, AND THIS LINE USED TO CONFUSE THEM. It advanced on
          distance alone, so a stranger rolling through the ring at 12 km/h was placed at the
          counter without touching the brake - and the plate was saying STOP AT THE COUNTER over a
@@ -1557,7 +1592,7 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
          applyPatience - setBox, or the next real drop - would have used it. Patience is written
          in four places and the pin has to be cleared where the fare is, not where the customer
          is. */
-      pinned = 0; pinnedM = 0; roadDrive = 0; heldRoute = null;
+      pinned = 0; pinnedM = 0; roadDrive = 0; roadPavM = 0; heldRoute = null;
       settled = null;   /* a new drop is a new fare: the last fare's money does not survive it */
       clearRem();   /* a new fare has no previous fare's remaining road */
       /* A MISSING DROP MUST NOT KEEP THE PREVIOUS ONE. index's dropFor() returns null for a
@@ -1706,7 +1741,7 @@ export function createJob({ shop, customer, patience = 60, fare = 12, holdOrder 
     /* NEXT JOB does not reload the page: it hands the job a new shop and starts again */
     retarget(next) {
       if (!next) return false;
-      pinned = 0; pinnedM = 0; roadDrive = 0; heldRoute = null;   /* a new shop is a new fare: no clock, no road, survives it */
+      pinned = 0; pinnedM = 0; roadDrive = 0; roadPavM = 0; heldRoute = null;   /* a new shop is a new fare: no clock, no road, survives it */
       shop = next;
       if (next.fare != null) fare = next.fare;
       word = next.verb || 'cold';

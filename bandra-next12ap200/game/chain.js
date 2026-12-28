@@ -88,10 +88,11 @@ export function createChain({ doors, handover, card, save = null, onServe = null
      share card at five, because collectedCards() filtered the same shrunken list while its own
      comment said it must show every card he holds. */
   const world = doors.slice();
-  /* MEASURED FROM THE FASCIA, NOT THE STAND POINT. The stand is the pavement in front of
-     the shop, 2.5 to 8 m out already, so a radius measured from it is that much bigger than
-     it looks. Every door carries its fascia point and the measured distance to it; the
-     radius is checked against the fascia, which is what everyone assumes it means. */
+  /* THE FASCIA IS NOT THE ANCHOR. A comment here said the radius was measured from the fascia,
+     directly above the code that measures it from the stand - a wrong comment that read like a
+     spec, and two lanes spent a fleet-day on it. Measured by the playthrough lane on all five
+     contested doors: 1.03 to 1.13 m from the fascia, 0.01 to 0.06 m from the stand. The stand is
+     the anchor, and the comment below this one says why. */
   /* MEASURED FROM THE STAND, NOT THE FASCIA. The fascia is the wall; the stand is the point on
      the pavement in front of it, and the auto cannot get closer than 8.59 m to Bora Bora's wall
      - so a band measured from the wall could never open for a car, and the phase simply never
