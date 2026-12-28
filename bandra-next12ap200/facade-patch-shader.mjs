@@ -205,7 +205,7 @@ export function mountFacadePatchShader({ scene, options = {} }){
   } catch (e) { /* no THREE handle: every mesh falls back to the shop-band gate */ }
   const stats = {
     meshes: 0, matched: 0, patched: 0, skipped: 0,
-    alreadyClaimed: 0, alreadyClaimedHook: 0, alreadyClaimedKey: 0,
+    alreadyClaimed: 0, alreadyClaimedHook: 0, alreadyClaimedKey: 0, oursCalls: 0, prevHookCalls: 0,
     overwritten: 0, unmatched: 0,
     gates: [], tops: [], storeyOn: !!o.storeyOn
   };
@@ -236,7 +236,12 @@ export function mountFacadePatchShader({ scene, options = {} }){
     }
 
     const ours = function (shader) {
-      if (typeof rec.prevHook === 'function') rec.prevHook.call(this, shader);
+      stats.oursCalls++;
+      /* CHAINED, ONCE PER COMPILE. The four facade materials already belong to walls.mjs (key "prophost")
+         and props.mjs, and install() calls that hook first rather than refusing the material. prevHookCalls
+         against oursCalls is what proves the chain runs once and not twice: a double-applied grime would
+         darken the street and the storey term would get the blame. */
+      if (typeof rec.prevHook === 'function'){ stats.prevHookCalls++; rec.prevHook.call(this, shader); }
       const vs = shader.vertexShader || '';
       const fs = shader.fragmentShader || '';
       let vsOut = insertAfter(vs, VERT_ANCHORS, VERT_MAIN);
@@ -372,5 +377,16 @@ export function mountFacadePatchShader({ scene, options = {} }){
   };
 
   if (typeof console !== 'undefined') console.log('[facade-patch-shader] ' + JSON.stringify(stats));
-  return { stats, verify, reassert, dispose, cacheKey, records };
+  /* storey on/off at runtime, in the same page. uBandraStorey is the gate the shader reads, so setting it
+     to 0 skips the whole term with no reload and no cross-load jitter - the control that has to come before
+     any storey number counts. */
+  const setStorey = (on) => {
+    let n = 0;
+    for (const rec of records){
+      if (rec.uniforms && rec.uniforms.uBandraStorey){ rec.uniforms.uBandraStorey.value = on ? +o.storey : 0; n++; }
+    }
+    return { set: n, storey: on ? +o.storey : 0 };
+  };
+
+  return { stats, verify, reassert, dispose, cacheKey, records, setStorey };
 }

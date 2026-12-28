@@ -436,6 +436,19 @@ system has patched; and optional handles like window.__THREE, where a missing ha
 unbounded default. Every one of those except the first is something that went wrong in this build tonight or in the
 last two days.
 
+## A number is about the artefact it was measured on (28 Dec 05:49)
+
+If the artefact is not the served build, the number is a hypothesis.
+
+Five numbers tonight were true where they were written and false where they were read:
+- 7 million triangles: renderer.info accumulating across frames with autoReset off. Real per frame: 840,843 in 93 calls.
+- 58 invisible walls: a collision test that measured something other than the walls, disproven against the build with no kerbs module.
+- below 20 fps on a phone: SwiftShader software-rasteriser runs, no device ever measured. The dt clamp is real; the frame rate was never measured.
+- 3.61, 8.16 and 1.87 per cent of facade pixels: measured in a harness page where the module was the only thing on those materials, never on the served build.
+- patched 0 on the served build: the mount-time stats print, before any frame had compiled a material. The post-render verify() read patched 4, verified true, stillOurs true.
+
+The rule that catches all five: read the served build's own console after a frame, and quote the number the product produces, not the number the instrument produces. When a module can report a state before that state exists, make the module refuse to print it - a mount print that says "patched 0" reads as a failure and cost a lane an hour.
+
 ## What the ground actually is, so no lane inherits the wrong picture (28 Dec 05:04)
 
 Measured on the served build, in the scene, not from a report. Every large ground surface is a mesh@ chunk carrying a

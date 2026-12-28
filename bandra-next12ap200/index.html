@@ -866,7 +866,19 @@ try {
   facadePatch = mountFacadePatchShader({ scene, options: { amp: 0.60, namePattern: /^facade\d+@/,
     storeyOn: true, winAmp: 0.46, lineAmp: 0.20, toneAmp: 0 } });
   window.__facadePatch = facadePatch;
-  console.log('[facade-patch] ' + JSON.stringify(facadePatch.stats));
+  /* THE MOUNT PRINT NO LONGER PRINTS A ZERO THAT READS AS A FAILURE. stats.patched increments inside the
+     shader hook, so it is 0 at mount on every build by construction, and a reader took that 0 for "the
+     patch is inert" on the served build while all four materials were in fact patched. Mount facts here;
+     the compiled truth after a frame, from the reader that only counts a material once a frame compiled it. */
+  console.log('[facade-patch] mounted ' + JSON.stringify({
+    meshes: facadePatch.stats.meshes, matched: facadePatch.stats.matched,
+    claimed: facadePatch.stats.alreadyClaimed, chained: facadePatch.stats.alreadyClaimedHook,
+    storeyOn: facadePatch.stats.storeyOn, cacheKey: facadePatch.stats.cacheKey
+  }) + ' - patched is unknown until a frame compiles the material');
+  setTimeout(() => {
+    try { console.log('[facade-patch] after render ' + JSON.stringify(facadePatch.verify()).slice(0, 560)); }
+    catch (e) { console.warn('[facade-patch] verify failed: ' + (e && e.message)); }
+  }, 1500);
 } catch (e) { console.warn('[facade-patch] not mounted: ' + (e && e.message)); }
 /* THE STREET FLOOR, VARIANT 2 OF THREE. Same mount point and the same reason: the street materials are
    claimed during the world build, so this lands after the last hook and before the first frame. The
