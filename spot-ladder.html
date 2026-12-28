@@ -10,11 +10,11 @@
 <meta property="og:description" content="Five rungs, each circle smaller than the last. Land inside one to open the next." />
 <meta property="og:type" content="website" />
 <meta name="theme-color" content="#0d1120" />
-<meta property="og:image" content="https://csg20spam.github.io/games/share/spot-landing.png" />
+<meta property="og:image" content="https://csg20spam.github.io/games/share/spot-ladder.png" />
 <meta property="og:image:width" content="1080" />
 <meta property="og:image:height" content="1350" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:image" content="https://csg20spam.github.io/games/share/spot-landing.png" />
+<meta name="twitter:image" content="https://csg20spam.github.io/games/share/spot-ladder.png" />
 <style>
   :root{
     --ink:#0d1120; --paper:#f7f0e2; --cream:#fff6e6; --sun:#ff8a4c; --hot:#ff5d3a;
@@ -1545,9 +1545,10 @@ function postLine(total, verdict, parts){
   var bits = parts.map(function(p){
     return p.n.charAt(0) + p.n.slice(1).toLowerCase() + ' ' + (p.u || p.p);
   }).join(' · ');
-  return 'Spot Landing #' + run.day + ' \u00B7 ' + run.site + '\n' +
+  return 'Spot Ladder #' + run.day + ' \u00B7 ' + run.site + '\n' +
+         (ladderOn ? 'RUNG ' + (ladderIdx + 1) + ' OF 5 \u00B7 ' + LADDER[ladderIdx].spot + ' m circle\n' : '') +
          total + '/1000 \u00B7 ' + verdict + '\n' + sq + '\n' + bits + '\n' +
-         'Beat me: https://csg20spam.github.io/games/spot-landing.html';
+         'Beat me: https://csg20spam.github.io/games/spot-ladder.html';
 }
 
 function countdownToMidnight(){
@@ -1725,7 +1726,7 @@ function makeCard(){
 
   g.fillStyle = '#8a7f66';
   g.font = '600 26px Georgia, serif';
-  g.fillText('SPOT LANDING', x + 48, y + 78);
+  g.fillText('SPOT LADDER', x + 48, y + 78);
 
   var sc = scoreRun(r);
   var total = r.kind === 'crash' ? 0 : sc.total;
@@ -1735,7 +1736,8 @@ function makeCard(){
   g.fillText(total + ' / 1000', x + 48, y + 190);
   g.fillStyle = '#8a7f66';
   g.font = '400 30px Georgia, serif';
-  g.fillText('Spot Landing #' + run.day + ' \u00B7 ' + run.site, x + 48, y + 232);
+  g.fillText(ladderOn ? ('RUNG ' + (ladderIdx + 1) + ' OF 5 \u00B7 ' + LADDER[ladderIdx].spot + ' m circle \u00B7 ' + run.site)
+                     : ('Spot Ladder #' + run.day + ' \u00B7 ' + run.site), x + 48, y + 232);
 
   g.fillStyle = r.kind === 'crash' ? '#c0392b' : '#1f7a4d';
   g.font = '800 64px Georgia, serif';
@@ -1755,7 +1757,7 @@ function makeCard(){
 
   g.fillStyle = '#ffd479';
   g.font = '700 34px ui-monospace, monospace';
-  g.fillText('csg20spam.github.io/games/spot-landing.html', 72, 1288);
+  g.fillText('csg20spam.github.io/games/spot-ladder.html', 72, 1288);
   g.fillStyle = '#8fa3c8';
   g.font = '400 24px ui-monospace, monospace';
   g.fillText('20 seconds a run. One thumb. No sign-up.', 72, 1326);
@@ -1765,7 +1767,7 @@ function makeCard(){
 
 function shareNow(){
   var c = makeCard();
-  var name = 'spot-landing.png';
+  var name = 'spot-ladder.png';
   function done(url){
     var a = document.createElement('a');
     a.href = url; a.download = name;
@@ -1779,8 +1781,10 @@ function shareNow(){
       if (file && navigator.canShare && navigator.canShare({ files: [file] })){
         navigator.share({
           files: [file],
-          title: 'Spot Landing',
-          text: 'Landed ' + (G && G.result ? G.result.dist.toFixed(1) : '?') + ' m from the centre. Can you get closer?'
+          title: 'Spot Ladder',
+          text: ladderOn
+            ? ('Rung ' + (ladderIdx + 1) + ' of 5: ' + (G && G.result ? G.result.dist.toFixed(1) : '?') + ' m from the centre, inside a ' + LADDER[ladderIdx].spot + ' m circle.')
+            : ('Landed ' + (G && G.result ? G.result.dist.toFixed(1) : '?') + ' m from the centre. Can you get closer?')
         }).catch(function(){ done(URL.createObjectURL(blob)); });
       } else {
         done(URL.createObjectURL(blob));
