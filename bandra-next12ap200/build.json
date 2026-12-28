@@ -1,6 +1,6 @@
 {
  "build": "bandra-next12ap200",
- "commit": "3d28ae0e513d6f96951469155a586fe7dab081e1",
+ "commit": "d28b6aa5813398d8bf5b961dd12c4a06b12535b0",
  "files": 67,
  "manifest": {
   "bandra-audio.mjs": {
@@ -32,8 +32,8 @@
    "sha256": "b5404693ae290a7e4dc7205c7186908f23fc7206770daf8ef02c2572ec7ae4c7"
   },
   "boot-check.json": {
-   "bytes": 3668,
-   "sha256": "9439cf4f52a56a897882b8b2f863dc1cf633149460f45811ec71eba04c1da502"
+   "bytes": 3688,
+   "sha256": "8f16d6696349116344d53d821d21f43e7fc930fa04027c9b8bc370df1e7870bc"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,

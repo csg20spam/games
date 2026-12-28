@@ -13,7 +13,11 @@ const FOLDER = process.argv[3];
    19,532 came to be written into a record as a median when the other run on the same bytes was 13.3 s and
    12.9 s. The median of two is not a median, it is a choice, so this refuses to write one. */
 const RUNS = +(process.argv[4] || 3);
-if (RUNS < 3) { console.error('   boot-check: refusing to write a record from ' + RUNS + ' run(s) - the median of two is a choice, not a median. Pass 3 or more.'); process.exit(2); }
+/* THREE RUNS CAN TAKE LONGER THAN ONE CALL ALLOWS, so runs accumulate in a side file and the record is only
+   written once that file holds three. --runs-file <path> points at it. Nothing is written to boot-check.json
+   before there are three, so the "median of two is a choice" trap cannot reopen. */
+const runsFile = (() => { const i = process.argv.indexOf('--runs-file'); return i > 0 ? process.argv[i+1] : null; })();
+if (RUNS < 3 && !runsFile) { console.error('   boot-check: refusing to write a record from ' + RUNS + ' run(s) - the median of two is a choice, not a median. Pass 3 or more, or accumulate with --runs-file.'); process.exit(2); }
 
 async function oneRun(i){
   // Chrome here only publishes its DevTools port when asked for port 0, so read it from the profile.
@@ -64,14 +68,27 @@ window.__BC={err:0,warn:0,drivable:null};
 const servedHtml = await (await fetch(URL + '?bc=' + Date.now())).text();
 const sha = crypto.createHash('sha256').update(servedHtml).digest('hex');
 
-const runs=[];
+const runs = (() => {
+  if (!runsFile) return [];
+  try { const j = JSON.parse(fs.readFileSync(runsFile, 'utf8')); return Array.isArray(j.runs) ? j.runs : []; } catch (e) { return []; }
+})();
 const med = a => a.slice().sort((x,y)=>x-y)[Math.floor(a.length/2)];
 let SHA='unknown';
 try { SHA = execSync('git rev-parse HEAD', {cwd: FOLDER}).toString().trim(); } catch(e){}
 const path = FOLDER + '/boot-check.json';
 const now = new Date(Date.now() + 5.5*3600*1000).toISOString().replace('Z','+05:30');
 
+function saveRuns(){
+  if (!runsFile) return;
+  try { fs.writeFileSync(runsFile, JSON.stringify({ runs, at: new Date().toISOString() }, null, 1)); } catch (e) {}
+}
+
 function flush(){
+  if (runs.length < 3) {
+    saveRuns();
+    console.error('   boot-check: ' + runs.length + ' run(s) so far, no record written - three are needed. Runs kept in ' + (runsFile || '(none)'));
+    return;
+  }
 if(!runs.length) return;
 const drivable = med(runs.map(r=>r.drivable));
 let doc = {};
