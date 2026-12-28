@@ -398,6 +398,12 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
      read "0 of 0", struck through, with a NOT YET beside it. The row set and every denominator on
      this page are the streets that have at least one door the player can actually reach. */
   const rows = (streets || []).filter(s => s && s.hasDoors);
+  /* FINISHED IS THE ROW'S OWN COUNT. The badge used to read finishedOn, which is the STAMP gate -
+     the model's ceil(0.6 x cards) threshold - so a street whose every armed door was held could
+     read "1 of 1 card" and NOT YET in the same row: the same contradiction as Linking Road, one
+     level down. A row that says N of N is finished and the badge says so; the stamp date stays on
+     the row as information, because a date is not a claim about state. */
+  const isFinished = (s) => (s.total || 0) > 0 ? (s.done || 0) >= (s.total || 0) : !!s.finishedOn;
   const ctx = page(canvas);
   const M = 84;
   ctx.fillStyle = INK;
@@ -447,8 +453,8 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
   rows.forEach((s, i) => {
     const y = top + i * rowH + Math.min(46, rowH * 0.34);
     canvas.__layout.rows.push({ id: s.id || s.name, name: s.name, x: M, y: y - 62, w: PAGE_W - M * 2, h: rowH,
-      done: !!s.finishedOn, hasDoors: !!s.hasDoors });
-    const done = !!s.finishedOn;
+      done: isFinished(s), hasDoors: !!s.hasDoors });
+    const done = isFinished(s);
     /* THREE STATES, THREE LOOKS. Finished is ink and a stamp. Open - doors armed, not
        finished - is solid ink with its count, because a player has to be able to tell
        which street he is meant to walk down. Locked, the only one with no doors in this
@@ -510,7 +516,10 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
       ctx.restore();
     }
     if (done) {
-      if (rowH >= 70) {
+      /* A DATE IS INFORMATION, NOT A STATE, and a street finished by its count with no stamp
+         record has no date to print. It printed the string "undefined" here - the state was right
+         and the line under it was nonsense. */
+      if (rowH >= 70 && typeof s.finishedOn === 'string' && s.finishedOn) {
         ctx.fillStyle = '#3a332b';
         ctx.font = '700 ' + dateSize + 'px ui-monospace, monospace';
         ctx.fillText(s.finishedOn, M, y + smallSize + 8 + dateSize + 10);
@@ -567,7 +576,7 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
      Road 3/4" in its own footer: two calculators for one word. The badge is the panel's definition
      of finished - the stamp gate - so the footer reads that and nothing else, and a street that is
      stamped is not named here. Its remaining cards are still on its row, where the count lives. */
-  const owing = rows.filter(s => !s.finishedOn);
+  const owing = rows.filter(s => !isFinished(s));
   if (owing.length) {
     ctx.save();
     ctx.fillStyle = 'rgba(150,44,34,0.78)';

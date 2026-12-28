@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "315e627ae63b",
- "commit": "887026bccf5f57eb3bd1bb51271d3bcc2945c5a1",
+ "buildId": "a875f0338a74",
+ "commit": "2ba25f386d6933ecc16ce8667a507db916f153fc",
  "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "b60fa12e32bbde201863f8c5d972d84153c86b4e7f912b36a0e48400737f00f6"
+   "sha256": "7d51d1a2ef64dcfd6394d156c3c7fd8fe02e9f177e0602d9225c5cc604fcc332"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -41,8 +41,8 @@
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
-   "bytes": 31048,
-   "sha256": "dcf4a4b5d604fef06c5c445dc6bf6978947bc2d25aaa3c4a47726be77ba110c8"
+   "bytes": 31906,
+   "sha256": "4c87b17d638ddbe61d6d8c4e3ef316cc0fd09b0627877f284f87aa34ec2fe5a4"
   },
   "collect/atlasview.js": {
    "bytes": 29511,
@@ -182,7 +182,7 @@
   },
   "index.html": {
    "bytes": 271385,
-   "sha256": "315e627ae63b62e7f7f87f67351e1bd04dcea93f30e684120c0633ffad5d5d52"
+   "sha256": "a875f0338a74289ad89360bc79f5dae676abc537d7d608cc43e52ec6cccdd76e"
   },
   "kerbs.mjs": {
    "bytes": 8260,
