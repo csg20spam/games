@@ -394,7 +394,12 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
           const hl = Math.hypot(nx3, nz3);
           if (hl > 1e-6){
             let hx = nx3 / hl, hz = nz3 / hl;
-            if ((fx - mcx) * hx + (fz - mcz) * hz < 0){ hx = -hx; hz = -hz; }
+            /* THE CENTROID TEST IS OPT-IN AND OFF BY DEFAULT. 'Away from the centroid' is only
+               correct for a convex footprint: on a concave or L-shaped building the centroid is not
+               behind the face, so the test flips a correct winding normal into a wrong one. Measured
+               on the candidate: 63.8 per cent forward with the centroid test, and the residue was
+               exactly the shape a partial mis-orientation makes. Use the winding normal directly. */
+            if (O.orientCentroid === true && ((fx - mcx) * hx + (fz - mcz) * hz < 0)){ hx = -hx; hz = -hz; }
             onx = hx; onz = hz; useWinding = true;
           }
         }
@@ -504,7 +509,7 @@ export function mountShopUV({ THREE, scene, options = {} } = {}) {
           const vl = Math.hypot(vnx, vnz);
           if (vl > 1e-6){
             let hx = vnx / vl, hz = vnz / vl;
-            if ((fx - vcx) * hx + (fz - vcz) * hz < 0){ hx = -hx; hz = -hz; }
+            if (O.orientCentroid === true && ((fx - vcx) * hx + (fz - vcz) * hz < 0)){ hx = -hx; hz = -hz; }
             vrx = hz; vrz = -hx; haveW = true;
           }
         }
