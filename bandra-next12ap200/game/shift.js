@@ -131,8 +131,14 @@ export function createShift(root, { onKeep = null, onFree = null } = {}) {
          never restored. This reads the segment's own leading whitespace, which is what the
          comment always described, and the copied string is untouched because it is built from
          postableParts and not from this HTML. */
+      /* THE SEPARATOR LEADS THE PHRASE IT SEPARATES. Joining the pieces with a middot put the
+         middot in a text node of its own, so a wrap could leave it stranded at the end of the
+         line - "5 fares \u00b7" then "best 14" - and a trailing middot reads as a typo. It now
+         starts the following phrase's span, so a break falls before it and the line reads
+         "5 fares" then "\u00b7 best 14", which reads as a continuation because that is what it is.
+         The copied string is unchanged: it comes from postableParts, not from this HTML. */
       return (i > 0 && /^\s/.test(seg.text) ? ' ' : '')
-        + pieces.map(piece => '<span style="white-space:nowrap">' + piece + '</span>').join(' \u00b7 ')
+        + pieces.map((piece, j) => '<span style="white-space:nowrap">' + (j > 0 ? '\u00b7 ' : '') + piece + '</span>').join(' ')
         + (/\s$/.test(seg.text) ? ' ' : '');
     }).join('');
   }
