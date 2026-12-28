@@ -15,18 +15,17 @@
   "char": "DRIVING"
  },
  "measured": {
-  "at": "2026-12-28T08:01:43.160+05:30",
-  "commit": "d28b6aa5813398d8bf5b961dd12c4a06b12535b0",
+  "at": "2026-12-28T08:19:14.092+05:30",
+  "commit": "165290cd4dac73b12eabe461d6caf13706fc54fe",
   "served_index_sha256": "3e284e144d3e8ac2b062046630fd3d1bb47021745c0e621dd0f1799d5be6acb8",
-  "drivable_ms": 12668,
+  "drivable_ms": 13365,
   "runs_ms": [
-   12807,
-   12668,
-   12400,
-   12380
+   13365,
+   13371,
+   12481
   ],
   "errors": 0,
   "warns": 0,
-  "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 4 runs; every run is listed in runs_ms."
+  "method": "headless Chrome, 390x844 at DPR 2, mobile and touch emulation, 4x CPU throttle, cache disabled, cold profile per run. drivable_ms is navigationStart to the first moment __booted and world.input are both live, sampled at 10 ms. Median of 3 runs; every run is listed in runs_ms."
  }
 }
