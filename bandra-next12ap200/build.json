@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "6685d3767e3a",
- "builtFrom": "9ad84dbc56838834341bd0c4acbaaa0ba4a534ba",
+ "buildId": "95874eeef8e8",
+ "builtFrom": "29fc5f38afe5c77ecd75af2e25ba775463dfad2c",
  "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "fcf7aa58b002bd10d60ed88098f28aa5b3799f04918e29f04828ab1b92682053"
+   "sha256": "17c06c8003802f4057bf065cea3ae5652a8d31e79e95098108e0e34317b772eb"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -41,8 +41,8 @@
    "sha256": "d2eb407a2f82443200bb8907a048a6cc7e8359ad692b96c264e822a6e2950ee7"
   },
   "collect/atlas.js": {
-   "bytes": 31791,
-   "sha256": "725f53a0c13d4d5506c9ad6002664fe8a6e9a9c768dcf7f8fd1e48a82e940256"
+   "bytes": 32747,
+   "sha256": "0b9e4b80050e39c16ae596e65d0e9c9ab57396cdf9e0e4cd599205e0a2d348f1"
   },
   "collect/atlasview.js": {
    "bytes": 29511,
@@ -145,8 +145,8 @@
    "sha256": "52707b6827452bacc3172e81db739f3c61be5259eff5ca816e4fd0f791de2003"
   },
   "game/phase2.js": {
-   "bytes": 97875,
-   "sha256": "0944997a1dcaefa45e4a1cf13fecf5c3f805e75b559cba8805c814b3fe317553"
+   "bytes": 91440,
+   "sha256": "c1cb9445e58038d6ec95baed174ea21e3a3c6b1d45efea2efb01994ccb75b654"
   },
   "game/plate.js": {
    "bytes": 31972,
@@ -185,8 +185,8 @@
    "sha256": "03d17be883bdef655339cbaddbb096d7f890c221e249a10796d816d96dc8a15a"
   },
   "index.html": {
-   "bytes": 275249,
-   "sha256": "6685d3767e3ad4d67b00f87f2160850f1545c91b4eeb58b20670f9e6bb4b12da"
+   "bytes": 274281,
+   "sha256": "95874eeef8e84e0b5a7025df7c1cb6e6a161acf73b325a452092abaf375521df"
   },
   "kerbs.mjs": {
    "bytes": 8260,

@@ -576,13 +576,34 @@ export function renderAtlasCover(canvas, { streets, url = (location.host + locat
      which is what let this footer and the badge contradict each other before. */
   const owing = rows.filter(owes);
   if (owing.length) {
+    /* NAMES ONLY, AND ON AS MANY LINES AS IT TAKES. The counts are on the rows directly above, so
+       the footer's only job is to name what is still out - and the per-street "0/2" was what pushed
+       the line past the page on an empty album: fitText hit its 11px floor and then CUT, and the
+       frame read "... RK Patkar Marg" with Swami Vivekanand Road and Waterfield Road dropped off
+       the end. A pointer that hides two of ten streets is worse than no pointer at all. */
+    const FAM = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const LEAD = 'Still out: ', SEP = ' \u00b7 ';
     ctx.save();
+    ctx.font = '700 15px ' + FAM;
+    const maxW = PAGE_W - M * 2;
+    const indent = ctx.measureText(LEAD).width;
+    const lines = [];
+    let cur = LEAD;
+    for (const s of owing) {
+      const cand = cur + (cur === LEAD ? '' : SEP) + s.name;
+      const room = lines.length ? maxW - indent : maxW;
+      if (cur !== LEAD && ctx.measureText(cand).width > room) { lines.push(cur); cur = s.name; }
+      else cur = cand;
+    }
+    lines.push(cur);
     ctx.fillStyle = 'rgba(150,44,34,0.78)';
-    ctx.font = '700 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.textAlign = 'left';
-    const txt = 'Still out: ' + owing.map(s => s.name + ' ' + (s.done || 0) + '/' + (s.total || 0)).join(' \u00b7 ');
-    const fittedOut = fitText(ctx, txt, PAGE_W - M * 2, 15, 11, '700', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
-    ctx.fillText(typeof fittedOut === 'number' ? txt : fittedOut, M, PAGE_H - 84);
+    lines.forEach((ln, i) => {
+      const y = PAGE_H - 84 - (lines.length - 1 - i) * 21;
+      const x = M + (i === 0 ? 0 : indent);
+      const fittedOut = fitText(ctx, ln, maxW - (i === 0 ? 0 : indent), 15, 11, '700', FAM);
+      ctx.fillText(typeof fittedOut === 'number' ? ln : fittedOut, x, y);
+    });
     ctx.restore();
   }
   ctx.fillStyle = INK;

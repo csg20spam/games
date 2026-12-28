@@ -120,10 +120,6 @@ const SPAWN_TO_DOOR = {"BDR-004":760.6,"BDR-042":639.7,"BDR-067":290.8,"BDR-068"
  * 337.9 m and Tamari's is 332.9 m, both inside 340 and both outside 300, so the two shops
  * become dealable in shifts 1 and 2. ELCO stays a free-roam card - its nearest venue is
  * Tavaa at 464.6 m, past even the late ceiling. */
-/* clock_s, computed by clockFor() below and carried on every fare, IS NOT DISPLAYED. The plate
-   and the bill both print the job's own limit, derived by job.applyPatience() from the real
-   carry; clock_s never reaches the glass. It is left in place because removing it risks a
-   regression for no visible gain - but do not read it as the number a player gets. */
 /* THE EARLY CEILING IS 378, AND IT IS DERIVED FROM TWO LEGS IN THIS MATRIX, NOT FROM A ROUND NUMBER.
    Measured on the shipped CARRY: at a 340 ceiling the six 16th Road cards reach 5, 5, 3, 3, 3, 3
    venues; at 378 they reach 6, 6, 4, 4, 4, 4. So the edge buys every one of the six exactly one
@@ -149,10 +145,6 @@ const BAND = { early: [60, 378], late: [60, 450], widensAtShift: 3 };
  * comment, which said 406.8 m for Masa and 178.6 m for the rest until 25 Dec 2026. */
 const VENUE_CHEAPEST_MAX = 350;
 const SHIFT_LEN = 5;
-/* NO FLOOR. The clock the job enforces has no minimum, and a floor here was a second limit
-   nothing enforced - on a short fare it could exceed the real clock, which is the same defect as
-   a ceiling below it. pace and overhead stay because they are what clockFor prices with. */
-const CLOCK = { pace: 3.85, overhead: 25 };
 
 const bandFor = (shiftIndex) => (shiftIndex >= BAND.widensAtShift ? BAND.late : BAND.early);
 
@@ -181,14 +173,6 @@ function permute(list, rnd) {
    serve, permuted among the THREE nearest so the opener changes with the day too; the rest of
    the list stays behind them in distance order as a fallback. */
 const DAY_POOL = 5;
-/* A DEAL-TIME ESTIMATE, AND IT IS NOT THE CLOCK. clockFor runs before any job exists, so it can
-   only use the straight-line carry, and it produced 60 / 68 / 123 / 142 on four legs the job then
-   priced at 41 / 49 / 105 / 126 - a number up to 19 s larger than the one enforced. It is kept so
-   the deal payload has a field of the right shape, and it is OVERWRITTEN the moment the fare is
-   armed (see the write-back at the arm below), so every reader of a live fare sees what the job
-   enforces. The 60 s floor is gone: it could exceed the real clock on a short fare (a 40 m carry
-   is 16 s) and a floor above the truth is the same defect as a ceiling below it. */
-const clockFor = (carryM) => Math.round(carryM / CLOCK.pace + CLOCK.overhead);
 const lineFor = (venue) => (venue && venue.named ? 'STOP AT ' + venue.name.toUpperCase() : 'STOP IN THE RING');
 
 const byId = (list) => { const m = {}; for (const x of list) m[x.id] = x; return m; };
@@ -310,17 +294,13 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
       deadDoors.add(x.d.id);
       DEAD_DOOR_HITS[x.d.id] = (DEAD_DOOR_HITS[x.d.id] || 0) + 1;
     }
-    if (!first) return { shift: shiftIndex, band, fares: [], fresh: 0, repeats: 0, streets: [], carries: [], clocks: [], drive_m: 0, deadDoors: [...deadDoors] };
+    if (!first) return { shift: shiftIndex, band, fares: [], fresh: 0, repeats: 0, streets: [], carries: [], drive_m: 0, deadDoors: [...deadDoors] };
     const fare = {
       n: 1, id: first.d.id, shop: first.d.name, street: first.d.street,
       dish: first.d.dish, fare: first.d.fare,
       venue: v.venue.id, venueName: v.venue.name, venueStreet: v.venue.street,
       drop: v.venue.stand, carry_m: v.carry, transit_m: first.dd,
-      /* NULL UNTIL THE FARE ARMS. clockFor is a deal-time estimate from the straight-line carry
-         and it is not the clock the job enforces, so it does not go in the field: a null cannot be
-         rendered as a wrong number, and armClock writes the job's own patience here the moment the
-         fare arms (and again on every retarget). */
-      clock_s: null, line: lineFor(v.venue), fresh: !servedSet.has(first.d.id),
+      line: lineFor(v.venue), fresh: !servedSet.has(first.d.id),
       venueAgain: recentSet.has(v.venue.id)
     };
     fares.push(fare);
@@ -368,7 +348,6 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
       drop: chosen.venue.stand,
       carry_m: chosen.carry,
       transit_m: chosen.transit,
-      clock_s: null,   /* set by armClock when this fare arms; never the deal-time estimate */
       line: lineFor(chosen.venue),
       fresh: !servedSet.has(chosen.door.id),
       venueAgain: recentSet.has(chosen.venue.id)
@@ -385,7 +364,6 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
     deadDoors: [...deadDoors],
     streets: streetsOf(fares),
     carries: fares.map(f => f.carry_m),
-    clocks: fares.map(f => f.clock_s),
     drive_m: Math.round(fares.reduce((a, f) => a + f.carry_m + (f.transit_m || 0), 0))
   };
 }
@@ -552,7 +530,7 @@ function dropFor(fare) {
   return { x: d[0], z: d[1], venue: fare.venueName || (fare.venue && VENUE[fare.venue] ? VENUE[fare.venue].name : '') || '' };
 }
 
-return { DOORS, VENUES, CARRY, TRANSIT, SPAWN_TO_DOOR, BAND, SHIFT_LEN, CLOCK, VENUE_CHEAPEST_MAX, bandFor, clockFor, lineFor, deal, shopFor, dropFor, streetsOf, shortStreet, headline, headlineFromStreets, streetsFromLedger, cardRows, createShiftStore, STORE_KEY, DEAD_DOOR_HITS };
+return { DOORS, VENUES, CARRY, TRANSIT, SPAWN_TO_DOOR, BAND, SHIFT_LEN, deal, shopFor, dropFor, streetsOf, shortStreet, headline, headlineFromStreets, streetsFromLedger, cardRows, createShiftStore, STORE_KEY, DEAD_DOOR_HITS };
 })();
 
 /* ---------- the mount ---------- */
@@ -977,7 +955,7 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
        the street travel with the record, because armDailyFare reads all three. */
     writeDaily({ v: 3, day, fares: plan.fares.map(f => ({ id: f.id, shop: f.shop, dish: f.dish, street: f.street,
                                                            venue: f.venue, venueName: f.venueName, drop: f.drop,
-                                                           carry_m: f.carry_m, clock_s: f.clock_s, fare: f.fare })),
+                                                           carry_m: f.carry_m, fare: f.fare })),
                  parts: null, score: null, elapsed: 0, startedAt: state.daily.startedAt, finishedAt: null });
     armPlan(plan, state.lastPlan, state.lastDeal);
     return { ok: true, day, fares: plan.fares.length };
@@ -999,55 +977,6 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
 
   /* ARM ONE PLAN. nextShift and the daily differ only in how the plan was dealt, so they share
      every step after it: the chain's door list, the job's first fare, the store, the deal event. */
-  /* ONE LAW, ONE NUMBER, AND IT IS THE JOB'S. The job is the only thing that knows the driven
-     metres and the pavement on them, so when a fare arms its patience IS that fare's clock: it is
-     copied onto the fare object the shift record and the card hold, and onto the persisted daily
-     entry, here and at every retarget. The page retargets the live fare without going through the
-     deal (index's retry and next-door paths), which is why this is exposed on window and called
-     from there too - the one path that changes the live fare is not allowed to be the one path
-     that misses the write-back.
-     A fare that arms without a price is a warn, not a silent null: a live fare with no clock and
-     nobody told is how the next person loses a day. */
-  function armClock(shopId) {
-    let armed = 0;
-    try { armed = (win.__job && win.__job.state && win.__job.state.patience) || 0; } catch (e) {}
-    const plan = state.lastPlan;
-    const fare = (plan && Array.isArray(plan.fares)) ? plan.fares.find(f => f && f.id === shopId) : null;
-    if (!(armed > 0)) {
-      console.warn('[clock] no patience to write back for ' + (shopId || 'the armed fare') +
-        ' - the job has not priced it, so clock_s stays null');
-      return null;
-    }
-    if (fare) fare.clock_s = armed;
-    /* ONE LINE, FOUR NUMBERS, SO THE WRITE-BACK CAN BE AUDITED FROM THE CONSOLE. The field is
-       re-derived elsewhere in the job (the pickup prices the delivery clock), so the value at arm
-       and the value read later are not the same number by design; without both printed there is no
-       way to tell a correct write from a stale read. */
-    try {
-      const ph = (win.__job && win.__job.state && win.__job.state.phase) || '?';
-      console.info('[clock] armed ' + (shopId || '?') + ' patience ' + armed + ' phase ' + ph +
-        ' inPlan ' + !!fare + ' wrote ' + (fare ? armed : 'daily-only'));
-    } catch (e) {}
-    /* THE FARE MAY NOT BE IN THE PLAN, AND THAT IS THE KEEP-THE-BOX PATH. shift.onKeep reopens the
-       chain before it arms, so state.lastPlan is still the previous shift's plan and a lookup by
-       shop id either misses or - worse - matches a different fare that happens to carry the same
-       door. A wrong number where a null is honest is the defect this field exists to end, so a
-       miss writes the daily row only and says so once, naming the shop. Re-dealing before arming
-       would have fixed the lookup by changing the shift the player is in, which is a bigger change
-       than the defect. */
-    if (!fare) console.warn('[clock] ' + (shopId || 'the armed fare') + ' is not in the current plan - ' +
-      'daily row only, no plan write-back');
-    try {
-      const rec = readDaily();
-      if (rec && Array.isArray(rec.fares)) {
-        const row = rec.fares.find(f => f && f.id === shopId);
-        if (row) { row.clock_s = armed; writeDaily(rec); }
-      }
-    } catch (e) {}
-    return armed;
-  }
-  win.__clockArm = armClock;
-
   function armPlan(plan, prevPlan, prevDeal) {
     state.lastPlan = plan;
     state.lastDeal = { shift: plan.shift, fares: plan.fares.length, fresh: plan.fresh, repeats: plan.repeats,
@@ -1090,16 +1019,6 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
         job.retarget(shop);
         if (drop) job.setCustomer(drop);
         if (typeof job.setPatienceM === 'function') {
-          /* THE METRES ARE THE DRIVEN ONES, NOT THE STRAIGHT LINE. job.carryMetres measures shop
-             to drop as the crow flies: 139 m on Bora Bora, where the driven carry is 148.6 m.
-             CORRECTED 26 Dec 2026: this comment used to end "- that gap made every fare 3 s
-             shorter than its own card, 61 s against a card that says 64". THAT SENTENCE IS FALSE
-             ON THESE BYTES and contradicts 123-126 above. A card never says 64: clock_s is not
-             displayed anywhere (no reader of it survives in index.html), and the job's clock comes
-             from patienceFor on the metres pinned below. The reason to pin the driven metres
-             stands on its own - a clock priced on a distance the player cannot drive is a clock
-             priced on a number he cannot reach - and it does not need the 61-against-64 story,
-             which described a build where the job was also on clockFor. */
           /* IT RUNS LAST, SO IT IS THE CLOCK THAT STANDS. setPatience takes SECONDS and landed
              after setCustomer had measured the road at r 1.75 and priced the clock from it, which
              is why the road reached only the fares index arms without a pin. setPatienceM takes
@@ -1107,12 +1026,6 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
              needs a job that exports setPatienceM. */
           job.setPatienceM(f1.carry_m);
         }
-        /* ONE LAW, ONE NUMBER. The job is the only thing that knows the driven metres and the
-           pavement on them, so once it has armed, its patience IS the fare's clock: it is written
-           back onto the fare the deal handed out, which is the same object the shift record and
-           any card read. clockFor above stays as the shape of the field before arming and can
-           never survive an armed fare. */
-        try { armClock(f1.id); } catch (e) {}
         state.jobArmed = { shop: shop.name, drop, carry: f1.carry_m };
       } catch (e) { state.error = 'retarget: ' + (e && e.message); }
     } else { state.jobArmed = null; }
