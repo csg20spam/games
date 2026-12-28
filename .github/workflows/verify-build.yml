@@ -1,0 +1,91 @@
+# .github/workflows/verify-build.yml
+#
+# WHY THIS EXISTS. Pages deploys on any push, and publish.sh's checks are pre-commit and local,
+# so a push that bypasses publish.sh is live before anyone sees it. On 28 Dec at 11:39 a direct
+# edit left the live folder carrying newer modules than its own build.json described; the live
+# page booted the world and never mounted the job layer. Nothing in the repo noticed.
+#
+# This workflow cannot block the deploy. What it can do is fail loudly, in the repo, within a
+# minute of the push, and name every file whose bytes disagree with the manifest they sit beside.
+name: verify-build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Every build folder this push touched, plus the folder the alias currently points at.
+      # Those are the only two ways a broken folder can reach a player.
+      - name: pick the folders to verify
+        id: pick
+        run: |
+          set -eu
+          touched=$(git diff --name-only HEAD^ HEAD 2>/dev/null | grep -oE '^bandra-next[^/]+' | sort -u || true)
+          alias_target=$(grep -oE 'bandra-next[0-9a-z]+' bandra/index.html 2>/dev/null | head -1 || true)
+          list=$(printf '%s\n%s\n' "$touched" "$alias_target" | sort -u | sed '/^$/d' | while read -r d; do
+            [ -d "$d" ] && [ -f "$d/build.json" ] && echo "$d"
+          done)
+          echo "folders<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$list" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          echo "verifying: ${list:-none}"
+
+      - name: manifest must describe the folder it sits in
+        if: steps.pick.outputs.folders != ''
+        run: |
+          set -eu
+          fail=0
+          for d in ${{ steps.pick.outputs.folders }}; do
+            echo "== $d"
+            if ! out=$(node verify-build-json.mjs "$d" 2>&1); then
+              echo "$out"
+              echo "$out" | grep -E 'MISMATCH|unlisted|FAIL' | while read -r line; do
+                echo "::error file=$d/build.json::$line"
+              done
+              fail=1
+            else
+              echo "$out" | tail -2
+            fi
+          done
+          exit $fail
+
+      # The build id is only worth having if it is derived from the page it sits beside. THE RULE
+      # LIVES IN verify-build-json.mjs and is called here rather than copied: this step used to
+      # carry its own node snippet, which tested a PREFIX of index.html's digest while the
+      # verifier tested EQUALITY with its first 12 hex, so the two disagreed about what a buildId
+      # is. One implementation, two callers.
+      - name: build id must be the head of index.html's digest
+        if: steps.pick.outputs.folders != ''
+        run: |
+          set -eu
+          fail=0
+          for d in ${{ steps.pick.outputs.folders }}; do
+            node verify-build-json.mjs --build-id-only "$d" || fail=1
+          done
+          exit $fail
+
+      # A live folder nobody can reach is not a publish. The alias must name a folder that exists
+      # and carries its own manifest, because that is what the hub card opens.
+      - name: the alias must name a real folder
+        run: |
+          set -eu
+          target=$(grep -oE 'bandra-next[0-9a-z]+' bandra/index.html | head -1)
+          [ -n "$target" ] || { echo "::error file=bandra/index.html::the alias names no build folder"; exit 1; }
+          [ -d "$target" ] || { echo "::error file=bandra/index.html::the alias names $target which does not exist"; exit 1; }
+          [ -f "$target/build.json" ] || { echo "::error file=$target/build.json::the aliased folder carries no manifest"; exit 1; }
+          echo "alias -> $target, folder and manifest present"
