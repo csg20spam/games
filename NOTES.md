@@ -525,3 +525,28 @@ take. 158 deg, the heading that branch produces, is the heading the errand lane'
 Two rules out of it. A pose read from a page is only the pose at that frame, so a spawn question is answered by
 a frame trace, not by one read. And a local tree is not the served build when a module arms asynchronously:
 compare the console lines, not just the geometry, before calling a local run a reproduction.
+
+## Nothing you can see is solid, and something you cannot see may be (28 Dec 09:50)
+
+traffic.mjs registers nothing with the collision system - there is no solid, collide or obstacle call in it
+anywhere. The car's collision loop in world-r1 iterates the engine's own placeholder fleet, twelve boxes:
+"background traffic is solid and never yields: the bus does not move aside for you". traffic.mjs hides that
+mesh at mount (scene.getObjectByName('traffic').visible = false) and restores it only on dispose. So every
+vehicle a player can see is passable, all 54 of them, and the parked auto at spawn is not a special case - the
+errand lane's drive through it at 0.70 m is the whole fleet's behaviour.
+
+THE WORSE HALF, stated as a hypothesis with a mechanism because my runtime check could not confirm it: hiding the
+mesh does not unregister the system. addSystem('traffic', 150, d => updateFleet(d)) in world-r1 is unconditional
+and nothing removes it, so if that system still ticks, the twelve placeholder boxes still drive the lanes and the
+collision loop still finds them (it skips a vehicle only while v.x is undefined, and updateFleet sets v.x every
+tick). That would mean the player can be stopped by a vehicle that is not drawn.
+
+WHAT I COULD NOT CONFIRM: all twelve instance matrices read identity (position 0,0, scale 1) at the boot frame on
+the served build, which is what an InstancedMesh looks like when nothing has written to it - consistent with the
+system not having ticked in my harness, and equally consistent with updateFleet never running. So the hidden-solid
+half is unproven. Next instrument: step real frames and read the same matrices again, and read whether any
+placeholder vehicle's x/z is defined; if the matrices move, the invisible fleet is live and solid.
+
+For the user, when he is asked: driving through traffic is an immersion break, and making visible traffic solid is
+a difficulty change. That is his call, not a bug fix. The half that is a bug either way is that the collision set
+and the drawn set are two different fleets.
