@@ -119,19 +119,22 @@ export function createShift(root, { onKeep = null, onFree = null } = {}) {
     const bars = seg => '<span style="white-space:nowrap;display:inline-flex;gap:2px;vertical-align:middle;margin:0 1px">' +
       Array.from({ length: 4 }, (_, i) => '<i style="display:inline-block;width:7px;height:7px;border-radius:1px;background:' +
         (i < seg.bar ? '#2f6b3a' : 'rgba(23,21,18,.18)') + '"></i>').join('') + '</span>';
-    return postableParts(day, result).map(seg => {
+    return postableParts(day, result).map((seg, i) => {
       if (seg.text === undefined) return bars(seg);
       const pieces = seg.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').split('\u00b7').map(x => x.trim()).filter(Boolean);
-      /* THE SPACE THE SEGMENT ENDS WITH IS PART OF IT. Trimming the pieces put the score hard
-         against the bar - "920/1000" and the green blocks touching - which is the same class of
-         fault as the stranded word, one character smaller. The trailing space is restored. */
-      return pieces.map(piece => '<span style="white-space:nowrap">' + piece + '</span>').join(' \u00b7 ')
+      /* A SPACE THE SEGMENT ENDS WITH IS PART OF IT, AND SO IS ONE IT BEGINS WITH. Trimming the
+         pieces put the score hard against the bar - "920/1000" and the green blocks touching - so
+         the trailing space was restored. The leading one was not, and postableParts writes the
+         count as " \u00b7 5 fares": the split trims that space away, and the bar ended up hard
+         against "5 fares". The previous attempt tested the PREVIOUS segment for an '<i ' tag,
+         which bars() never emits - it emits a span - so it was never true and the space was
+         never restored. This reads the segment's own leading whitespace, which is what the
+         comment always described, and the copied string is untouched because it is built from
+         postableParts and not from this HTML. */
+      return (i > 0 && /^\s/.test(seg.text) ? ' ' : '')
+        + pieces.map(piece => '<span style="white-space:nowrap">' + piece + '</span>').join(' \u00b7 ')
         + (/\s$/.test(seg.text) ? ' ' : '');
-    /* THE BAR AND THE FIRST PHRASE WERE TOUCHING. The separator before a phrase is a middot,
-       and splitting on it consumed the leading " \u00b7 " that used to space the bar from
-       "5 fares" - the posted line read "\u2b1b\u2b1b5 fares". A space goes back between a bar
-       and the phrase that follows it, and nowhere else, so the copied string is unchanged. */
-    }).reduce((acc, seg, i, arr) => acc + ((i > 0 && seg.charAt(0) === '<' && arr[i - 1] && arr[i - 1].indexOf('<i ') === 0) ? ' ' : '') + seg, '');
+    }).join('');
   }
 
   function show(s) {
