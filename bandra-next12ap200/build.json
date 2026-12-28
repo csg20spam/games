@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "5e0f7e85627b",
- "builtFrom": "abe2601d59c6fae03b69d7a1d5393bf2c4750b4a",
+ "buildId": "bef65388e26c",
+ "builtFrom": "530accdc21fd680959449e351094ccd91cd29c93",
  "files": 63,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "14bcc49e11f6c96df7629c86b4d28a1d912fb25adb4385924f58c1f5ad778ae5"
+   "sha256": "8cd5df8407c589aa71260b3c0f67228dd005ed5fcb5812ea4cbda3f0bbf59a01"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -81,8 +81,8 @@
    "sha256": "d7b372ffff8c3931fb8940a073fc435ca43fcf076af750b6ddfbcb2c62a06496"
   },
   "crowd-jitter.mjs": {
-   "bytes": 3227,
-   "sha256": "5989912b4a8ca4139871f904a63c1f346ee93db397ac4b0bb016928cced2de74"
+   "bytes": 3933,
+   "sha256": "a14f3ab43f555e366c509ea41f4152066166bfd32d1d59e96c5cbcbac21365a4"
   },
   "facade-patch-shader.mjs": {
    "bytes": 21383,
@@ -186,7 +186,7 @@
   },
   "index.html": {
    "bytes": 274998,
-   "sha256": "5e0f7e85627bd0367c6bbcda7effb0fcf985e7cec73a19481effbb5fef1d6792"
+   "sha256": "bef65388e26cb01d4f03975e3fec8fb9bae30e0ce88c29604c04db43b0654841"
   },
   "kerbs.mjs": {
    "bytes": 8260,
@@ -225,8 +225,8 @@
    "sha256": "9bb6b141d9f6abf98869848aa886709609d81f807ea709236d721611072c378b"
   },
   "road-mumbai.mjs": {
-   "bytes": 32766,
-   "sha256": "1b14b5eaae3e6569e134da2db241298adfb655b1f6d0636879307088eb160a43"
+   "bytes": 33164,
+   "sha256": "f68ecf7c29ccf12bf301d762fe1047f9d466befa06b199a36457ba45eae30e27"
   },
   "shop-uv.mjs": {
    "bytes": 35764,

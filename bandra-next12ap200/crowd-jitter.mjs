@@ -9,29 +9,34 @@
  * WHAT IT DOES NOT DO. No geometry edit, no new mesh, no material change, no draw call change, and it
  * does not touch crowd.mjs - it only rewrites instance matrices of the meshes already in the scene.
  * The eye band is a separate pass and is not in this file.
+ *
+ * NAME ONLY, AND THAT IS DELIBERATE. Earlier versions also selected any unnamed instanced mesh whose
+ * vertex count fell in 280..400, as a fallback for a figure mesh that lost its name. Measured on build
+ * 06421854131c, that window caught four meshes that are not people: 25 bayWindows (288 verts), 2 bins
+ * (360), 13 traffic-bike (336) and 7 traffic-pillion (360) - 47 instances, 3.8 per cent of the 1,233 the
+ * pass touched, yawed up to 9 degrees off their walls and roads. A wrong rotation nobody notices until
+ * they look closely is worse than a figure left unjittered, so the window is gone. If a future build
+ * renames a figure mesh, it shows up in stats.skipped instead of being silently rotated.
  */
 export function mountCrowdJitter({ scene, THREE, options = {} } = {}) {
   THREE = THREE || window.__THREE;
-  const o = { yaw: 0.16, tilt: 0.035, seed: 7.0, minVerts: 280, maxVerts: 400,
+  const o = { yaw: 0.16, tilt: 0.035, seed: 7.0,
     namePattern: /^(pedestrians-|standingFigures$|figureBillboards|billboard$)/, ...options };
-  const stats = { instancedMeshes: 0, matched: 0, instances: 0, touched: 0, yaw: o.yaw, tilt: o.tilt };
+  // drawn and capacity are both reported because "instances" alone reads as capacity to anyone who did
+  // not write this: a lane quoted 29,388 for a pass that touched 1,233 drawn instances (29,794 slots).
+  const stats = { instancedMeshes: 0, matched: 0, drawn: 0, capacity: 0, touched: 0, skipped: 0,
+    yaw: o.yaw, tilt: o.tilt };
   const done = [];
   const h1 = (n) => { const s = Math.sin(n) * 43758.5453123; return s - Math.floor(s); };
 
   scene.traverse((obj) => {
     if (!obj.isInstancedMesh || !obj.geometry) return;
     stats.instancedMeshes++;
-    const pos = obj.geometry.attributes.position;
-    if (!pos) return;
-    // select by the crowd's own mesh names first (bodies, heads, standing figures, billboards);
-    // the vertex window is only a fallback for an unnamed figure mesh
-    const byName = o.namePattern.test(obj.name || '');
-    const byVerts = pos.count >= o.minVerts && pos.count <= o.maxVerts;
-    if (!byName && !byVerts) return;
-    if (byName) stats.byName = (stats.byName || 0) + 1;
+    if (!o.namePattern.test(obj.name || '')) { stats.skipped++; return; }   // an unnamed mesh is not ours
     stats.matched++;
-    const n = obj.count;
-    stats.instances += n;
+    const n = obj.count;                       // instances actually drawn
+    stats.drawn += n;
+    stats.capacity += obj.instanceMatrix.count; // slots allocated, which is what gets uploaded
     const saved = new Float32Array(obj.instanceMatrix.array);       // for dispose
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
     const qy = new THREE.Quaternion(), qt = new THREE.Quaternion(), dq = new THREE.Quaternion();

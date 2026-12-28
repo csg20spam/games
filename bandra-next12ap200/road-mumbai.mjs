@@ -381,8 +381,11 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
   // mounted; dispose() puts it back.
   const hidden = [];
   if (opts.hideBakedMarks && scene && W.marks){
-    const named = scene.getObjectByName('worldMarks');
-    if (!named) console.warn('[road] worldMarks not found - the baked paint will z-fight the road');
+    /* THE MARKS ARE ONE MESH PER CHUNK, so they are named worldMarks@<cx>,<cz> - 31 of them on
+       this build. Looking up the bare name found nothing, the sweep hid nothing, and the warn said
+       so on every load while the baked paint z-fought the road. A prefix is the right test. */
+    const namedCount = (() => { let n = 0; scene.traverse(o => { if (o.name && o.name.indexOf('worldMarks') === 0) n++; }); return n; })();
+    if (!namedCount) console.warn('[road] no worldMarks mesh in the scene - nothing to stand down');
     /* AND IF THE SWEEP EVER HIDES MORE THAN THE ONE MESH, SAY SO. A silent sweep that eats an
        innocent mesh is what cost half a day; the log names what it took. */
     if (hidden.length > 1) console.warn('[road] hid ' + hidden.length + ' meshes: ' +
@@ -393,7 +396,7 @@ export function mountRoadDetail({ THREE, scene, world, W, options = {} }){
          so mounting the sky hid it and live went from a cream gradient to a black void with nothing
          behind the buildings. The marks mesh is named worldMarks by the world builder; find that and
          nothing else. If it is missing, say so rather than sweeping for a lookalike. */
-      if (o.name === 'worldMarks' && o.visible){
+      if (o.name && o.name.indexOf('worldMarks') === 0 && o.visible){
         o.visible = false;
         hidden.push(o);
       }
