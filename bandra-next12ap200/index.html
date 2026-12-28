@@ -897,6 +897,15 @@ try {
    WHAT IT IS NOT: a two-triangle plane with no uv cannot carry paving grain, only large-scale tonal
    variation. Do not describe it as paving. */
 try {
+  /* THE GROUND TILES GET UVS. mesh@-1,-1 and mesh@-1,0 carry a pavement map and have no uv attribute, so
+     their map samples texel (0,0) and each 500 m tile paints one flat colour - the smooth cream wedge at the
+     bottom of a driver-seat frame. Planar projection from world x and z is exact on a flat plane, and the
+     rate is the one the paved meshes already use: 9.00 m per uv tile. Data, not shader. */
+  try {
+    const { mountGroundUV } = await import('./ground-uv.mjs');
+    window.__groundUV = mountGroundUV({ THREE, scene, options: { metresPerTile: 9.0 } });
+    console.log('[ground-uv] ' + JSON.stringify(window.__groundUV.verify()));
+  } catch (e) { console.warn('[ground-uv] not mounted: ' + (e && e.message)); }
   const { mountGroundPatch } = await import('./ground-patch.mjs');
   window.__groundPatch = mountGroundPatch({ scene, options: { variant: 'tarmac' } });
   console.log('[ground-patch] ' + JSON.stringify(window.__groundPatch.stats));
