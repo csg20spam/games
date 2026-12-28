@@ -15,14 +15,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const folder = process.argv[2];
+/* --build-id-only <folder> checks the buildId rule and nothing else, so the CI workflow can call
+   this file for that rule instead of carrying its own copy of it. Two copies of a derivation
+   drift: the workflow's copy tested a PREFIX of index.html's digest while this file tested
+   EQUALITY with its first 12 hex, so a four-character buildId passed one and failed the other. */
+const BUILD_ID_ONLY = process.argv.includes('--build-id-only');
+const folder = process.argv.slice(2).filter((a) => a !== '--build-id-only')[0];
 if (!folder) {
-  console.error('usage: node verify-build-json.mjs <build-folder>');
+  console.error('usage: node verify-build-json.mjs [--build-id-only] <build-folder>');
   process.exit(2);
 }
 if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
   console.error(`FAIL: ${folder} is not a folder`);
   process.exit(2);
+}
+
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+
+/* THE ONE RULE: buildId is the first 12 hex of index.html's own sha256, compared for equality. */
+const idxPathEarly = path.join(folder, 'index.html');
+const buildIdWant = fs.existsSync(idxPathEarly) ? sha(fs.readFileSync(idxPathEarly)).slice(0, 12) : null;
+if (BUILD_ID_ONLY) {
+  let doc0;
+  try { doc0 = JSON.parse(fs.readFileSync(path.join(folder, 'build.json'), 'utf8')); }
+  catch (e) { console.error(`FAIL: ${folder}/build.json is not readable JSON: ${e.message}`); process.exit(2); }
+  if (buildIdWant === null) { console.error(`FAIL: ${folder}/index.html is missing`); process.exit(1); }
+  if (!doc0.buildId) { console.error(`FAIL: ${folder}/build.json has no buildId (index.html hashes to ${buildIdWant})`); process.exit(1); }
+  if (doc0.buildId !== buildIdWant) { console.error(`FAIL: ${folder}/build.json says buildId ${doc0.buildId} but index.html hashes to ${buildIdWant}`); process.exit(1); }
+  console.log(`${folder}: buildId ${doc0.buildId} matches index.html`);
+  process.exit(0);
 }
 const bj = path.join(folder, 'build.json');
 if (!fs.existsSync(bj)) {
@@ -41,20 +62,15 @@ if (!doc || typeof doc.manifest !== 'object' || !doc.manifest) {
   process.exit(2);
 }
 
-const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 /* buildId IS CHECKED HERE BECAUSE IT IS THE ONLY FIELD THAT NAMES THE BYTES. It is the first 12
    hex of index.html's own sha256, so a manifest cannot carry a wrong one and pass: a fixture
    whose build.json says "buildId":"NOT-THE-HASH-AT-ALL" used to exit 0, which meant the one
    identifier the page prints and the record carries was unverified by the verifier. */
-let buildIdWant = null, buildIdBad = null;
-const idxPath = path.join(folder, 'index.html');
-if (!fs.existsSync(idxPath)) buildIdBad = 'no index.html to derive buildId from';
-else {
-  buildIdWant = sha(fs.readFileSync(idxPath)).slice(0, 12);
-  if (!doc.buildId) buildIdBad = 'build.json has no buildId (expected ' + buildIdWant + ')';
-  else if (doc.buildId !== buildIdWant) buildIdBad = 'build.json says buildId ' + doc.buildId + ' but index.html hashes to ' + buildIdWant;
-}
+let buildIdBad = null;
+if (buildIdWant === null) buildIdBad = 'no index.html to derive buildId from';
+else if (!doc.buildId) buildIdBad = 'build.json has no buildId (expected ' + buildIdWant + ')';
+else if (doc.buildId !== buildIdWant) buildIdBad = 'build.json says buildId ' + doc.buildId + ' but index.html hashes to ' + buildIdWant;
 const entries = Object.entries(doc.manifest);
 const mismatch = [], missing = [], sized = [];
 let ok = 0;
