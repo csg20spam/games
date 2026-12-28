@@ -152,6 +152,32 @@ const SHIFT_LEN = 5;
 const CLOCK = { pace: 3.85, overhead: 25, floor: 60 };
 
 const bandFor = (shiftIndex) => (shiftIndex >= BAND.widensAtShift ? BAND.late : BAND.early);
+
+/* THE DAY ORDERS THE DOORS, AND THE ORDER IS A PERMUTATION, NOT A JITTER. Adding a random
+   amount to the cost was tried first and it does not work: the cost function absorbs it, so
+   day 361 and day 364 dealt the identical five in the identical order (and 362 and 363 did the
+   same). A jitter asks the cost to notice a small number; a permutation changes which doors are
+   in the running at all. Seeded from the day number and the shift index, so the same day deals
+   the same five to everybody, a different day deals a different five, and nothing here reads
+   Math.random - a daily that nobody can reproduce is not a daily. */
+function dayRnd(day, shiftIndex) {
+  let h = (Math.imul(day | 0, 2654435761) ^ Math.imul(shiftIndex | 0, 40503)) >>> 0;
+  return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+}
+function permute(list, rnd) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+/* HOW MANY OF THE PERMUTED DOORS ARE CONSIDERED. The day decides the order, the order decides
+   which few doors are in the running, and the cost function still picks the cheapest of those -
+   so a day varies without a shift crossing the map for it. Fare 1 is the nearest door that can
+   serve, permuted among the THREE nearest so the opener changes with the day too; the rest of
+   the list stays behind them in distance order as a fallback. */
+const DAY_POOL = 5;
 const clockFor = (carryM) => Math.max(CLOCK.floor, Math.round(carryM / CLOCK.pace + CLOCK.overhead));
 const lineFor = (venue) => (venue && venue.named ? 'STOP AT ' + venue.name.toUpperCase() : 'STOP IN THE RING');
 
@@ -185,8 +211,9 @@ const DEAD_DOOR_HITS = Object.create(null);
 
 /* THE DEAL. Pure: give it where the player is, which doors they have served, and which
    shift this is, and it returns five fares or fewer, plus why. */
-function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len = SHIFT_LEN, recentVenues = [] } = {}) {
+function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len = SHIFT_LEN, recentVenues = [], day = null } = {}) {
   const band = bandFor(shiftIndex);
+  const rnd = (day == null) ? null : dayRnd(day, shiftIndex);
   const servedSet = new Set(served);
   const usedDoors = new Set();
   const usedVenues = new Set();
@@ -258,8 +285,16 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
       .sort((a, b) => a.dd - b.dd);
     /* the same doors in the same order, and the same first one wins: the loop only replaces
        .find() so that the doors it walks past are counted instead of dropped */
+    /* THE OPENER IS THE DAY'S TOO, BUT ONLY AMONG THE THREE NEAREST DOORS. A daily whose first
+       fare is the same shop every day opens the same way every time, and the opener is the first
+       thing a player notices - so the nearest-door rule is kept as a pool rather than as a single
+       answer: the three nearest doors are permuted by the day's seed and the first of them that
+       can serve is fare 1. The guard survives (the opener is always one of the three closest) and
+       the shop changes with the day. The rest of the list follows in distance order as a
+       fallback, so a day where none of the three can serve still opens with the nearest door that can. */
+    const opener = rnd ? permute(firstCands.slice(0, 3), rnd).concat(firstCands.slice(3)) : firstCands;
     let first = null, v = null;
-    for (const x of firstCands) {
+    for (const x of opener) {
       const pv = pickVenue(x.d.id, x.dd);
       if (pv) { first = x; v = pv; break; }
       deadDoors.add(x.d.id);
@@ -286,6 +321,9 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
       .map(d => ({ d, dd: toDoor(pos, d.id) }))
       .filter(x => x.dd != null)
       .sort((a, b) => a.dd - b.dd);
+    /* THE DAY'S ORDER DECIDES WHICH DOORS ARE IN THE RUNNING. Without a day this is the old
+       nearest-first list and the old behaviour, which is what the shift loop and the tests use. */
+    const pool = rnd ? permute(cands, rnd).slice(0, Math.min(DAY_POOL, cands.length)) : cands;
     /* fresh doors first; if none of the nearest can serve, the least-recently-served take over */
     /* FRESHNESS IS A DISCOUNT, NOT A VETO. A never-served door is worth up to `freshBonus`
        metres of extra driving; past that the loop takes the nearer shop it has served before,
@@ -296,7 +334,7 @@ function deal({ from = null, served = [], shiftIndex = 1, freshBonus = 250, len 
        the shift goes out with fewer new shops and says so in `fresh`. */
     const mustBeFresh = i === len - 1 && !fares.some(f => f.fresh);
     let chosen = null, bestCost = Infinity;
-    for (const cand of cands) {
+    for (const cand of pool) {
       if (mustBeFresh && servedSet.has(cand.d.id)) continue;
       const v = pickVenue(cand.d.id, cand.dd);
       if (!v) {
@@ -908,7 +946,7 @@ function mountPhase2({ win = (typeof window !== 'undefined' ? window : null),
          day re-dealt it and rewrote the record with elapsed 0, which is a full clock for free.
          The button path asks first; this is the same refusal, without the dialog. */
       if (prev && prev.day === day && !prev.finishedAt) return { ok: false, why: 'today is already under way', day }; }
-    const plan = shiftLoop.deal({ from: SPAWN(), served: [], shiftIndex: day, recentVenues: [] });
+    const plan = shiftLoop.deal({ from: SPAWN(), served: [], shiftIndex: day, recentVenues: [], day });
     if (!plan || !plan.fares || !plan.fares.length) return { ok: false, why: 'the generator dealt no fares for today' };
     state.daily = { day, active: true, idx: 0, plan, results: [], startedAt: Date.now() };
     /* THE DAY OWNS ITS FIVE FARES AND NOTHING ELSE. The ledger is the list the card sums, and it

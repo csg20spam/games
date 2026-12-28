@@ -1,7 +1,7 @@
 {
  "build": "bandra-next12ap200",
- "buildId": "61a1c19b687d",
- "commit": "7e69ab49d54c81f92859b5a7e22e959b9bc22e1c",
+ "buildId": "1a4a155fd204",
+ "commit": "41af44b4a83219f9eeff5bf8a51d0b1d70783396",
  "files": 61,
  "manifest": {
   "bandra-audio.mjs": {
@@ -30,7 +30,7 @@
   },
   "boot-check.json": {
    "bytes": 4198,
-   "sha256": "50cf41848d3e95fcea5f312b24a733205e7b139337000a401fddb4f6a80cda8c"
+   "sha256": "73164d44768fb2ab62973a10948bafe2bd61a5e7aeb10f5a86a1d8876331b83f"
   },
   "carve-frontage.mjs": {
    "bytes": 5411,
@@ -141,8 +141,8 @@
    "sha256": "52707b6827452bacc3172e81db739f3c61be5259eff5ca816e4fd0f791de2003"
   },
   "game/phase2.js": {
-   "bytes": 90411,
-   "sha256": "a72b4cde737579e5baa6a4596f968d75e1f8b9dc389ba3c7ce7b02da62e6ea09"
+   "bytes": 93100,
+   "sha256": "9eef29c3fd3a1fc018220f8b3c21e38c8a128eee34244bb8c637530c9c50fab5"
   },
   "game/plate.js": {
    "bytes": 31972,
@@ -182,7 +182,7 @@
   },
   "index.html": {
    "bytes": 270863,
-   "sha256": "61a1c19b687de6cbfd61f835651d06a4844f2c0d05c1784e6ab853ce27cc74fd"
+   "sha256": "1a4a155fd204edd14877fa892708be0c2e029fb3ab47b8b5144dad5601bc2d27"
   },
   "kerbs.mjs": {
    "bytes": 8260,
