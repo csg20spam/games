@@ -6,6 +6,12 @@
 <meta name="theme-color" content="#1b2a1a">
 <title>Gully Kicks - 4v4 park football</title>
 <meta name="description" content="Four a side, one thumb, ninety seconds. A small park football game you can play in the browser.">
+<meta property="og:title" content="Gully Kicks — 4v4 park football, ninety seconds">
+<meta property="og:description" content="Four a side, one thumb, ninety seconds. Drag to run, tap to shoot, tap a ball in the air for a bicycle kick. Get it in the net more times than they do.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://csg20spam.github.io/games/share/gully-kicks.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <style>
   :root{
     --ink:#10201a; --cream:#fff6e2; --sun:#ffd166; --leaf:#3fa34d; --hot:#ff5a3c;
@@ -38,6 +44,14 @@
     text-align:center;padding:22px;gap:10px;background:radial-gradient(120% 90% at 50% 8%,rgba(14,32,22,.55),rgba(8,16,12,.9));
     pointer-events:auto;}
   .screen.hide{display:none;}
+  .cardmodal{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;padding:16px;background:rgba(6,14,10,.95);pointer-events:auto;}
+  .cardmodal.hide{display:none;}
+  .cardmodal img{max-width:100%;max-height:62vh;border-radius:12px;border:2px solid rgba(255,246,226,.22);
+    box-shadow:0 12px 30px rgba(0,0,0,.5);}
+  .cardacts{display:flex;gap:10px;align-items:center;}
+  #cardSave{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;}
+  .cardhint{margin:0;font-size:12px;letter-spacing:.04em;color:rgba(255,246,226,.55);}
   .kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;opacity:.75;}
   h1{margin:2px 0 0;font-size:clamp(30px,9vw,52px);line-height:.95;letter-spacing:-.02em;
     text-shadow:0 4px 0 rgba(0,0,0,.28);}
@@ -125,7 +139,16 @@
         <div class="stat"><b id="stGoals">0</b><i>Goals</i></div>
       </div>
       <button class="btn" id="again">Play again</button>
-      <button class="btn ghost" id="share">Save the card</button>
+      <button class="btn ghost" id="share">Make the card</button>
+    </div>
+
+    <div class="cardmodal hide" id="cardModal">
+      <img id="cardImg" alt="Your Gully Kicks card">
+      <div class="cardacts">
+        <a id="cardSave" class="btn" download="gully-kicks-card.png">Save the image</a>
+        <button class="btn ghost" id="cardClose">Back</button>
+      </div>
+      <p class="cardhint">Long-press the image if the save button does nothing.</p>
     </div>
 
     <div class="flash" id="flash"></div>
@@ -1318,29 +1341,37 @@ function shareCard(){
   x.fillStyle = grd; x.fillRect(0,0,1080,1350);
   x.fillStyle = 'rgba(255,255,255,0.06)';
   for(let i=0;i<7;i++) x.fillRect(0, 200+i*160, 1080, 80);
+  const won = G.me > G.them, drew = G.me === G.them;
+  const verdict = won ? 'WON' : (drew ? 'DREW' : 'LOST');
+  const story = won
+    ? (G.me - G.them >= 3 ? 'That was a hiding. Take a bow.' : 'The park is yours.')
+    : (drew ? 'A point each and a scraped knee.' : 'They wanted it more. Next one is yours.');
+  const shots = G.shots | 0, total = G.total | 0;
+  x.textAlign = 'center';
   x.fillStyle = '#ffd166'; x.font = '700 34px -apple-system,Segoe UI,Roboto,sans-serif';
-  x.textAlign = 'center'; x.fillText('GULLY KICKS', 540, 170);
+  x.fillText('GULLY KICKS', 540, 170);
   x.fillStyle = 'rgba(255,246,226,0.72)'; x.font = '600 26px -apple-system,Segoe UI,Roboto,sans-serif';
-  x.fillText('FOUR A SIDE · NINETY SECONDS', 540, 214);
+  x.fillText('FOUR A SIDE \u00B7 NINETY SECONDS', 540, 214);
   x.fillStyle = '#fff6e2'; x.font = '800 250px -apple-system,Segoe UI,Roboto,sans-serif';
   x.fillText(G.me + ' - ' + G.them, 540, 640);
   x.font = '700 44px -apple-system,Segoe UI,Roboto,sans-serif';
   x.fillStyle = '#ffd166';
-  const verdict = G.me>G.them ? 'WON' : (G.me===G.them ? 'DREW' : 'LOST');
-  x.fillText(verdict + '  ·  BEST STREAK ' + G.best, 540, 740);
-  x.fillStyle = 'rgba(255,246,226,0.9)'; x.font = '600 40px -apple-system,Segoe UI,Roboto,sans-serif';
-  x.fillText('Drag to run. Tap to shoot.', 540, 900);
-  x.fillText('Tap a ball in the air for a bicycle.', 540, 960);
-  x.fillStyle = '#fff6e2'; x.font = '700 42px -apple-system,Segoe UI,Roboto,sans-serif';
-  x.fillText('csg20spam.github.io/games', 540, 1210);
+  x.fillText(verdict + '  \u00B7  BEST STREAK ' + G.best, 540, 740);
+  x.fillStyle = 'rgba(255,246,226,0.92)'; x.font = '600 40px -apple-system,Segoe UI,Roboto,sans-serif';
+  x.fillText(story, 540, 900);
+  x.fillStyle = 'rgba(255,246,226,0.72)'; x.font = '600 34px -apple-system,Segoe UI,Roboto,sans-serif';
+  x.fillText(shots + (shots === 1 ? ' shot at goal' : ' shots at goal') +
+    (total > 0 ? '  \u00B7  ' + total + (total === 1 ? ' goal' : ' goals') + ' all told' : ''), 540, 962);
+  x.fillStyle = '#fff6e2'; x.font = '700 40px -apple-system,Segoe UI,Roboto,sans-serif';
+  x.fillText('csg20spam.github.io/games/gully-kicks.html', 540, 1210);
   x.font = '600 26px -apple-system,Segoe UI,Roboto,sans-serif';
   x.fillStyle = 'rgba(255,246,226,0.6)';
-  x.fillText('no install · no signup · free', 540, 1260);
-
-  const a = document.createElement('a');
-  a.download = 'gully-kicks-' + G.me + '-' + G.them + '.png';
-  a.href = c.toDataURL('image/png');
-  a.click();
+  x.fillText('no install \u00B7 no signup \u00B7 free', 540, 1260);
+  const url = c.toDataURL('image/png');
+  const img = el('cardImg'), save = el('cardSave');
+  img.src = url; save.href = url;
+  save.download = 'gully-kicks-' + G.me + '-' + G.them + '.png';
+  el('cardModal').classList.remove('hide');
 }
 
 // ---------------------------------------------------------------- update
@@ -1534,6 +1565,7 @@ function boot(){
 el('play').addEventListener('click', startMatch);
 el('again').addEventListener('click', startMatch);
 el('share').addEventListener('click', shareCard);
+el('cardClose').addEventListener('click', ()=>{ el('cardModal').classList.add('hide'); });
 el('sound').addEventListener('click', ()=>{
   sound.init(); sound.resume();
   sound.on = !sound.on;
