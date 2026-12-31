@@ -2474,49 +2474,6 @@
           scene.pauseAndReturnToMap();
         }
       };
-      if (/(?:^|[?&])debug=1(?:&|$)/.test(window.location.search)) {
-        window.game.debug = {
-          lanes: function () {
-            return { current: scene.currentLane, target: scene.targetLane, playerY: scene.playerBaseY };
-          },
-          ahead: function () {
-            var out = [];
-            for (var i = 0; i < scene.obstacles.length; i++) {
-              var o = scene.obstacles[i];
-              var spr = o && o.sprite;
-              if (!spr || spr.active === false) continue;
-              var y = Math.round(spr.y);
-              if (y < -140 || y > scene.playerBaseY + 40) continue;
-              out.push({ lane: o.lane, y: y, dist: Math.round(scene.playerBaseY - y), kind: o.kind });
-            }
-            out.sort(function (a, b) { return a.dist - b.dist; });
-            return out;
-          },
-          pickup: function () {
-            var p = scene.passengerStop;
-            if (!p || !p.active || !p.container) return null;
-            return { lane: KERB_LANE, y: Math.round(p.container.y), dist: Math.round(scene.playerBaseY - p.container.y) };
-          },
-          fare: function () {
-            var f = scene.fareZone;
-            if (!f || !f.active || !f.container) return null;
-            return { y: Math.round(f.container.y), dist: Math.round(scene.playerBaseY - f.container.y) };
-          },
-          run: function () {
-            var snap = scene.getStateSnapshot();
-            return { progress: Math.round(scene.routeProgress), distance: scene.routeDistance, lives: scene.lives, hasPassenger: scene.hasPassenger, deliveryTimer: Math.round(scene.deliveryTimer * 10) / 10, speed: Math.round(scene.speed), screen: snap.screen, won: !!(scene.lastResult && scene.lastResult.won) };
-          },
-          steer: function (dir) {
-            scene.requestLaneChange(dir);
-            return scene.targetLane;
-          },
-          step: function (seconds) {
-            var steps = Math.max(1, Math.round((seconds || 0.1) * 60));
-            for (var i = 0; i < steps; i++) scene.stepSimulation(1 / 60);
-            return window.game.debug.run();
-          }
-        };
-      }
     }
   };
 
