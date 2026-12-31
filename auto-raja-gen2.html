@@ -2331,6 +2331,11 @@
     completeFareDelivery() {
       const remainingTime = this.deliveryTimer;
       this.hasPassenger = false;
+      // The fare zone is the finish line, not a marker before it. Reaching it completes
+      // the route, so record the full route distance rather than the metre where the
+      // zone met the rickshaw, which is always a few metres short and made a finished
+      // route read "98% of the way round".
+      this.routeProgress = this.routeDistance;
       if (this.fareZone) {
         this.fareZone.active = false;
         this.fareZone.container.destroy();
