@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Meter Down - an auto-rickshaw run</title>
+<meta name="description" content="Drive one street in an auto-rickshaw. Dodge traffic, collect coins, pick up a fare and drop it before the clock runs out.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div class="top">
+      <div class="block">
+        <div class="label">TO THE STAND</div>
+        <div class="value"><span id="dist">0</span><small>m</small></div>
+      </div>
+      <div class="clock" id="clockbox">
+        <div class="label">TIME</div>
+        <div class="value"><span id="clock">100</span><small>s</small></div>
+      </div>
+      <div class="block right">
+        <div class="label">SCORE</div>
+        <div class="value"><span id="score">0</span></div>
+      </div>
+    </div>
+    <div id="bar"><i id="barfill"></i></div>
+    <div class="bottom">
+      <span class="chip">COINS <b id="coins">0</b></span>
+      <span class="chip">FARES <b id="fares">0</b></span>
+      <span class="chip">SPEED <b id="speed">0</b> km/h</span>
+    </div>
+    <div id="dropnote"></div>
+  </div>
+
+  <div id="panel" class="show">
+    <div class="card">
+      <h1>METER DOWN</h1>
+      <p class="sub" id="psub">One street. One auto. <b>1900 m</b> to the stand, and the meter is running.</p>
+      <ul id="prules">
+        <li><b>Left / Right</b> or A / D to change lane. <b>Space</b> to brake.</li>
+        <li>Collect coins. They add to the score, and a run of them adds more.</li>
+        <li>Yellow flag = a fare waiting. Pull up to it, then reach the green STOP board to get paid, and you get time back.</li>
+        <li>Hit a car or a bus and you lose 4 seconds.</li>
+      </ul>
+      <div id="presult"></div>
+      <button id="go">START</button>
+      <div class="hint">On a phone, use the three pads at the bottom of the screen.</div>
+    </div>
+  </div>
+
+  <div id="pad">
+    <button class="padbtn" id="bl" aria-label="steer left">&#9664;</button>
+    <button class="padbtn brake" id="bb" aria-label="brake">BRAKE</button>
+    <button class="padbtn" id="br" aria-label="steer right">&#9654;</button>
+  </div>
+
+  <button id="sound" title="sound">SOUND OFF</button>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
