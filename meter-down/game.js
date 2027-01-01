@@ -403,7 +403,7 @@
     var goal = hud[2] || 1900;
     var tl = hud[3] || 0;
     var score = hud[4] | 0;
-    elDist.textContent = Math.min(goal, Math.round(dist));
+    elDist.textContent = Math.max(0, Math.round(goal - dist));
     elClock.textContent = Math.ceil(tl);
     elScore.textContent = score;
     elCoins.textContent = hud[5] | 0;
